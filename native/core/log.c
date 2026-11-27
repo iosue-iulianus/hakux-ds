@@ -8,6 +8,21 @@
 
 #ifdef __ANDROID__
 #include <android/log.h>
+#include <sys/system_properties.h>
+
+/* debug.hakux.logprio "e": the log at error level, for devices whose
+ * Android drops every line below it (the Retroid Pocket Duo's, from every
+ * app); else info. Read at the first line. */
+static int log_prio(void)
+{
+    static int prio;
+    if (!prio) {
+        char v[PROP_VALUE_MAX] = "";
+        __system_property_get("debug.hakux.logprio", v);
+        prio = v[0] == 'e' ? ANDROID_LOG_ERROR : ANDROID_LOG_INFO;
+    }
+    return prio;
+}
 #endif
 
 void nc_log(const char *tag, const char *fmt, ...)
@@ -19,7 +34,7 @@ void nc_log(const char *tag, const char *fmt, ...)
     va_end(ap);
     fprintf(stderr, "%s: %s\n", tag, buf);
 #ifdef __ANDROID__
-    __android_log_write(ANDROID_LOG_INFO, tag, buf);
+    __android_log_write(log_prio(), tag, buf);
 #endif
 }
 

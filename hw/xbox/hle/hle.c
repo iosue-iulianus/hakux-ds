@@ -19,6 +19,22 @@ HleRuntime g_hle;
 char g_hle_unavailable[256];
 static HleTimer *g_diag_timer;
 
+#ifdef __ANDROID__
+/* debug.hakux.logprio "e": the log at error level, for devices whose
+ * Android drops every line below it (the Retroid Pocket Duo's, from every
+ * app); else info. Read at the first line. */
+static int log_prio(void)
+{
+    static int prio;
+    if (!prio) {
+        char v[PROP_VALUE_MAX] = "";
+        __system_property_get("debug.hakux.logprio", v);
+        prio = v[0] == 'e' ? ANDROID_LOG_ERROR : ANDROID_LOG_INFO;
+    }
+    return prio;
+}
+#endif
+
 void hle_log(const char *tag, const char *fmt, ...)
 {
     char buf[1024];
@@ -27,7 +43,7 @@ void hle_log(const char *tag, const char *fmt, ...)
     vsnprintf(buf, sizeof(buf), fmt, ap);
     va_end(ap);
 #ifdef __ANDROID__
-    __android_log_print(ANDROID_LOG_INFO, tag, "%s", buf);
+    __android_log_print(log_prio(), tag, "%s", buf);
 #else
     fprintf(stderr, "%s: %s\n", tag, buf);
 #endif
