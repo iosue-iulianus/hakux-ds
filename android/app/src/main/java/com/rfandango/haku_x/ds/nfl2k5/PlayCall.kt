@@ -29,6 +29,10 @@ object PlayCall {
   private const val ITEM = 0x2C
   private const val CALLER = 0xB70B4C /* the caller: +0 its playbook, +0x10 page ... */
   private const val PLAYBOOK_TAG = 0x59414C50 /* "PLAY", at the playbook object's +0xC */
+  /* u32: the game's pause count (Start's menu), above 0 while paused; the
+   * play-call screen stays "up" under the pause menu, whose buttons a tap
+   * would then press */
+  private const val PAUSED = 0xA8BE00
 
   enum class Screen { FORMATIONS, PLAYS, COVERAGE }
 
@@ -47,9 +51,10 @@ object PlayCall {
     val items: List<String>,
   )
 
-  /** The play-call screen shown now, or null (none up, or the memory isn't NFL 2K5's). */
+  /** The play-call screen shown now, or null (none up, the game paused, or the memory isn't NFL 2K5's). */
   fun read(m: GameMemory): State? = try {
-    (0..1).firstOrNull { m.u32(SHOWN + TEAM * it) == 1 }?.let { readTeam(m, it) }
+    if (m.u32(PAUSED) != 0) null
+    else (0..1).firstOrNull { m.u32(SHOWN + TEAM * it) == 1 }?.let { readTeam(m, it) }
   } catch (e: IllegalArgumentException) { /* not mapped: not in a game yet */
     null
   }
