@@ -64,6 +64,22 @@ class GameMemory private constructor(private val ram: ByteBuffer, private val pa
     return true
   }
 
+  /** A UTF-16 string at va, up to its NUL or maxChars; null when it isn't mapped. */
+  fun utf16(va: Int, maxChars: Int = 64): String? {
+    if (va and 1 != 0 || phys(va) < 0) return null
+    val sb = StringBuilder()
+    var a = va
+    while (sb.length < maxChars) {
+      val p = phys(a)
+      if (p < 0) break
+      val c = ram.getShort(p).toInt().toChar()
+      if (c == '\u0000') break
+      sb.append(c)
+      a += 2
+    }
+    return sb.toString()
+  }
+
   /** By physical address (memory dumps, RAM compares). */
   fun readPhys(pa: Int, dst: ByteArray, off: Int = 0, len: Int = dst.size - off) {
     ram.duplicate().apply { position(pa) }.get(dst, off, len)
