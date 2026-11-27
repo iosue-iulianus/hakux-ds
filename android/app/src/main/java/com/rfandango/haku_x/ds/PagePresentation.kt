@@ -36,6 +36,7 @@ class PagePresentation(context: Context, display: Display) : Presentation(contex
   private val handler = Handler(Looper.getMainLooper())
   private var memory: GameMemory? = null
   private var lastPending = 0
+  private val dump = RamDump(context)
 
   /** Once a second: the frame rate, the memory check, the queue. */
   private val tick = object : Runnable {
@@ -61,6 +62,7 @@ class PagePresentation(context: Context, display: Display) : Presentation(contex
           DsLog.i("RAM check: ${e.message}")
         }
       }
+      dump.poll(memory)
       val pending = Pad.pending()
       if (pending != lastPending) {
         DsLog.i("presses pending: $pending (game frame ${frame()})")
@@ -126,13 +128,7 @@ class PagePresentation(context: Context, display: Display) : Presentation(contex
   }
 
   /** debug.hakux.ds.page: anything but "off" shows the page. */
-  private fun pageWanted(): Boolean = try {
-    @SuppressLint("PrivateApi")
-    val sp = Class.forName("android.os.SystemProperties")
-    sp.getMethod("get", String::class.java).invoke(null, "debug.hakux.ds.page") != "off"
-  } catch (e: ReflectiveOperationException) {
-    true
-  }
+  private fun pageWanted(): Boolean = Props.get("debug.hakux.ds.page") != "off"
 }
 
 /** The page itself: drawn only when something on it changes, never every frame (the game's GPU comes first). */
