@@ -25,8 +25,16 @@ class DualScreen private constructor(private val activity: Activity) :
   Application.ActivityLifecycleCallbacks, DisplayManager.DisplayListener {
 
   companion object {
-    /** The second screen for this game activity, from its onCreate. */
+    /**
+     * The second screen for this game activity, from its onCreate. None
+     * while `debug.hakux.ds.off` is 1 (set from adb): the game as hakuX
+     * runs it, to tell the fork's doing from hakuX's.
+     */
     fun attach(activity: Activity) {
+      if (Props.get("debug.hakux.ds.off") == "1") {
+        DsLog.i("second screen off (debug.hakux.ds.off)")
+        return
+      }
       val ds = DualScreen(activity)
       activity.application.registerActivityLifecycleCallbacks(ds)
       ds.displays.registerDisplayListener(ds, Handler(Looper.getMainLooper()))
