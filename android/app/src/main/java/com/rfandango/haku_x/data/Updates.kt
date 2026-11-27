@@ -72,6 +72,9 @@ object Updates {
    * Network and format failures throw.
    */
   suspend fun check(context: Context): Release? = withContext(Dispatchers.IO) {
+    // hakuX DS: hakuX's releases are another app (com.rfandango.haku_x), and
+    // installing one from here would replace the player's hakuX: no updates.
+    if (!context.packageName.startsWith(RELEASE_PACKAGE)) return@withContext null
     val conn = open("https://api.github.com/repos/$REPO/releases/latest")
     conn.setRequestProperty("Accept", "application/vnd.github+json")
     try {
