@@ -1,0 +1,90 @@
+package com.rfandango.haku_x.ds.nfl2k5
+
+import com.rfandango.haku_x.ds.GameMemory
+
+/**
+ * NFL 2K5's play-call screens, read from the game's memory (never written).
+ *
+ * The addresses are the USA release's (title 53450030, certificate version
+ * 1): its .bss, at fixed guest addresses. Found by comparing the game's
+ * memory as it was played on a PC (FINDINGS.md, question 5). The game has
+ * two play-callers, one per team, [TEAM] bytes apart; each shows its
+ * screens to its own controller.
+ *
+ * - formations: one formation at a time; up and down change the page, left
+ *   and right the formation within it (a page can hold several), A picks it
+ * - plays: three a page, on X, A and B (one press each); up and down change
+ *   the page, Y goes back to the formations
+ * - the defense calls in two steps: a line call (plays), then its coverage
+ */
+object PlayCall {
+  const val TITLE_ID = 0x53450030
+  const val VERSION = 1
+
+  private const val TEAM = 0xD14
+  private const val SHOWN = 0xB70B2C /* u32: 1 while this team's play-call screen is up */
+  private const val SCREEN = 0xB70090 /* u32: 0 formations, 1 plays, 2 the defense's coverage */
+  private const val COUNT = 0xB700A8 /* u32: items shown, 1 (formations) or 3 (plays) */
+  private const val ITEMS = 0xB700B0 /* u32: the items, ITEM apart (X, A, B): records named by their first u32 */
+  private const val ITEM = 0x2C
+  private const val CALLER = 0xB70B4C /* the caller: +0 its playbook, +0x10 page ... */
+  private const val PLAYBOOK_TAG = 0x59414C50 /* "PLAY", at the playbook object's +0xC */
+
+  enum class Screen { FORMATIONS, PLAYS, COVERAGE }
+
+  data class State(
+    val team: Int,
+    val screen: Screen,
+    /** 0-based, of [pages] */
+    val page: Int,
+    val pages: Int,
+    /** the formation within the page (formations screen), 0-based, of [subs] */
+    val sub: Int,
+    val subs: Int,
+    /** the formation the plays belong to (plays and coverage screens) */
+    val formation: String?,
+    /** what each button picks: one formation, or the plays on X, A, B */
+    val items: List<String>,
+  )
+
+  /** The play-call screen shown now, or null (none up, or the memory isn't NFL 2K5's). */
+  fun read(m: GameMemory): State? = try {
+    (0..1).firstOrNull { m.u32(SHOWN + TEAM * it) == 1 }?.let { readTeam(m, it) }
+  } catch (e: IllegalArgumentException) { /* not mapped: not in a game yet */
+    null
+  }
+
+  private fun readTeam(m: GameMemory, team: Int): State? {
+    val o = TEAM * team
+    val caller = CALLER + o
+    val book = m.u32(caller)
+    if (book == 0 || m.phys(book + 0xC) < 0 || m.u32(book + 0xC) != PLAYBOOK_TAG) return null
+    val screen = when (m.u32(SCREEN + o)) {
+      0 -> Screen.FORMATIONS
+      1 -> Screen.PLAYS
+      2 -> Screen.COVERAGE
+      else -> return null
+    }
+    val count = m.u32(COUNT + o)
+    if (count !in 1..3) return null
+    val items = (0 until count).map { name(m, m.u32(ITEMS + o + ITEM * it)) ?: return null }
+    return State(
+      team = team,
+      screen = screen,
+      page = m.u8(caller + 0x10),
+      pages = m.u8(caller + 0x11) + 1,
+      sub = if (screen == Screen.FORMATIONS) m.u8(caller + 0x12) else 0,
+      subs = if (screen == Screen.FORMATIONS) m.u8(caller + 0x13) + 1 else 1,
+      formation = if (screen == Screen.FORMATIONS) null else name(m, m.u32(caller + 0x30)),
+      items = items,
+    )
+  }
+
+  /** A record's name: its first u32 points to it (UTF-16). */
+  private fun name(m: GameMemory, record: Int): String? {
+    if (record == 0 || m.phys(record) < 0) return null
+    val s = m.u32(record)
+    if (s == 0 || m.phys(s) < 0) return null
+    return m.utf16(s, 48)
+  }
+}
