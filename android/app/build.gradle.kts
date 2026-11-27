@@ -27,12 +27,14 @@ android {
   ndkVersion = "29.0.14206865"
 
   defaultConfig {
-    applicationId = "com.rfandango.haku_x"
+    // hakuX DS (the dual-screen fork): an application id of its own, so it
+    // installs beside hakuX with its own data, and never takes hakuX's place.
+    applicationId = "io.github.iosue_iulianus.hakux.ds"
     minSdk = 28
     targetSdk = 36
 
     versionCode = 9
-    versionName = "1.3.0"
+    versionName = "1.3.0-ds"
 
     ndk {
       abiFilters += listOf("arm64-v8a")
@@ -57,7 +59,7 @@ android {
   buildTypes {
     debug {
       applicationIdSuffix = ".debug"
-      resValue("string", "app_name", "hakuX Debug")
+      resValue("string", "app_name", "hakuX DS Debug")
       ndk {
         debugSymbolLevel = "NONE"
       }
@@ -74,7 +76,7 @@ android {
       )
     }
     release {
-      resValue("string", "app_name", "hakuX")
+      resValue("string", "app_name", "hakuX DS")
       isMinifyEnabled = true
       proguardFiles(
         getDefaultProguardFile("proguard-android-optimize.txt"),
