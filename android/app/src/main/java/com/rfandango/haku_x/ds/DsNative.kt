@@ -7,6 +7,9 @@ object DsNative {
   /** Guest physical RAM, a direct buffer over the core's own view, or null before the game has booted. */
   @JvmStatic external fun nativeRam(): ByteBuffer?
 
+  /** The guest's page table: a u32 a 4 KiB page, physical address or 1, 0 unmapped; null before boot. */
+  @JvmStatic external fun nativePageTable(): ByteBuffer?
+
   /** The physical address behind a guest virtual address, or -1. */
   @JvmStatic external fun nativePhys(va: Int): Int
 

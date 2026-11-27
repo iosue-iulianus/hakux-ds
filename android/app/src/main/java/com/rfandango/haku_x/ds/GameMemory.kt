@@ -9,12 +9,18 @@ import java.nio.ByteOrder
  * emulation). Values can change between two reads, as the game runs on.
  * Nothing here can write (a read-only buffer).
  */
-class GameMemory private constructor(private val ram: ByteBuffer) {
+class GameMemory private constructor(private val ram: ByteBuffer, private val pages: ByteBuffer) {
 
   companion object {
     /** The running game's memory, or null before it has booted. */
     fun open(): GameMemory? = try {
-      DsNative.nativeRam()?.let { GameMemory(it.asReadOnlyBuffer().order(ByteOrder.LITTLE_ENDIAN)) }
+      val ram = DsNative.nativeRam()
+      val pages = DsNative.nativePageTable()
+      if (ram == null || pages == null) null
+      else GameMemory(
+        ram.asReadOnlyBuffer().order(ByteOrder.LITTLE_ENDIAN),
+        pages.asReadOnlyBuffer().order(ByteOrder.LITTLE_ENDIAN),
+      )
     } catch (e: UnsatisfiedLinkError) {
       null
     }
@@ -22,11 +28,16 @@ class GameMemory private constructor(private val ram: ByteBuffer) {
 
   val size: Int get() = ram.capacity()
 
-  /** The physical address of guest address va, or -1 when it isn't mapped. */
-  fun phys(va: Int): Int = DsNative.nativePhys(va)
+  /** The physical address of guest address va, or -1 when it isn't mapped (the core's page table, read here). */
+  fun phys(va: Int): Int {
+    val e = pages.getInt((va ushr 12) * 4)
+    if (e and 1 == 0) return -1
+    val p = (e and 0xFFF.inv()) or (va and 0xFFF)
+    return if (p >= 0 && p < ram.capacity()) p else -1
+  }
 
   private fun pa(va: Int, len: Int): Int {
-    val p = DsNative.nativePhys(va)
+    val p = phys(va)
     require(p >= 0 && p + len <= ram.capacity()) { "0x%08X isn't mapped".format(va) }
     return p
   }
@@ -44,7 +55,7 @@ class GameMemory private constructor(private val ram: ByteBuffer) {
     var done = 0
     while (done < len) {
       val v = va + done
-      val p = DsNative.nativePhys(v)
+      val p = phys(v)
       if (p < 0) return false
       val n = minOf(len - done, 4096 - (v and 4095))
       ram.duplicate().apply { position(p) }.get(dst, off + done, n)

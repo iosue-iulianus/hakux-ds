@@ -20,6 +20,15 @@ EXPORT JNIEXPORT jobject JNICALL Java_com_rfandango_haku_1x_ds_DsNative_nativeRa
     return vm ? (*env)->NewDirectByteBuffer(env, vm->phys, vm->ram_size) : NULL;
 }
 
+/* The guest's page table as a direct buffer (a u32 a 4 KiB page of the 4 GiB
+ * space: physical address | 1, or 0 when unmapped), so the app translates an
+ * address without a call into the core; null before boot. Read only too. */
+EXPORT JNIEXPORT jobject JNICALL Java_com_rfandango_haku_1x_ds_DsNative_nativePageTable(JNIEnv *env, jclass cls)
+{
+    const NcVm *vm = nc_ds_vm();
+    return vm ? (*env)->NewDirectByteBuffer(env, vm->pte, (jlong)((1ull << 32) / NC_PAGE) * 4) : NULL;
+}
+
 /* The physical address behind a guest virtual address, or -1. */
 EXPORT JNIEXPORT jint JNICALL Java_com_rfandango_haku_1x_ds_DsNative_nativePhys(JNIEnv *env, jclass cls, jint va)
 {
