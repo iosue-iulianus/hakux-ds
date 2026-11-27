@@ -16,6 +16,8 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import com.rfandango.haku_x.NativeCoreActivity
+import com.rfandango.haku_x.ds.nfl2k5.PlayCall
+import com.rfandango.haku_x.ds.nfl2k5.PlayCallPage
 
 /**
  * The second screen's window: a Presentation on the page's display.
@@ -24,11 +26,12 @@ import com.rfandango.haku_x.NativeCoreActivity
  * activity, or the controller's buttons would come here instead of to the
  * game. Touches stay in this window (they never reach the game).
  *
- * For now a test page: the game's frame rate (logged once a second, to
- * compare with the page up and down), each touch raw and where the page
- * thinks it landed (on RetroDS, touches handled while another view's
- * coordinates were in effect came out scaled), the game's memory read
- * through the core (its XBE header), and buttons that press player 1's.
+ * In NFL 2K5 (USA), its play-call page while the game's play-call screen is
+ * up (nfl2k5/). Otherwise a test page: the game's frame rate (logged once a
+ * second, to compare with the page up and down), each touch raw and where
+ * the page thinks it landed (on RetroDS, touches handled while another
+ * view's coordinates were in effect came out scaled), the game's memory
+ * read through the core (its XBE header), and buttons that press player 1's.
  */
 class PagePresentation(context: Context, display: Display) : Presentation(context, display) {
 
@@ -37,6 +40,22 @@ class PagePresentation(context: Context, display: Display) : Presentation(contex
   private var memory: GameMemory? = null
   private var lastPending = 0
   private val dump = RamDump(context)
+  private var nfl2k5 = false
+
+  /** NFL 2K5's play-call screen, looked at 10 times a second (a few reads). */
+  private val watch = object : Runnable {
+    override fun run() {
+      val m = memory
+      if (m != null && nfl2k5) {
+        val s = PlayCall.read(m)
+        if (s != view.playCall) {
+          DsLog.i("play call: ${s ?: "none"}")
+          view.playCall = s
+        }
+      }
+      handler.postDelayed(this, 100)
+    }
+  }
 
   /** Once a second: the frame rate, the memory check, the queue. */
   private val tick = object : Runnable {
@@ -89,6 +108,7 @@ class PagePresentation(context: Context, display: Display) : Presentation(contex
     val magic = m.u32(0x10000)
     val cert = m.u32(0x10118)
     val title = m.u32(cert + 8)
+    val version = m.u32(cert + 0xAC)
     val n = 10000
     var sum = 0
     val t0 = SystemClock.elapsedRealtimeNanos()
@@ -104,6 +124,7 @@ class PagePresentation(context: Context, display: Display) : Presentation(contex
       )
     )
     view.memoryLine = "RAM: %s, title %08X, %d ns a read".format(tag, title, perRead)
+    nfl2k5 = title == PlayCall.TITLE_ID && version == PlayCall.VERSION
     memory = m
   }
 
@@ -120,10 +141,12 @@ class PagePresentation(context: Context, display: Display) : Presentation(contex
   override fun onStart() {
     super.onStart()
     handler.post(tick)
+    handler.post(watch)
   }
 
   override fun onStop() {
     handler.removeCallbacks(tick)
+    handler.removeCallbacks(watch)
     super.onStop()
   }
 
@@ -153,6 +176,17 @@ private class PageView(
         invalidate()
       }
     }
+
+  /** The game's play-call screen when one is up: the page shows it instead of the tests. */
+  var playCall: PlayCall.State? = null
+    set(v) {
+      if (v != field) {
+        field = v
+        playPage.pressed = null
+        invalidate()
+      }
+    }
+  private val playPage = PlayCallPage()
 
   private class Button(val name: String, val buttons: Int) {
     val rect = RectF()
@@ -195,6 +229,7 @@ private class PageView(
   }
 
   override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+    playPage.size(w, h)
     val gap = 16f
     val bw = (w - gap * (buttons.size + 1)) / buttons.size
     val top = h * 0.72f
@@ -205,6 +240,11 @@ private class PageView(
   }
 
   override fun onDraw(canvas: Canvas) {
+    playCall?.let {
+      playPage.draw(canvas, it)
+      if (touchX >= 0f) canvas.drawCircle(touchX, touchY, 48f, ring)
+      return
+    }
     canvas.drawColor(Color.rgb(0x10, 0x10, 0x14))
     val cx = width / 2f
     canvas.drawText("hakuX DS", cx, height * 0.25f, title)
@@ -231,12 +271,19 @@ private class PageView(
         )
       )
     }
+    val call = playCall
     when (a) {
-      MotionEvent.ACTION_DOWN -> {
+      MotionEvent.ACTION_DOWN -> if (call != null) {
+        playPage.pressed = playPage.hit(call, e.x, e.y)
+        playPage.pressed?.let { onPress(it.name, it.buttons) }
+      } else {
         pressed = buttons.firstOrNull { it.rect.contains(e.x, e.y) }
         pressed?.let { onPress(it.name, it.buttons) }
       }
-      MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> pressed = null
+      MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+        pressed = null
+        playPage.pressed = null
+      }
     }
     touchX = e.x
     touchY = e.y
