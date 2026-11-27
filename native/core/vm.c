@@ -5,6 +5,8 @@
 #include "hw/xbox/hle/uma/uma.h"
 
 #include <dlfcn.h>
+#include <string.h>
+#include <sys/system_properties.h>
 
 #include <errno.h>
 #include <stdlib.h>
@@ -358,10 +360,47 @@ void nc_vm_free_phys(NcVm *vm, uint32_t pa, uint32_t len)
     }
 }
 
+/* debug: who pins pages. Each caller the first time it pins a page that
+ * wasn't pinned, and every pin of the page mapped at debug.hakux.pinwatch
+ * (a guest VA, hex), with the caller's offset in its library. */
+static void pin_watch(const NcVm *vm, uint32_t pa, bool known, int lock, const void *ra)
+{
+    static int watch = -1;
+    static uint32_t watch_va;
+    static const void *seen[24];
+    static unsigned nseen;
+    if (watch < 0) {
+        char v[PROP_VALUE_MAX] = "";
+        __system_property_get("debug.hakux.pinwatch", v);
+        watch_va = (uint32_t)strtoul(v, NULL, 16) & ~(NC_PAGE - 1);
+        watch = v[0] != 0;
+    }
+    const uint32_t va = vm->rmap[pa / NC_PAGE];
+    bool fresh = true;
+    for (unsigned i = 0; i < nseen; i++) {
+        fresh &= seen[i] != ra;
+    }
+    const bool watched = watch && va == watch_va;
+    if (!watched && (!fresh || nseen == 24 || vm->pin[pa / NC_PAGE])) {
+        return;
+    }
+    if (fresh && nseen < 24) {
+        seen[nseen++] = ra;
+    }
+    Dl_info di = {0};
+    dladdr(ra, &di);
+    nc_log("hakuX-native-pin", "pa %08x va %08x pin %02x known %d lock %d from %s+%#lx", pa, va,
+           vm->pin[pa / NC_PAGE], known, lock, di.dli_fname ? strrchr(di.dli_fname, '/') + 1 : "?",
+           (unsigned long)((const char *)ra - (const char *)di.dli_fbase));
+}
+
 void nc_vm_pin(NcVm *vm, uint32_t pa, bool known, int lock)
 {
     if (pa >= vm->ram_size) {
         return;
+    }
+    if (known || lock > 0) {
+        pin_watch(vm, pa, known, lock, __builtin_return_address(0));
     }
     uint8_t *p = &vm->pin[pa / NC_PAGE];
     const unsigned count = *p & 0x7Fu;
