@@ -714,7 +714,18 @@ static uint64_t MmGetPhysicalAddress(NcKernel *k, NcFrame *f, const uint32_t *a)
     if (pa == UINT32_MAX) {
         return 0;
     }
-    nc_vm_pin(k->vm, pa, true, 0); /* the title may keep it: the page stays put */
+    /* the title may keep it: the page stays put, where what never moves
+     * packs (vm.c, nc_vm_settle) */
+    const uint32_t was = pa;
+    pa = nc_vm_settle(k->vm, pa);
+    if (pa != was) {
+        static unsigned s_settled;
+        if (s_settled++ < 16) {
+            nc_log("hakuX-native", "mm: MmGetPhysicalAddress(%08x) from %08x: its page moved up, %08x to %08x",
+                   a[0], caller_of(k, f), was & ~(NC_PAGE - 1), pa & ~(NC_PAGE - 1));
+        }
+    }
+    nc_vm_pin(k->vm, pa, true, 0);
     return pa;
 }
 
