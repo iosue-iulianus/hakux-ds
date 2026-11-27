@@ -32,7 +32,8 @@ static float g_fps, g_avg_ms, g_last_ms;
  * "noaverage" (a larger frame sampled bilinearly); otherwise the settings.
  * hakuX DS: "crop=<x>x<y>", the frame's pixels left off at each side and
  * at the top and bottom (its black overscan border: NFL 2K5 draws its
- * widescreen picture 640x448 in a 720x480 frame, crop=40x16). */
+ * picture 640x448 in a 720x480 frame, crop=40x16), over the app's crop=
+ * (nc_present_set_crop); "crop=0x0" shows the whole frame. */
 static struct {
     int fxaa, upscale;      /* -1: the setting's */
     bool average;
@@ -65,6 +66,17 @@ void nc_present_set_aspect(int mode)
 void nc_present_set_widescreen(bool on)
 {
     g_widescreen = on;
+}
+
+/* hakuX DS: the frame's border left off the screen (the app's crop=, for a
+ * game and mod that need it: ds/GameTweaks.kt); debug.hakux.present's crop=
+ * overrides it. */
+static unsigned g_crop_x, g_crop_y;
+
+void nc_present_set_crop(unsigned x, unsigned y)
+{
+    g_crop_x = x;
+    g_crop_y = y;
 }
 
 static uint64_t now_ns(void)
@@ -124,7 +136,7 @@ static void debug_poll(void)
     g_dbg.upscale = strstr(v, "sgsr") ? NC_UPSCALE_SGSR : strstr(v, "bilinear") ? NC_UPSCALE_BILINEAR : -1;
     g_dbg.average = !strstr(v, "noaverage");
     const char *crop = strstr(v, "crop=");
-    unsigned cx = 0, cy = 0;
+    unsigned cx = g_crop_x, cy = g_crop_y;
     if (crop && sscanf(crop + 5, "%ux%u", &cx, &cy) != 2) {
         cx = cy = 0;
     }

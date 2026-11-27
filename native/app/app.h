@@ -24,6 +24,8 @@ void nc_present_set_aspect(int mode);
 /* The console is set to widescreen: auto shows a 4:3-sized frame as 16:9
  * (a widescreen title renders anamorphic into it). */
 void nc_present_set_widescreen(bool on);
+/* hakuX DS: the frame's pixels left off at each side and top and bottom. */
+void nc_present_set_crop(unsigned x, unsigned y);
 /* FXAA over each frame before it's scaled to the window. */
 void nc_present_set_fxaa(bool on);
 /* A frame smaller than its place in the window: scaled up bilinearly, or by

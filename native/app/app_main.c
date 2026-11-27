@@ -570,6 +570,13 @@ EXPORT int SDL_main(int argc, char *argv[])
                                                           : NC_ASPECT_AUTO);
             nc_log("hakuX-app", "aspect ratio %s", a);
         }
+        if (!strncmp(argv[i], "crop=", 5)) { /* hakuX DS (ds/GameTweaks.kt) */
+            unsigned cx = 0, cy = 0;
+            if (sscanf(argv[i] + 5, "%ux%u", &cx, &cy) == 2) {
+                nc_present_set_crop(cx, cy);
+                nc_log("hakuX-app", "crop %ux%u", cx, cy);
+            }
+        }
         if (!strncmp(argv[i], "fxaa=", 5)) {
             nc_present_set_fxaa(atoi(argv[i] + 5) != 0);
         }
