@@ -15,8 +15,9 @@ import com.rfandango.haku_x.ds.Pad
  * - plays (and the defense's coverage): the three plays, X, A and B, a tap
  *   each; arrows for the page, Back (Y) to the formations
  *
- * A first version: the game's names in plain cards, the game's button
- * colours. Its own look (the game's play art, font) comes later.
+ * The game's names and button colours; each card draws its formation as
+ * the game's play art does (players from the game's own formation record),
+ * routes still to come.
  */
 class PlayCallPage {
 
@@ -45,10 +46,26 @@ class PlayCallPage {
   private val badge = Paint(Paint.ANTI_ALIAS_FLAG)
   private val head = text(52f, bold = true)
   private val headRight = text(40f, bold = true).apply { textAlign = Paint.Align.RIGHT }
-  private val big = text(72f, bold = true)
   private val name = text(46f, bold = true)
   private val small = text(32f, bold = false).apply { color = Color.rgb(0xB8, 0xC0, 0xD0) }
   private val keyText = text(40f, bold = true)
+  private val playName = text(36f, bold = true)
+  private val grass = Paint().apply { color = Color.rgb(0x2E, 0x55, 0x22) }
+  private val yardLine = Paint().apply {
+    color = Color.argb(0x90, 0xE8, 0xE8, 0xE8)
+    strokeWidth = 3f
+  }
+  private val scrimmage = Paint().apply {
+    color = Color.rgb(0xF0, 0xF0, 0xF0)
+    strokeWidth = 4f
+  }
+  private val player = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
+  private val playerEdge = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    color = Color.BLACK
+    style = Paint.Style.STROKE
+    strokeWidth = 3f
+  }
+  private val nameBar = Paint().apply { color = Color.rgb(0x1C, 0x2E, 0x52) }
 
   private fun text(size: Float, bold: Boolean) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
     color = Color.WHITE
@@ -139,21 +156,73 @@ class PlayCallPage {
       if (t.card) {
         c.drawRoundRect(t.rect, 24f, 24f, if (down) cardDown else card)
         c.drawRoundRect(t.rect, 24f, 24f, edge)
+        val bar = if (s.screen == PlayCall.Screen.FORMATIONS) 120f else 150f
+        val field = RectF(t.rect.left + 12f, t.rect.top + 12f, t.rect.right - 12f, t.rect.bottom - bar)
+        drawFormation(c, s.spots, field)
+        val label = RectF(t.rect.left + 12f, t.rect.bottom - bar, t.rect.right - 12f, t.rect.bottom - 12f)
+        c.drawRect(label, nameBar)
         if (s.screen == PlayCall.Screen.FORMATIONS) {
-          drawWrapped(c, t.name, t.rect, big)
-          if (s.subs > 1) c.drawText("%d of %d".format(s.sub + 1, s.subs), t.rect.centerX(), t.rect.bottom - 30f, small)
+          drawWrapped(c, t.name, label, name)
+          if (s.subs > 1) c.drawText("%d of %d".format(s.sub + 1, s.subs), label.right - 90f, label.bottom - 14f, small)
         } else {
-          val r = 44f
+          val r = 30f
           badge.color = colour(t.buttons)
-          c.drawCircle(t.rect.centerX(), t.rect.top + r + 24f, r, badge)
-          c.drawText(letter(t.buttons), t.rect.centerX(), t.rect.top + r + 24f + 15f, keyText)
-          drawWrapped(c, t.name, RectF(t.rect.left, t.rect.top + 2 * r + 24f, t.rect.right, t.rect.bottom), name)
+          c.drawCircle(label.left + r + 10f, label.top + r + 10f, r, badge)
+          c.drawText(letter(t.buttons), label.left + r + 10f, label.top + r + 10f + 12f, keyText)
+          drawWrapped(c, t.name, RectF(label.left + 2 * r + 16f, label.top, label.right, label.bottom), playName)
         }
       } else {
         c.drawRoundRect(t.rect, 20f, 20f, if (down) keyDown else key)
         c.drawText(t.name, t.rect.centerX(), t.rect.centerY() + 14f, keyText)
       }
     }
+  }
+
+  /**
+   * A formation as the game's play art draws it: the line of scrimmage
+   * across the middle, yard lines every 5 yards, the offense below the line
+   * (behind it), the defense above; the offensive line as squares.
+   */
+  private fun drawFormation(c: Canvas, spots: List<PlayCall.Spot>?, r: RectF) {
+    c.drawRect(r, grass)
+    if (spots.isNullOrEmpty()) return
+    val defense = spots.all { it.y >= 0 }
+    val margin = 200f /* cm */
+    var minX = spots.minOf { it.x }.toFloat() - margin
+    var maxX = spots.maxOf { it.x }.toFloat() + margin
+    val minY = minOf(spots.minOf { it.y }.toFloat(), 0f) - margin
+    val maxY = maxOf(spots.maxOf { it.y }.toFloat(), 0f) + margin
+    /* never narrower than the line plus a little, so a tight formation isn't blown up */
+    if (maxX - minX < 1800f) {
+      val cx = (maxX + minX) / 2f
+      minX = cx - 900f
+      maxX = cx + 900f
+    }
+    val scale = minOf(r.width() / (maxX - minX), r.height() / (maxY - minY))
+    val ox = r.centerX() - (minX + maxX) / 2f * scale
+    val oy = r.centerY() + (minY + maxY) / 2f * scale /* screen y = oy - y * scale */
+    c.save()
+    c.clipRect(r)
+    val yard5 = 457.2f
+    var y = Math.floor((minY / yard5).toDouble()).toFloat() * yard5
+    while (y <= maxY) {
+      if (y != 0f) c.drawLine(r.left, oy - y * scale, r.right, oy - y * scale, yardLine)
+      y += yard5
+    }
+    c.drawLine(r.left, oy, r.right, oy, scrimmage)
+    val size = maxOf(10f, 60f * scale)
+    for (p in spots) {
+      val px = ox + p.x * scale
+      val py = oy - p.y * scale
+      if (!defense && p.slot in 1..5) {
+        c.drawRect(px - size, py - size, px + size, py + size, player)
+        c.drawRect(px - size, py - size, px + size, py + size, playerEdge)
+      } else {
+        c.drawCircle(px, py, size, player)
+        c.drawCircle(px, py, size, playerEdge)
+      }
+    }
+    c.restore()
   }
 
   /** Text centred in r, wrapped at spaces to its width. */

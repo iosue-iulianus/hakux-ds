@@ -34,7 +34,20 @@ object PlayCall {
    * would then press */
   private const val PAUSED = 0xA8BE00
 
+  /* the playbook's formations: FORMATION-byte records from the playbook object + FORMATIONS */
+  private const val FORMATIONS = 0x134
+  private const val FORMATION = 0xB4
+  private const val MAX_FORMATIONS = 64
+
   enum class Screen { FORMATIONS, PLAYS, COVERAGE }
+
+  /**
+   * A player's place in the formation, in the game's centimetres: x across
+   * (drawn as the game's play art does: its sign turned), y from the line
+   * (negative behind it). Slot 0 is the quarterback (or the defense's first),
+   * 1 to 5 the offensive line.
+   */
+  data class Spot(val slot: Int, val x: Int, val y: Int)
 
   data class State(
     val team: Int,
@@ -49,6 +62,8 @@ object PlayCall {
     val formation: String?,
     /** what each button picks: one formation, or the plays on X, A, B */
     val items: List<String>,
+    /** the formation on show or the plays' formation, its eleven players (null if unread) */
+    val spots: List<Spot>?,
   )
 
   /** The play-call screen shown now, or null (none up, the game paused, or the memory isn't NFL 2K5's). */
@@ -73,6 +88,8 @@ object PlayCall {
     val count = m.u32(COUNT + o)
     if (count !in 1..3) return null
     val items = (0 until count).map { name(m, m.u32(ITEMS + o + ITEM * it)) ?: return null }
+    val record = if (screen == Screen.FORMATIONS) formationRecord(m, book, m.u32(ITEMS + o), items[0])
+    else m.u32(caller + 0x30)
     return State(
       team = team,
       screen = screen,
@@ -82,7 +99,38 @@ object PlayCall {
       subs = if (screen == Screen.FORMATIONS) m.u8(caller + 0x13) + 1 else 1,
       formation = if (screen == Screen.FORMATIONS) null else name(m, m.u32(caller + 0x30)),
       items = items,
+      spots = spots(m, record),
     )
+  }
+
+  /**
+   * The formations screen's item is the formation's record on offense, its
+   * personnel group's on defense (one formation a page there): then the
+   * playbook's formation of the same name.
+   */
+  private fun formationRecord(m: GameMemory, book: Int, item: Int, name: String): Int {
+    val first = book + FORMATIONS
+    if (item >= first && item < first + FORMATION * MAX_FORMATIONS && (item - first) % FORMATION == 0) return item
+    for (i in 0 until MAX_FORMATIONS) {
+      val rec = first + FORMATION * i
+      val n = name(m, rec) ?: return 0
+      if (n == name) return rec
+    }
+    return 0
+  }
+
+  /** A formation record's eleven players: from +0x1A, 14 bytes each (0, slot id, 3 x, 3 y; the first variant is the one drawn). */
+  private fun spots(m: GameMemory, rec: Int): List<Spot>? {
+    if (rec == 0 || m.phys(rec) < 0) return null
+    val b = ByteArray(FORMATION)
+    if (!m.read(rec, b)) return null
+    fun s16(o: Int) = ((b[o].toInt() and 0xFF) or (b[o + 1].toInt() shl 8)).toShort().toInt()
+    return (0 until 11).map { i ->
+      val o = 0x1A + 14 * i
+      val slot = (b[o + 1].toInt() and 0xFF) shr 4
+      if (slot > 10) return null
+      Spot(slot, -s16(o + 2), s16(o + 8))
+    }
   }
 
   /** A record's name: its first u32 points to it (UTF-16). */
