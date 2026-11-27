@@ -360,9 +360,10 @@ void nc_vm_free_phys(NcVm *vm, uint32_t pa, uint32_t len)
     }
 }
 
-/* debug: who pins pages. Each caller the first time it pins a page that
- * wasn't pinned, and every pin of the page mapped at debug.hakux.pinwatch
- * (a guest VA, hex), with the caller's offset in its library. */
+/* debug.hakux.pinwatch <guest VA, hex>: who pins pages. Each caller the
+ * first time it pins a page that wasn't pinned, and every pin of the page
+ * mapped at that VA, with the caller's offset in its library. Unset:
+ * nothing. Read at the first pin. */
 static void pin_watch(const NcVm *vm, uint32_t pa, bool known, int lock, const void *ra)
 {
     static int watch = -1;
@@ -375,12 +376,15 @@ static void pin_watch(const NcVm *vm, uint32_t pa, bool known, int lock, const v
         watch_va = (uint32_t)strtoul(v, NULL, 16) & ~(NC_PAGE - 1);
         watch = v[0] != 0;
     }
+    if (!watch) {
+        return;
+    }
     const uint32_t va = vm->rmap[pa / NC_PAGE];
     bool fresh = true;
     for (unsigned i = 0; i < nseen; i++) {
         fresh &= seen[i] != ra;
     }
-    const bool watched = watch && va == watch_va;
+    const bool watched = va == watch_va;
     if (!watched && (!fresh || nseen == 24 || vm->pin[pa / NC_PAGE])) {
         return;
     }
