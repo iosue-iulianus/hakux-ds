@@ -1,0 +1,256 @@
+package com.rfandango.haku_x.ds
+
+import android.annotation.SuppressLint
+import android.app.Presentation
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.RectF
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.util.Log
+import android.view.Display
+import android.view.MotionEvent
+import android.view.View
+import android.view.WindowManager
+import com.rfandango.haku_x.NativeCoreActivity
+
+/**
+ * The second screen's window: a Presentation on the page's display.
+ *
+ * Not focusable: a touch here must not take key focus from the game's
+ * activity, or the controller's buttons would come here instead of to the
+ * game. Touches stay in this window (they never reach the game).
+ *
+ * For now a test page: the game's frame rate (logged once a second, to
+ * compare with the page up and down), each touch raw and where the page
+ * thinks it landed (on RetroDS, touches handled while another view's
+ * coordinates were in effect came out scaled), the game's memory read
+ * through the core (its XBE header), and buttons that press player 1's.
+ */
+class PagePresentation(context: Context, display: Display) : Presentation(context, display) {
+
+  private lateinit var view: PageView
+  private val handler = Handler(Looper.getMainLooper())
+  private var memory: GameMemory? = null
+  private var lastPending = 0
+
+  /** Once a second: the frame rate, the memory check, the queue. */
+  private val tick = object : Runnable {
+    override fun run() {
+      val s = try {
+        NativeCoreActivity.nativeGetFrameStats()
+      } catch (e: UnsatisfiedLinkError) {
+        null
+      }
+      val page = if (pageWanted()) "on" else "off"
+      if (s != null && s.size >= 4) {
+        Log.i(DualScreen.TAG, "fps %.1f avg %.2f ms last %.2f ms pb %d page %s".format(s[0], s[1], s[2], s[3].toInt(), page))
+        view.statsLine = "%.0f fps  %.1f ms".format(s[0], s[1])
+      }
+      /* debug.hakux.ds.page off: the page hidden, to measure the game
+       * without it (setprop from adb) */
+      if (page == "off" && view.visibility == View.VISIBLE) view.visibility = View.INVISIBLE
+      if (page == "on" && view.visibility != View.VISIBLE) view.visibility = View.VISIBLE
+      if (memory == null) {
+        try {
+          checkMemory()
+        } catch (e: IllegalArgumentException) { /* not mapped yet: next second */
+          Log.i(DualScreen.TAG, "RAM check: ${e.message}")
+        }
+      }
+      val pending = Pad.pending()
+      if (pending != lastPending) {
+        Log.i(DualScreen.TAG, "presses pending: $pending (game frame ${frame()})")
+        lastPending = pending
+      }
+      handler.postDelayed(this, 1000)
+    }
+  }
+
+  private fun frame(): Long = try {
+    DsNative.nativeFrame()
+  } catch (e: UnsatisfiedLinkError) {
+    -1
+  }
+
+  /**
+   * The game's memory through the core: its XBE header (at 0x10000: "XBEH",
+   * the certificate's address at +0x118, the title ID at the certificate's
+   * +8), and what a read costs.
+   */
+  private fun checkMemory() {
+    val m = GameMemory.open() ?: return
+    if (m.phys(0x10000) < 0) return
+    val magic = m.u32(0x10000)
+    val cert = m.u32(0x10118)
+    val title = m.u32(cert + 8)
+    val n = 10000
+    var sum = 0
+    val t0 = SystemClock.elapsedRealtimeNanos()
+    for (i in 0 until n) sum += m.u32(0x10000 + (i and 0xFF) * 4)
+    val perRead = (SystemClock.elapsedRealtimeNanos() - t0) / n
+    val block = ByteArray(64 * 1024)
+    val t1 = SystemClock.elapsedRealtimeNanos()
+    m.read(0x10000, block)
+    val perBlock = (SystemClock.elapsedRealtimeNanos() - t1) / 1000
+    val tag = String(ByteArray(4) { ((magic ushr (8 * it)) and 0xFF).toByte() }, Charsets.ISO_8859_1)
+    Log.i(
+      DualScreen.TAG,
+      "RAM %d MiB; 0x10000 = %s, certificate 0x%08X, title ID %08X; u32 read %d ns, 64 KiB read %d us (sum %d)".format(
+        m.size shr 20, tag, cert, title, perRead, perBlock, sum
+      )
+    )
+    view.memoryLine = "RAM: %s, title %08X, %d ns a read".format(tag, title, perRead)
+    memory = m
+  }
+
+  override fun onCreate(savedInstanceState: Bundle?) {
+    super.onCreate(savedInstanceState)
+    window?.addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    view = PageView(context, display.displayId) { name, buttons ->
+      val ok = Pad.press(buttons)
+      Log.i(DualScreen.TAG, "press $name: ${if (ok) "queued" else "queue full"} (game frame ${frame()})")
+    }
+    setContentView(view)
+  }
+
+  override fun onStart() {
+    super.onStart()
+    handler.post(tick)
+  }
+
+  override fun onStop() {
+    handler.removeCallbacks(tick)
+    super.onStop()
+  }
+
+  /** debug.hakux.ds.page: anything but "off" shows the page. */
+  private fun pageWanted(): Boolean = try {
+    @SuppressLint("PrivateApi")
+    val sp = Class.forName("android.os.SystemProperties")
+    sp.getMethod("get", String::class.java).invoke(null, "debug.hakux.ds.page") != "off"
+  } catch (e: ReflectiveOperationException) {
+    true
+  }
+}
+
+/** The page itself: drawn only when something on it changes, never every frame (the game's GPU comes first). */
+@SuppressLint("ViewConstructor")
+private class PageView(
+  context: Context,
+  private val displayId: Int,
+  private val onPress: (String, Int) -> Unit,
+) : View(context) {
+
+  var statsLine = ""
+    set(v) {
+      if (v != field) {
+        field = v
+        invalidate()
+      }
+    }
+  var memoryLine = "RAM: not yet"
+    set(v) {
+      if (v != field) {
+        field = v
+        invalidate()
+      }
+    }
+
+  private class Button(val name: String, val buttons: Int) {
+    val rect = RectF()
+  }
+
+  private val buttons = listOf(
+    Button("A", Pad.A), Button("B", Pad.B), Button("Up", Pad.UP), Button("Down", Pad.DOWN),
+    Button("Left", Pad.LEFT), Button("Right", Pad.RIGHT), Button("Start", Pad.START),
+  )
+  private var pressed: Button? = null
+
+  private var touchX = -1f
+  private var touchY = -1f
+  private var touchLine = "touch the page"
+  private var moves = 0
+
+  private val title = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    color = Color.WHITE
+    textSize = 64f
+    textAlign = Paint.Align.CENTER
+    isFakeBoldText = true
+  }
+  private val small = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    color = Color.rgb(0xB0, 0xB0, 0xB0)
+    textSize = 32f
+    textAlign = Paint.Align.CENTER
+  }
+  private val label = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    color = Color.WHITE
+    textSize = 36f
+    textAlign = Paint.Align.CENTER
+    isFakeBoldText = true
+  }
+  private val face = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(0x40, 0x40, 0x48) }
+  private val faceDown = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(0xB0, 0x18, 0x18) }
+  private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    color = Color.rgb(0xD0, 0x20, 0x20)
+    style = Paint.Style.STROKE
+    strokeWidth = 6f
+  }
+
+  override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+    val gap = 16f
+    val bw = (w - gap * (buttons.size + 1)) / buttons.size
+    val top = h * 0.72f
+    buttons.forEachIndexed { i, b ->
+      val left = gap + i * (bw + gap)
+      b.rect.set(left, top, left + bw, top + 140f)
+    }
+  }
+
+  override fun onDraw(canvas: Canvas) {
+    canvas.drawColor(Color.rgb(0x10, 0x10, 0x14))
+    val cx = width / 2f
+    canvas.drawText("hakuX DS", cx, height * 0.25f, title)
+    canvas.drawText(statsLine, cx, height * 0.25f + 70f, small)
+    canvas.drawText(memoryLine, cx, height * 0.25f + 120f, small)
+    canvas.drawText(touchLine, cx, height * 0.25f + 170f, small)
+    for (b in buttons) {
+      canvas.drawRoundRect(b.rect, 20f, 20f, if (b === pressed) faceDown else face)
+      canvas.drawText(b.name, b.rect.centerX(), b.rect.centerY() + 13f, label)
+    }
+    if (touchX >= 0f) canvas.drawCircle(touchX, touchY, 48f, ring)
+  }
+
+  @SuppressLint("ClickableViewAccessibility")
+  override fun onTouchEvent(e: MotionEvent): Boolean {
+    val a = e.actionMasked
+    val log = a == MotionEvent.ACTION_DOWN || a == MotionEvent.ACTION_UP ||
+      (a == MotionEvent.ACTION_MOVE && moves++ % 30 == 0)
+    if (a == MotionEvent.ACTION_DOWN) moves = 0
+    if (log) {
+      Log.i(
+        DualScreen.TAG,
+        "touch %s at %.0f,%.0f raw %.0f,%.0f view %dx%d display %d thread %s".format(
+          MotionEvent.actionToString(a), e.x, e.y, e.rawX, e.rawY, width, height, displayId,
+          Thread.currentThread().name
+        )
+      )
+    }
+    when (a) {
+      MotionEvent.ACTION_DOWN -> {
+        pressed = buttons.firstOrNull { it.rect.contains(e.x, e.y) }
+        pressed?.let { onPress(it.name, it.buttons) }
+      }
+      MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> pressed = null
+    }
+    touchX = e.x
+    touchY = e.y
+    touchLine = "%.0f, %.0f  (raw %.0f, %.0f)".format(e.x, e.y, e.rawX, e.rawY)
+    invalidate()
+    return true
+  }
+}
