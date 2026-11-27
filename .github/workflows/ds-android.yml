@@ -4,9 +4,10 @@
 #
 # Signing: the repository secret DS_DEBUG_KEYSTORE_B64 (a debug keystore,
 # base64; store and key password "android", alias "androiddebugkey") signs
-# every build with one key, so each installs over the last. Without it the
-# runner's own random debug key is used and the APK won't install over a
-# build from another run.
+# every build with one key, so each installs over the last. It is handed to
+# Gradle explicitly (android.injected.signing.*): left in ~/.android, it was
+# passed over and Gradle made a new debug key for the run. Without the secret
+# the APK won't install over a build from another run.
 name: hakuX DS
 
 on:
@@ -64,8 +65,8 @@ jobs:
           KEYSTORE_B64: ${{ secrets.DS_DEBUG_KEYSTORE_B64 }}
         run: |
           if [ -n "$KEYSTORE_B64" ]; then
-            mkdir -p ~/.android
-            echo "$KEYSTORE_B64" | base64 -d > ~/.android/debug.keystore
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/ds-debug.keystore"
+            echo "DS_SIGNING=-Pandroid.injected.signing.store.file=$RUNNER_TEMP/ds-debug.keystore -Pandroid.injected.signing.store.password=android -Pandroid.injected.signing.key.alias=androiddebugkey -Pandroid.injected.signing.key.password=android" >> "$GITHUB_ENV"
           else
             echo "::warning::No DS_DEBUG_KEYSTORE_B64 secret: this APK won't install over another run's."
           fi
@@ -74,7 +75,7 @@ jobs:
         working-directory: android
         run: |
           set -o pipefail
-          ./gradlew --no-daemon -Dorg.gradle.java.home="$JAVA_HOME" assembleDebug 2>&1 | tee -a "$RUNNER_TEMP/build.log"
+          ./gradlew --no-daemon -Dorg.gradle.java.home="$JAVA_HOME" $DS_SIGNING assembleDebug 2>&1 | tee -a "$RUNNER_TEMP/build.log"
 
       - name: Report failure
         if: failure()
@@ -82,6 +83,13 @@ jobs:
           [ -f "$RUNNER_TEMP/build.log" ] || exit 0
           msg=$(grep -iE "error|fail|what went wrong" "$RUNNER_TEMP/build.log" | tail -n 25 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
           echo "::error title=Build errors::$msg"
+
+      # The signer's certificate, to check against the keystore's
+      - name: Signer
+        run: |
+          apksigner=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)
+          "$apksigner" verify --print-certs android/app/build/outputs/apk/debug/*.apk | grep -E "SHA-256|DN" | head -n 2
+          echo "::notice title=Signer::$("$apksigner" verify --print-certs android/app/build/outputs/apk/debug/*.apk | grep SHA-256 | head -n 1)"
 
       - name: Name
         id: v
