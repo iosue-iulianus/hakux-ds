@@ -16,6 +16,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import com.rfandango.haku_x.NativeCoreActivity
+import com.rfandango.haku_x.ds.nfl2k5.GameArt
 import com.rfandango.haku_x.ds.nfl2k5.PlayCall
 import com.rfandango.haku_x.ds.nfl2k5.PlayCallPage
 
@@ -40,7 +41,10 @@ class PagePresentation(context: Context, display: Display) : Presentation(contex
   private var memory: GameMemory? = null
   private var lastPending = 0
   private val dump = RamDump(context)
+  /* the game's activity (this Presentation's own context is the display's) */
+  private val activity = context
   private var nfl2k5 = false
+  private var artShown = false
 
   /** NFL 2K5's play-call screen, looked at 10 times a second (a few reads). */
   private val watch = object : Runnable {
@@ -51,6 +55,11 @@ class PagePresentation(context: Context, display: Display) : Presentation(contex
         if (s != view.playCall) {
           DsLog.i("play call: ${s ?: "none"}")
           view.playCall = s
+        }
+        /* the game's lettering and sprites arrive from the disc once: redraw with them */
+        if (!artShown && GameArt.font != null && GameArt.icons != null) {
+          artShown = true
+          view.invalidate()
         }
       }
       handler.postDelayed(this, 100)
@@ -125,6 +134,7 @@ class PagePresentation(context: Context, display: Display) : Presentation(contex
     )
     view.memoryLine = "RAM: %s, title %08X, %d ns a read".format(tag, title, perRead)
     nfl2k5 = title == PlayCall.TITLE_ID && version == PlayCall.VERSION
+    if (nfl2k5) GameArt.load(activity)
     memory = m
   }
 
@@ -186,7 +196,7 @@ private class PageView(
         invalidate()
       }
     }
-  private val playPage = PlayCallPage()
+  private val playPage = PlayCallPage(context)
 
   private class Button(val name: String, val buttons: Int) {
     val rect = RectF()
