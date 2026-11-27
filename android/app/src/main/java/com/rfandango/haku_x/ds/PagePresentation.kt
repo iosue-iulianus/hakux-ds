@@ -11,7 +11,6 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
-import android.util.Log
 import android.view.Display
 import android.view.MotionEvent
 import android.view.View
@@ -48,7 +47,7 @@ class PagePresentation(context: Context, display: Display) : Presentation(contex
       }
       val page = if (pageWanted()) "on" else "off"
       if (s != null && s.size >= 4) {
-        Log.i(DualScreen.TAG, "fps %.1f avg %.2f ms last %.2f ms pb %d page %s".format(s[0], s[1], s[2], s[3].toInt(), page))
+        DsLog.i("fps %.1f avg %.2f ms last %.2f ms pb %d page %s".format(s[0], s[1], s[2], s[3].toInt(), page))
         view.statsLine = "%.0f fps  %.1f ms".format(s[0], s[1])
       }
       /* debug.hakux.ds.page off: the page hidden, to measure the game
@@ -59,12 +58,12 @@ class PagePresentation(context: Context, display: Display) : Presentation(contex
         try {
           checkMemory()
         } catch (e: IllegalArgumentException) { /* not mapped yet: next second */
-          Log.i(DualScreen.TAG, "RAM check: ${e.message}")
+          DsLog.i("RAM check: ${e.message}")
         }
       }
       val pending = Pad.pending()
       if (pending != lastPending) {
-        Log.i(DualScreen.TAG, "presses pending: $pending (game frame ${frame()})")
+        DsLog.i("presses pending: $pending (game frame ${frame()})")
         lastPending = pending
       }
       handler.postDelayed(this, 1000)
@@ -98,9 +97,7 @@ class PagePresentation(context: Context, display: Display) : Presentation(contex
     m.read(0x10000, block)
     val perBlock = (SystemClock.elapsedRealtimeNanos() - t1) / 1000
     val tag = String(ByteArray(4) { ((magic ushr (8 * it)) and 0xFF).toByte() }, Charsets.ISO_8859_1)
-    Log.i(
-      DualScreen.TAG,
-      "RAM %d MiB; 0x10000 = %s, certificate 0x%08X, title ID %08X; u32 read %d ns, 64 KiB read %d us (sum %d)".format(
+    DsLog.i("RAM %d MiB; 0x10000 = %s, certificate 0x%08X, title ID %08X; u32 read %d ns, 64 KiB read %d us (sum %d)".format(
         m.size shr 20, tag, cert, title, perRead, perBlock, sum
       )
     )
@@ -113,7 +110,7 @@ class PagePresentation(context: Context, display: Display) : Presentation(contex
     window?.addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     view = PageView(context, display.displayId) { name, buttons ->
       val ok = Pad.press(buttons)
-      Log.i(DualScreen.TAG, "press $name: ${if (ok) "queued" else "queue full"} (game frame ${frame()})")
+      DsLog.i("press $name: ${if (ok) "queued" else "queue full"} (game frame ${frame()})")
     }
     setContentView(view)
   }
@@ -232,9 +229,7 @@ private class PageView(
       (a == MotionEvent.ACTION_MOVE && moves++ % 30 == 0)
     if (a == MotionEvent.ACTION_DOWN) moves = 0
     if (log) {
-      Log.i(
-        DualScreen.TAG,
-        "touch %s at %.0f,%.0f raw %.0f,%.0f view %dx%d display %d thread %s".format(
+      DsLog.i("touch %s at %.0f,%.0f raw %.0f,%.0f view %dx%d display %d thread %s".format(
           MotionEvent.actionToString(a), e.x, e.y, e.rawX, e.rawY, width, height, displayId,
           Thread.currentThread().name
         )

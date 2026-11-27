@@ -4,20 +4,40 @@
  */
 #include "native/ds/ds.h"
 
-#include "native/core/nc.h"
 #include "native/core/vm.h"
 #include "native/dev/usb.h"
 #include "hw/xbox/hle/vk/back.h"
 
 #include <pthread.h>
+#include <stdarg.h>
+#include <stdio.h>
+#ifdef __ANDROID__
+#include <android/log.h>
+#endif
 #include <string.h>
+
+/* The log (tag hakuX-ds) at error level: the Retroid Pocket Duo drops every
+ * line below error (nc_log writes info), as the app's DsLog explains. */
+__attribute__((format(printf, 1, 2))) static void ds_log(const char *fmt, ...)
+{
+    char buf[512];
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(buf, sizeof(buf), fmt, ap);
+    va_end(ap);
+#ifdef __ANDROID__
+    __android_log_write(ANDROID_LOG_ERROR, "hakuX-ds", buf);
+#else
+    fprintf(stderr, "hakuX-ds: %s\n", buf);
+#endif
+}
 
 static struct NcVm *volatile g_vm;
 
 void nc_ds_bind(struct NcVm *vm)
 {
     g_vm = vm;
-    nc_log("hakuX-ds", "guest RAM: %u MiB", vm->ram_size >> 20);
+    ds_log("guest RAM: %u MiB", vm->ram_size >> 20);
 }
 
 const struct NcVm *nc_ds_vm(void)
@@ -46,7 +66,7 @@ bool nc_ds_press(const NcDsStep *steps, unsigned n)
     }
     pthread_mutex_unlock(&g_lock);
     if (!fits) {
-        nc_log("hakuX-ds", "presses: %u don't fit (%u queued)", n, g_len);
+        ds_log("presses: %u don't fit (%u queued)", n, g_len);
     }
     return fits;
 }

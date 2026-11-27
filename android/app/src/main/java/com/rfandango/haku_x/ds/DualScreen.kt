@@ -7,7 +7,6 @@ import android.hardware.display.DisplayManager
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.util.Log
 import android.view.Display
 
 /**
@@ -26,8 +25,6 @@ class DualScreen private constructor(private val activity: Activity) :
   Application.ActivityLifecycleCallbacks, DisplayManager.DisplayListener {
 
   companion object {
-    const val TAG = "hakuX-ds"
-
     /** The second screen for this game activity, from its onCreate. */
     fun attach(activity: Activity) {
       val ds = DualScreen(activity)
@@ -56,16 +53,16 @@ class DualScreen private constructor(private val activity: Activity) :
     }
     val d = pageDisplay()
     if (d == null) {
-      Log.i(TAG, "no second display: the game alone")
+      DsLog.i("no second display: the game alone")
       return
     }
     @Suppress("DEPRECATION")
     val game = activity.windowManager.defaultDisplay
-    Log.i(TAG, "game on display ${game.displayId} (${game.name}), page on display ${d.displayId} (${d.name})")
+    DsLog.i("game on display ${game.displayId} (${game.name}), page on display ${d.displayId} (${d.name})")
     try {
       page = PagePresentation(activity, d).also { it.show() }
     } catch (e: RuntimeException) { /* the display went meanwhile */
-      Log.e(TAG, "second screen: $e")
+      DsLog.i("second screen: $e")
       page = null
     }
   }
