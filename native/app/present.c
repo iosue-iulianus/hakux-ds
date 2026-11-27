@@ -29,11 +29,15 @@ static float g_fps, g_avg_ms, g_last_ms;
 
 /* debug.hakux.present, for comparisons on the device (read every 64
  * refreshes): "fxaa" / "nofxaa", "sgsr" / "bilinear" (the upscaling),
- * "noaverage" (a larger frame sampled bilinearly); otherwise the settings. */
+ * "noaverage" (a larger frame sampled bilinearly); otherwise the settings.
+ * hakuX DS: "crop=<x>x<y>", the frame's pixels left off at each side and
+ * at the top and bottom (its black overscan border: NFL 2K5 draws its
+ * widescreen picture 640x448 in a 720x480 frame, crop=40x16). */
 static struct {
     int fxaa, upscale;      /* -1: the setting's */
     bool average;
-} g_dbg = {-1, -1, true};
+    unsigned crop_x, crop_y;
+} g_dbg = {-1, -1, true, 0, 0};
 
 bool nc_present_init(void)
 {
@@ -119,6 +123,13 @@ static void debug_poll(void)
     g_dbg.fxaa = strstr(v, "nofxaa") ? 0 : strstr(v, "fxaa") ? 1 : -1;
     g_dbg.upscale = strstr(v, "sgsr") ? NC_UPSCALE_SGSR : strstr(v, "bilinear") ? NC_UPSCALE_BILINEAR : -1;
     g_dbg.average = !strstr(v, "noaverage");
+    const char *crop = strstr(v, "crop=");
+    unsigned cx = 0, cy = 0;
+    if (crop && sscanf(crop + 5, "%ux%u", &cx, &cy) != 2) {
+        cx = cy = 0;
+    }
+    g_dbg.crop_x = cx;
+    g_dbg.crop_y = cy;
 }
 
 /* The frame's half size in the window (clip space): letterboxed to the
@@ -126,6 +137,15 @@ static void debug_poll(void)
  * window's (stretched). */
 static void place(uint32_t fw, uint32_t fh, uint32_t ww, uint32_t wh, float *sx, float *sy)
 {
+    /* hakuX DS: a crop takes the frame's border off the picture placed; the
+     * whole frame is drawn larger, its border past the window's edges */
+    float kx = 1.0f, ky = 1.0f;
+    if (g_dbg.crop_x * 2 < fw / 2 && g_dbg.crop_y * 2 < fh / 2) {
+        kx = (float)fw / (float)(fw - 2 * g_dbg.crop_x);
+        ky = (float)fh / (float)(fh - 2 * g_dbg.crop_y);
+        fw -= 2 * g_dbg.crop_x;
+        fh -= 2 * g_dbg.crop_y;
+    }
     const float wa = (float)ww / (float)wh;
     float fa = (float)fw / (float)fh;
     switch (g_aspect) {
@@ -152,6 +172,8 @@ static void place(uint32_t fw, uint32_t fh, uint32_t ww, uint32_t wh, float *sx,
     } else {
         *sy = wa / fa;
     }
+    *sx *= kx;
+    *sy *= ky;
 }
 
 /* With nothing new to show, the refresh goes by: the panel keeps the image,
@@ -172,7 +194,8 @@ bool nc_present_frame(struct ANativeWindow *win)
     const int upscale = g_dbg.upscale < 0 ? g_upscale : g_dbg.upscale;
     /* what places and filters the frame, beside it and the window */
     const uint64_t key = (uint64_t)fxaa | (uint64_t)upscale << 1 | (uint64_t)g_dbg.average << 4 |
-                         (uint64_t)g_widescreen << 5 | (uint64_t)(uint32_t)g_aspect << 8;
+                         (uint64_t)g_widescreen << 5 | (uint64_t)(uint32_t)g_aspect << 8 |
+                         (uint64_t)(g_dbg.crop_x & 0xFF) << 16 | (uint64_t)(g_dbg.crop_y & 0xFF) << 24;
     if (hle_present_unchanged(win, key)) {
         nc_dev_nv2a_display_pickup(now_ns()); /* it looked: the vblank keeps clear of it */
         wait_next_vsync();
