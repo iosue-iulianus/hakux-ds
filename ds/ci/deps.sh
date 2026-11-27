@@ -6,9 +6,8 @@
 #
 #   ds/ci/deps.sh <dir>
 #
-# nv2a_vsh_cpu: android/README.md names 561fe80, a revision found in neither
-# Abaire's repository nor xemu's fork (Nov 27, 2026); 89315e8 (Abaire's) is
-# used instead, and the core builds and runs with it.
+# nv2a_vsh_cpu: android/README.md's 561fe80 is on no branch of Abaire's
+# repository, so it is fetched by its full hash (as hakuX-lr's build pins it).
 set -euo pipefail
 here=$(cd "$(dirname "$0")/../.." && pwd)
 out=${1:?usage: deps.sh <dir>}
@@ -40,7 +39,7 @@ fetch spirv_reflect https://github.com/KhronosGroup/SPIRV-Reflect.git vulkan-sdk
 fetch vma https://github.com/GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator.git v3.3.0
 fetch SDL3 https://github.com/libsdl-org/SDL.git release-3.4.18
 fetch libslirp https://gitlab.freedesktop.org/slirp/libslirp.git 26be815b
-fetch root/subprojects/nv2a_vsh_cpu https://github.com/Abaire/nv2a_vsh_cpu.git 89315e8
+fetch root/subprojects/nv2a_vsh_cpu https://github.com/abaire/nv2a_vsh_cpu.git 561fe80da57a881f89000256b459440c0178a7ce
 if [ ! -d "$out/adrenotools/.git" ]; then
   fetch adrenotools https://github.com/bylaws/libadrenotools.git 8fae8ce
   git -C "$out/adrenotools" apply "$here/tools/native/adrenotools-kgsl-context-priority.patch"
