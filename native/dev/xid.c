@@ -12,6 +12,7 @@
  * it from a file (debug.hakux.env holds 91 characters).
  */
 #include "native/dev/usb.h"
+#include "native/ds/ds.h"
 #include "native/core/irq.h"
 #include "hw/xbox/hle/vk/back.h"
 
@@ -163,6 +164,7 @@ static void make_report(unsigned player, uint8_t r[20])
     pthread_mutex_lock(&g_lock);
     p = g_pad[player];
     pthread_mutex_unlock(&g_lock);
+    nc_ds_pad(player, &p); /* hakuX DS: the second screen's presses */
 
     if (player == 0 && g_nscript) {
         if (!g_script_t0) {

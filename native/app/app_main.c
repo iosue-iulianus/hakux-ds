@@ -24,6 +24,7 @@
 #include "native/core/mods.h"
 #include "native/core/options.h"
 #include "native/dev/usb.h"
+#include "native/ds/ds.h"
 #include "native/kernel/kernel.h"
 #include "native/net/net.h"
 #include "native/state/save.h"
@@ -425,6 +426,7 @@ static void *core_thread(void *arg)
         return NULL;
     }
     SDL_SetAtomicInt(&g_core_state, 1);
+    nc_ds_bind(&g_core.vm); /* hakuX DS: the second screen reads guest RAM */
     nc_core_run(&g_core);
     nc_log("hakuX-app", "core: stopped");
     SDL_SetAtomicInt(&g_core_state, -1);

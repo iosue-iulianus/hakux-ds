@@ -1,0 +1,60 @@
+package com.rfandango.haku_x.ds
+
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+
+/**
+ * The game's memory, read only: typed reads by guest virtual address,
+ * straight from the core's view of guest RAM (no copy, no wait on the
+ * emulation). Values can change between two reads, as the game runs on.
+ * Nothing here can write (a read-only buffer).
+ */
+class GameMemory private constructor(private val ram: ByteBuffer) {
+
+  companion object {
+    /** The running game's memory, or null before it has booted. */
+    fun open(): GameMemory? = try {
+      DsNative.nativeRam()?.let { GameMemory(it.asReadOnlyBuffer().order(ByteOrder.LITTLE_ENDIAN)) }
+    } catch (e: UnsatisfiedLinkError) {
+      null
+    }
+  }
+
+  val size: Int get() = ram.capacity()
+
+  /** The physical address of guest address va, or -1 when it isn't mapped. */
+  fun phys(va: Int): Int = DsNative.nativePhys(va)
+
+  private fun pa(va: Int, len: Int): Int {
+    val p = DsNative.nativePhys(va)
+    require(p >= 0 && p + len <= ram.capacity()) { "0x%08X isn't mapped".format(va) }
+    return p
+  }
+
+  fun u8(va: Int): Int = ram.get(pa(va, 1)).toInt() and 0xFF
+  fun u16(va: Int): Int = ram.getShort(pa(va, 2)).toInt() and 0xFFFF
+  fun u32(va: Int): Int = ram.getInt(pa(va, 4))
+  fun f32(va: Int): Float = ram.getFloat(pa(va, 4))
+
+  /**
+   * len bytes from va into dst, page by page (a guest range need not be
+   * contiguous in physical RAM). False when part of it isn't mapped.
+   */
+  fun read(va: Int, dst: ByteArray, off: Int = 0, len: Int = dst.size - off): Boolean {
+    var done = 0
+    while (done < len) {
+      val v = va + done
+      val p = DsNative.nativePhys(v)
+      if (p < 0) return false
+      val n = minOf(len - done, 4096 - (v and 4095))
+      ram.duplicate().apply { position(p) }.get(dst, off + done, n)
+      done += n
+    }
+    return true
+  }
+
+  /** By physical address (memory dumps, RAM compares). */
+  fun readPhys(pa: Int, dst: ByteArray, off: Int = 0, len: Int = dst.size - off) {
+    ram.duplicate().apply { position(pa) }.get(dst, off, len)
+  }
+}

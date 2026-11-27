@@ -37,6 +37,7 @@ add_library(hakuxcore SHARED
   "${CMAKE_CURRENT_SOURCE_DIR}/app/vsync.c"
   "${CMAKE_CURRENT_SOURCE_DIR}/app/vklayer.c"
   "${CMAKE_CURRENT_SOURCE_DIR}/app/vkdriver.c"
+  "${CMAKE_CURRENT_SOURCE_DIR}/ds/ds_jni.c"
 )
 target_link_libraries(hakuxcore PRIVATE hakux_native hakux_hle SDL3::SDL3-shared android log)
 if(TARGET adrenotools)
