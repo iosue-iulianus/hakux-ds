@@ -334,7 +334,7 @@ class PlayCallPage(context: Context) {
     team = l.team, screen = PlayCall.Screen.PLAYS, page = 0, pages = 1, depth = 1, sub = 0, subs = 1,
     formation = l.formation, items = listOf(l.call ?: ""), spots = l.spots,
     runs = listOf(l.play?.run == true), plays = listOf(l.play), players = l.players, flipped = l.flipped,
-    ballZ = l.ballZ, direction = l.direction, field = l.field,
+    ballZ = l.ballZ, direction = l.direction, ballX = l.ballX, field = l.field,
   )
 
   /** The line's audibles as a plays page: three cards, each its own formation, calling the audible on its button. */
@@ -342,7 +342,7 @@ class PlayCallPage(context: Context) {
     team = l.team, screen = PlayCall.Screen.PLAYS, page = 0, pages = 1, depth = 1, sub = 0, subs = 1,
     formation = "Audible", items = l.audibles, spots = l.spots,
     runs = l.audiblePlays.map { it?.run == true }, plays = l.audiblePlays, players = l.players,
-    cardSpots = l.audibleSpots, cardFormations = l.audibleFormations, audible = true, ballZ = l.ballZ, direction = l.direction, field = l.field,
+    cardSpots = l.audibleSpots, cardFormations = l.audibleFormations, audible = true, ballZ = l.ballZ, direction = l.direction, ballX = l.ballX, field = l.field,
   )
 
   private fun layoutLine(l: PlayCall.Line) {
@@ -778,10 +778,11 @@ class PlayCallPage(context: Context) {
       oy = dst.top + cal.oy * k
       f = Framing(cal.sx * k, cal.sy * k, oy - r.top, cal.sprite * k)
     } else {
-      f = Framing.of(r.width(), r.height(), s.screen == PlayCall.Screen.FORMATIONS, defense)
+      val widest = spots?.maxOfOrNull { kotlin.math.abs(it.x).toFloat() }
+      f = Framing.of(r.width(), r.height(), s.screen == PlayCall.Screen.FORMATIONS, defense, widest)
       ox = r.centerX()
       oy = r.top + f.lineFromTop
-      drawTurf(c, r, f, ox, oy, s.ballZ, s.direction, s.field)
+      drawTurf(c, r, f, ox, oy, s.ballZ, s.direction, s.field, s.ballX)
     }
     if (spots != null) {
       val play = if (s.screen == PlayCall.Screen.PLAYS) s.plays?.getOrNull(card) else null
@@ -854,7 +855,11 @@ class PlayCallPage(context: Context) {
     }
   }
 
-  private fun drawTurf(c: Canvas, r: RectF, f: Framing, ox: Float, oy: Float, ballZ: Float?, dir: Int, field: EndZones.Field?) {
+  private fun drawTurf(
+    c: Canvas, r: RectF, f: Framing, ballOx: Float, oy: Float, ballZ: Float?, dir: Int, field: EndZones.Field?, ballX: Float? = null,
+  ) {
+    /* the field's middle across: the ball sits on its hash, the middle off to the side (the offense's way turns it) */
+    val ox = ballOx + (ballX ?: 0f) * dir * f.turfX
     /* the field along z (cm from midfield) at a height on the card: up the card is the way the offense goes */
     val z0 = ballZ ?: 0f
     fun zAt(y: Float) = z0 + dir * (oy - y) / f.turfY
@@ -888,7 +893,15 @@ class PlayCallPage(context: Context) {
       val y = yAt(0f)
       val hx = EndZones.LOGO / 2f * f.turfX
       val hy = EndZones.LOGO / 2f * EndZones.DEEP * f.turfY
-      if (y + hy > r.top && y - hy < r.bottom) c.drawBitmap(logo, null, RectF(ox - hx, y - hy, ox + hx, y + hy), endZoneArt)
+      if (y + hy > r.top && y - hy < r.bottom) {
+        /* read from the sideline, as the game paints it: turned a quarter (its top to the card's left, the offense going -z) */
+        c.save()
+        c.translate(ox, y)
+        c.rotate(90f * dir)
+        c.scale(hy / hx, hx / hy) /* the quarter turn keeps the squash along the field */
+        c.drawBitmap(logo, null, RectF(-hx, -hy, hx, hy), endZoneArt)
+        c.restore()
+      }
     }
     /* the yard numbers along both sidelines, read from their sideline (tops toward the middle) */
     art?.numbers?.let { nums -> drawNumbers(c, r, nums, ox, f, ::yAt) }

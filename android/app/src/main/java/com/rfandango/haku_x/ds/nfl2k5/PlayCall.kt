@@ -111,6 +111,8 @@ object PlayCall {
     /** the ball's spot along the field, cm from midfield, and the way the offense goes (-1 or 1): the turf's lines and numbers */
     val ballZ: Float? = null,
     val direction: Int = -1,
+    /** the ball's spot across the field, cm from its middle (a hash: about 282 either way): where the turf's middle is */
+    val ballX: Float? = null,
     /** the stadium and the teams' packs the game loaded: its end zones' art ([EndZones]) */
     val field: EndZones.Field? = null,
   ) {
@@ -120,7 +122,7 @@ object PlayCall {
         items == other.items && spots == other.spots &&
         personnel?.map { it.toList() } == other.personnel?.map { it.toList() } && runs == other.runs &&
         plays == other.plays && players == other.players && flipped == other.flipped &&
-        cardSpots == other.cardSpots && cardFormations == other.cardFormations && audible == other.audible && ballZ == other.ballZ && direction == other.direction &&
+        cardSpots == other.cardSpots && cardFormations == other.cardFormations && audible == other.audible && ballZ == other.ballZ && direction == other.direction && ballX == other.ballX &&
         field == other.field
 
     override fun hashCode(): Int = items.hashCode() * 31 + page
@@ -194,6 +196,7 @@ object PlayCall {
       players = players(m, record),
       flipped = m.u8(caller + FLIPPED) != 0,
       ballZ = ball(m),
+      ballX = ballAcross(m),
       direction = direction(m),
       field = field(m),
     )
@@ -210,6 +213,10 @@ object PlayCall {
 
   private fun ball(m: GameMemory): Float? =
     if (m.phys(BALL + 8) < 0) null else m.f32(BALL + 8).takeIf { !it.isNaN() && kotlin.math.abs(it) <= 6000f }
+
+  /* the same vec4's x: across the field (on the Duo, Nov 28, 2026: 281.94 with the ball on the hash the game's card shows on its right, the offense going -z) */
+  private fun ballAcross(m: GameMemory): Float? =
+    if (m.phys(BALL) < 0) null else m.f32(BALL).takeIf { !it.isNaN() && kotlin.math.abs(it) <= 2500f }
 
   /*
    * The files the game loaded for this game's field, built from its
@@ -261,6 +268,7 @@ object PlayCall {
     /** the ball's spot (cm from midfield) and the offense's way, as [State]'s */
     val ballZ: Float? = null,
     val direction: Int = -1,
+    val ballX: Float? = null,
     val field: EndZones.Field? = null,
   )
 
@@ -306,6 +314,7 @@ object PlayCall {
       players = players(m, form),
       flipped = (CALLER + TEAM * team + FLIPPED).let { m.phys(it) >= 0 && m.u8(it) != 0 },
       ballZ = ball(m),
+      ballX = ballAcross(m),
       direction = direction(m),
       field = field(m),
     )

@@ -99,14 +99,15 @@ object EndZones {
    * draws its turf closer than its players, [Framing.turfX]), measured on
    * the Duo's play cards (a 432-pixel card: its hashes 53 % of it apart,
    * 564 cm): the yard numbers centred 488 cm either side of the middle, 49
-   * cm tall; the midfield logo 345 cm across. Along the field the game's
+   * cm tall; the midfield logo 480 cm across (345 on a play card, about
+   * 1.2 hash spacings on the formation card, nearer its camera). Along the field the game's
    * camera squashes the turf less than [Framing.turfY] does: the logo's and
    * the digits' depth is [DEEP] times their texels' shape.
    */
   const val NUMBER_CENTRE = 488f
   const val NUMBER_HIGH = 49f
   const val NUMBER_GAP = 8f
-  const val LOGO = 345f
+  const val LOGO = 480f
   const val DEEP = 1.92f
 
   /** The two ends' images (north, south), each its pieces joined. */

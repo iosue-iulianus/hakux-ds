@@ -68,7 +68,19 @@ class FramingTest {
   @Test
   fun theFormationCardKeepsItsProportion() {
     val f = Framing.of(formW, formH, formationCard = true, defense = false)
-    assertEquals(0.6f, f.sy / (formW / 2400f), 0.01f)
+    // depth 0.9 of across (0.78 looked a little squashed), the halfback still on the card
+    assertEquals(Framing.FORMATION_DEPTH, f.sy / f.sx, 0.01f)
     assertTrue("the halfback on the card", f.lineFromTop + 731f * f.sy < formH)
+  }
+
+  @Test
+  fun theFormationCardZoomsToItsWidestPlayer() {
+    // a wideout 1371 cm out: his ring whole just inside the side, a little room
+    val f = Framing.of(formW, formH, formationCard = true, defense = false, widest = 1371f)
+    val edge = formW / 2f - (1371f * f.sx + f.sprite / 2f)
+    assertTrue("room past his ring ($edge)", edge > 0f && edge <= Framing.FORMATION_PAD * f.sx + 0.5f)
+    assertTrue(f.sx > formW / Framing.ACROSS)
+    // a tight formation: no more than twice the card's own scale
+    assertEquals(2f * formW / Framing.ACROSS, Framing.of(formW, formH, true, false, widest = 200f).sx, 0.001f)
   }
 }

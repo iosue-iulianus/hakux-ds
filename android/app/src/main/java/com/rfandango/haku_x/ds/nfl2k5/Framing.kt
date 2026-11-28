@@ -75,7 +75,19 @@ data class Framing(
     /** The formation card's window of yards: (ahead of the line, behind it). */
     fun window(defense: Boolean): Pair<Float, Float> = if (defense) 14f to 2f else 2.5f to 9f
 
-    fun of(width: Float, height: Float, formationCard: Boolean, defense: Boolean): Framing {
+    /** The formation card's depth to its across scale (the owner: 0.78 looked a little squashed). */
+    const val FORMATION_DEPTH = 0.9f
+
+    /** Room kept past the widest player's ring on the formation card, cm. */
+    const val FORMATION_PAD = 60f
+
+    /**
+     * [widest]: on the formation card, the widest player's distance from the
+     * ball (cm): the card zoomed so he sits just inside its side, his ring
+     * whole with a little room ([FORMATION_PAD]); not past twice [ACROSS]'s
+     * scale (a tight formation), nor wider than [ACROSS] shows.
+     */
+    fun of(width: Float, height: Float, formationCard: Boolean, defense: Boolean, widest: Float? = null): Framing {
       if (!formationCard) {
         val s = width / GAME_ACROSS
         return Framing(
@@ -84,9 +96,11 @@ data class Framing(
         )
       }
       val (ahead, behind) = window(defense)
-      val sx = width / ACROSS
+      val base = width / ACROSS
+      /* half the card holds the widest player, half his ring (0.675 of the line's spacing) and the room */
+      val sx = widest?.let { ((width / 2f) / (it + 152f * 0.675f + FORMATION_PAD)).coerceIn(base, base * 2f) } ?: base
       val fit = height / ((ahead + behind) * YARD)
-      val sy = minOf(width / 2400f * 0.6f, fit)
+      val sy = minOf(sx * FORMATION_DEPTH, fit)
       val line = (height - (ahead + behind) * YARD * sy) / 2f + ahead * YARD * sy
       /* the turf as the play cards' (closer than the players), to the card's size */
       return Framing(sx, sy, line, ringSprite(sx), turfX = width * TURF_HASHES / HASH_APART, turfY = height * TURF_TEN / (10f * YARD))
