@@ -35,6 +35,9 @@ object DsNative {
   /** The overlay's clip rectangles in the last split frame (the play cards' art among them): x y w h each, frame pixels. */
   @JvmStatic external fun nativeCells(): IntArray?
 
+  /** The button markers the split left out of the last panel: button (0 A, 1 B, 2 X, 3 Y, 4 L), x y w h each, frame pixels. */
+  @JvmStatic external fun nativeMarks(): IntArray?
+
   /** The newest panel into [bitmap] (ARGB_8888): its number (> 0); 0 nothing newer; -(w shl 16 or h) the size it needs. */
   @JvmStatic external fun nativePanel(bitmap: Bitmap?): Long
 }

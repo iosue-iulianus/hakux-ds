@@ -55,6 +55,7 @@ class PlayCallPage(context: Context) {
     val GOLD = Color.rgb(0xD7, 0xBF, 0x4F) /* the key player strip's lettering */
     val SLATE_TEXT = Color.rgb(0x80, 0x88, 0x94) /* a key with nothing to do yet */
     val PANEL_PRESSED = Color.argb(0x50, 0xFF, 0xFF, 0xFF) /* a card of the game's panel held down */
+    const val BUTTON_SCALE = 1.25f /* the page's button markers over the game's art, against the game's own size */
     /* the stadium's turf under the play art: its two greens and its grey lines, sampled from the game's cards */
     val TURF_LIGHT = Color.rgb(54, 76, 30)
     val TURF_DARK = Color.rgb(39, 59, 14)
@@ -109,6 +110,9 @@ class PlayCallPage(context: Context) {
       }
     }
   private var cellsShown = false
+
+  /** The button markers the GPU left out of [panel] (its pixels): the page draws its own there. */
+  var marks: List<Split.Mark> = emptyList()
 
   private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
   private val image = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
@@ -549,6 +553,17 @@ class PlayCallPage(context: Context) {
     val h = cell.h * k
     val dst = RectF(field.centerX() - w / 2f, field.centerY() - h / 2f, field.centerX() + w / 2f, field.centerY() + h / 2f)
     c.drawBitmap(game, android.graphics.Rect(cell.x, cell.y, cell.x + cell.w, cell.y + cell.h), dst, image)
+    /* the page's own buttons where the game's were (its sprites from the disc, a little larger) */
+    for (m in marks) {
+      val mx = m.at.x + m.at.w / 2f
+      val my = m.at.y + m.at.h / 2f
+      if (mx < cell.x || my < cell.y || mx >= cell.x + cell.w || my >= cell.y + cell.h) continue
+      val icon = buttonIcon(m.button) ?: continue
+      val cx = dst.left + (mx - cell.x) * k
+      val cy = dst.top + (my - cell.y) * k
+      val r = m.at.w * k * BUTTON_SCALE / 2f
+      c.drawBitmap(icon, null, RectF(cx - r, cy - r, cx + r, cy + r), image)
+    }
   }
 
   /** The game's panel as it is in its frame, its cards the targets; the page's own keys round it. */

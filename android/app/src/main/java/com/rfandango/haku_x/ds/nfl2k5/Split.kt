@@ -5,9 +5,9 @@ package com.rfandango.haku_x.ds.nfl2k5
  * in NFL 2K5's frame, and what the top screen keeps. The frame is 720 x 480,
  * its picture the 640 x 448 at (40, 16) the Duo shows. Two layouts:
  *
- * - Practice: the 3D view fills the frame, the panel across its top (from
- *   the PC's frames, FINDINGS.md session 9). The top screen: the frame
- *   before its overlay.
+ * - Practice: the 3D view fills the frame; the defense's panel across its
+ *   top, the offense's along its bottom (from the PC's frames, FINDINGS.md
+ *   session 9). The top screen: the frame before its overlay.
  * - A game: the game draws its 3D view in a window at the top right beside
  *   its LAST PLAY box, the score bar along the top, the panel along the
  *   bottom (from the Duo's top screen, Nov 28, 2026). The owner's choice:
@@ -37,11 +37,33 @@ object Split {
     }
   }
 
+  /** A button marker the GPU left out of the panel: which button, where (the panel bitmap's pixels). */
+  data class Mark(val button: PlayCall.Button, val at: Rect)
+
+  /** The marks ([DsNative.nativeMarks]: button, x y w h, frame pixels) inside the panel, in its bitmap's pixels. */
+  fun marksIn(marks: IntArray?, panel: Rect, w: Int, h: Int): List<Mark> {
+    if (marks == null || panel.w <= 0 || panel.h <= 0) return emptyList()
+    val kx = w.toFloat() / panel.w
+    val ky = h.toFloat() / panel.h
+    val buttons = listOf(PlayCall.Button.A, PlayCall.Button.B, PlayCall.Button.X, PlayCall.Button.Y, PlayCall.Button.L)
+    return (0 until marks.size / 5).mapNotNull { i ->
+      val b = buttons.getOrNull(marks[5 * i]) ?: return@mapNotNull null
+      val r = Rect(marks[5 * i + 1], marks[5 * i + 2], marks[5 * i + 3], marks[5 * i + 4])
+      val cx = r.x + r.w / 2
+      val cy = r.y + r.h / 2
+      if (cx < panel.x || cy < panel.y || cx >= panel.x + panel.w || cy >= panel.y + panel.h) return@mapNotNull null
+      Mark(b, Rect(((r.x - panel.x) * kx).toInt(), ((r.y - panel.y) * ky).toInt(), (r.w * kx).toInt(), (r.h * ky).toInt()))
+    }
+  }
+
   /** The whole picture the Duo shows. */
   val PICTURE = Rect(40, 16, 640, 448)
 
   /* the panel spans about (10, 56) to (612, 245) of the picture on the PC's frames; two pixels kept round it */
-  val PRACTICE = Layout("practice", panel = Rect(48, 70, 606, 193))
+  val PRACTICE = Layout("practice defense", panel = Rect(48, 70, 606, 193))
+
+  /* the offense's panel along the bottom, as in a game (the PC's offense plays, session 9) */
+  val PRACTICE_OFFENSE = Layout("practice offense", panel = Rect(45, 264, 606, 192))
 
   /*
    * Measured on the Duo's top screen: the presenter shows the picture at
@@ -100,9 +122,12 @@ object Split {
    * club's, laid out by the side calling: the defense's screens show its
    * formations (every spot at or past the line), else the second caller.
    */
-  fun of(s: PlayCall.State): Layout = when {
-    s.field?.stadium?.startsWith("s32") == true -> PRACTICE
-    s.spots?.all { it.y >= 0 } ?: (s.team == 1) -> GAME_DEFENSE
-    else -> GAME
+  fun of(s: PlayCall.State): Layout {
+    val defense = s.spots?.all { it.y >= 0 } ?: (s.team == 1)
+    return when {
+      s.field?.stadium?.startsWith("s32") == true -> if (defense) PRACTICE else PRACTICE_OFFENSE
+      defense -> GAME_DEFENSE
+      else -> GAME
+    }
   }
 }

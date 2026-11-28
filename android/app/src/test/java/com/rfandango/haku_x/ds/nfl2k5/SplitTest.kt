@@ -18,6 +18,8 @@ class SplitTest {
   @Test
   fun practiceOnItsOwnFieldAGameOnAClubsBySide() {
     assertSame(Split.PRACTICE, Split.of(state("s32ad.iff", 1, defense)))
+    // Practice's offense: the panel along the bottom, as in a game
+    assertSame(Split.PRACTICE_OFFENSE, Split.of(state("s32ad.iff", 0, offense)))
     assertSame(Split.GAME, Split.of(state("s07dd.iff", 0, offense)))
     assertSame(Split.GAME_DEFENSE, Split.of(state("s07dd.iff", 1, defense)))
     // spots unread: the second caller is the defense
@@ -40,7 +42,7 @@ class SplitTest {
 
   @Test
   fun everythingInsideTheFramesPicture() {
-    for (l in listOf(Split.PRACTICE, Split.GAME, Split.GAME_DEFENSE)) {
+    for (l in listOf(Split.PRACTICE, Split.PRACTICE_OFFENSE, Split.GAME, Split.GAME_DEFENSE)) {
       for (r in listOfNotNull(l.panel, l.window, l.to) + l.keep) {
         assertTrue("$r", r.x >= 40 && r.y >= 16 && r.x + r.w <= 680 && r.y + r.h <= 464)
       }
@@ -71,5 +73,22 @@ class SplitTest {
     assertEquals((259 - 47) * 2, cards[1].x)
     assertEquals((455 - 47) * 2, cards[2].x)
     assertTrue(Split.cardsIn(null, panel, 1206, 382).isEmpty())
+  }
+
+  @Test
+  fun theButtonMarkersInThePanelsPixels() {
+    // the Y and A markers of a card on the PC's offense plays (30 frame pixels square), one outside the panel
+    val marks = intArrayOf(
+      3, 188, 367, 30, 30,
+      0, 144, 399, 30, 30,
+      2, 10, 10, 30, 30,
+    )
+    val panel = Split.Rect(45, 264, 606, 192)
+    val m = Split.marksIn(marks, panel, 1212, 384)
+    assertEquals(2, m.size)
+    assertEquals(PlayCall.Button.Y, m[0].button)
+    assertEquals(Split.Rect((188 - 45) * 2, (367 - 264) * 2, 60, 60), m[0].at)
+    assertEquals(PlayCall.Button.A, m[1].button)
+    assertTrue(Split.marksIn(null, panel, 1212, 384).isEmpty())
   }
 }
