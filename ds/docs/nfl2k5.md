@@ -33,7 +33,8 @@ version 1 (the USA `default.xbe`); other releases show the test page.
 ## The field
 
 - **NFL-7** The field as the game's play art frames it (`Framing`, tested
-  in `FramingTest`; measured on the PC harness, `tools/check-nfl2k5.sh`):
+  in `FramingTest`; measured on the PC harness, held by the regression
+  suite, `ds/tools/check-nfl2k5.sh`):
   plays about 35 m across, depth at the same scale on offense and 0.9 of
   it on defense, the line of scrimmage 59.5 % down on offense and 68 % on
   defense, the line's boxes and the players on the line centred on it,
@@ -104,6 +105,53 @@ version 1 (the USA `default.xbe`); other releases show the test page.
 
 The turf's yard numbers (the field scene's `numbers` texture), the
 first-down line, the ball's hash across, the pause page.
+
+## The regression suite
+
+The readers and the page checked against the game's real memory, in one
+command (host, about 30 s):
+
+```sh
+ds/tools/check-nfl2k5.sh --disc /path/to/the/players/disc.iso   # all cases
+ds/tools/check-nfl2k5.sh --only 'line-*'                          # some
+ds/tools/check-nfl2k5.sh --disc ISO --update o-ipro-p1           # approve a golden
+```
+
+- **Cases:** `ds/tests/nfl2k5-cases.json`. Each has an `id`, its `snap`
+  (a file in the fixtures), the `rules` it holds, optionally a `gameShot`
+  (the game's own picture of that moment) and a `note` saying where its
+  truth comes from. `expect` maps a reader (`read`: `PlayCall.read`;
+  `line0`, `line1`: `PlayCall.readLine` for a team; `audible0`,
+  `audible1`: the page's `audibleState` of that line) to the fields it
+  must decode, or to `null` (it must read nothing). The fields are
+  `Regress.fields` (team, screen, depth, page from 0, pages, sub, subs,
+  formation, items, runs, flipped, favorites, audible, players, keyPlayers,
+  spots, receivers as `A=10 B=7 ...` places, personnel, cardFormations,
+  ballZ, ballX, direction, stadium; at the line also defense, call,
+  audibles, audibleFormations, keyPlayer); an unknown field fails.
+  Fractional numbers match within 0.05.
+- **Truth:** every expected value is the game's (read off its picture, or
+  the capture's settings), never what the reader happens to say. A field
+  the reader is known to get wrong goes under the case's `known`, with
+  why: reported, not failed, and the run fails once it decodes right (take
+  it out then).
+- **Goldens:** `golden: {"render": "page" | "line0" | "line1" |
+  "audible0" | "audible1", "file", "tolerance", "maxPixels"}`, by default
+  `golden/<id>.png`, exact. Compared only with `--disc` (they are drawn
+  with the game's art). `--update ID,GLOB` approves renders as goldens:
+  look at them first; never all unless asked with `'*'`. A case whose
+  render shows a known wrong field has no golden.
+- **Fixtures** (the game's: never committed): snapshots, game pictures and
+  `golden/`, in `ds-test-data/nfl2k5/` beside the repository
+  (`--fixtures DIR` or `DS_FIXTURES`). `--snapshots DIR` reads cases'
+  snapshots from fresh captures first (the PC harness's).
+- **Report:** `android/app/build/ds-regress/index.html`, failures first:
+  each case's fields (expected, decoded), the game's picture, the render,
+  the golden and their difference in red. Exit codes: 0 all hold, 1 a
+  case failed, 2 usage or no fixtures, 3 the build or run broke.
+- **New fixtures:** on the PC harness (its capture saves `NAME.snap` and
+  `NAME-game.png`); copy them into the fixtures, add a case whose expectations come from the
+  game's picture, run, look at the render, approve its golden.
 
 ## Measured addresses and formats
 

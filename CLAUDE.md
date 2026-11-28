@@ -56,7 +56,17 @@ cd android
 cmake -S tests/hle -B build/hle -G Ninja -DNC_DEPS="$PWD/../deps" \
   -DCMAKE_C_FLAGS=-Wno-missing-field-initializers
 ninja -C build/hle && ctest --test-dir build/hle --output-on-failure
+
+# The regression suite on real snapshots (fixtures outside the repository,
+# default ../ds-test-data/nfl2k5); --disc compares goldens; exit 1 on a
+# failure, with the report's path
+ds/tools/check-nfl2k5.sh --disc /path/to/disc.iso [--only ID,GLOB] [--update ID]
 ```
+
+The unit tests run without game data (CI); the regression suite needs the
+fixtures and is run by hand before an APK that changes reading, framing or
+layout goes to the Duo. Its cases, fields and goldens:
+`ds/docs/nfl2k5.md`, "The regression suite".
 
 ## The device loop
 
