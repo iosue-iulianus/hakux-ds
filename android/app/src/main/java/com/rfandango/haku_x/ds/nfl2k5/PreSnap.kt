@@ -7,7 +7,8 @@ import com.rfandango.haku_x.ds.Pad.Step
  * What the player can do at the line before the snap, each as the game's
  * own presses (its manual, on the disc: "ESPN Tip -- Offensive Hot Routes",
  * "Individual Defensive Back and Linebacker Adjustments"; PlayStation names
- * there, R1/L1 the Xbox's right/left triggers, R2/L2 Black/White). Pure,
+ * there, R1/L1 the Xbox's right/left triggers, R2/L2 Black/White, as the
+ * game's own glyph table draws them: FINDINGS.md). Pure,
  * tested (PreSnapTest). Never a memory write.
  *
  * - Hot route: the right stick toward the route, then the receiver's
