@@ -45,9 +45,11 @@ No game assets are included in the app: all play art, fonts, button sprites, and
 
 The game runs on the main display and the second screen opens automatically on the secondary display. On single-screen devices, hakuX DS behaves like standard hakuX.
 
+On a device other than the Duo? Please share how it goes, good or bad, in an [issue](https://github.com/iosue-iulianus/hakux-ds/issues); AYN Thor reports go in [#11](https://github.com/iosue-iulianus/hakux-ds/issues/11).
+
 ## Getting it
 
-Download the APK from the [latest dev release](https://github.com/iosue-iulianus/hakux-ds/releases). Dev releases are test builds: expect rough edges.
+Download the APK from the [latest dev release](https://github.com/iosue-iulianus/hakux-ds/releases). Dev releases are test builds: expect rough edges. Found a bug, or have an idea? Please [open an issue](https://github.com/iosue-iulianus/hakux-ds/issues) (screenshots of both screens help).
 
 Newer builds between releases come from GitHub Actions on every push to the `ds` branch: open the [latest successful run](https://github.com/iosue-iulianus/hakux-ds/actions/workflows/ds-android.yml?query=branch%3Ads+is%3Asuccess) and download the APK under **Artifacts** (GitHub requires a login to download Actions artifacts, and each run's APK is kept for 14 days).
 
