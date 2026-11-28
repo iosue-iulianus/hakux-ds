@@ -82,11 +82,29 @@ class PlayCallPageRenderTest {
     return b
   }
 
+  /** A card's field drawn, not left blank: many colours, the turf's green over its red and blue (sampled every 3 pixels). */
+  private fun assertTurf(what: String, b: Bitmap, f: PageLayout.Box) {
+    val colours = HashSet<Int>()
+    var r = 0L
+    var g = 0L
+    var bl = 0L
+    for (y in f.top.toInt() until f.bottom.toInt() step 3) for (x in f.left.toInt() until f.right.toInt() step 3) {
+      val px = b.getPixel(x, y)
+      colours += px
+      r += Color.red(px)
+      g += Color.green(px)
+      bl += Color.blue(px)
+    }
+    assertTrue("$what: the field drawn (${colours.size} colours)", colours.size >= 12)
+    assertTrue("$what: the turf's green over red and blue ($r, $g, $bl)", g > r && g > bl)
+  }
+
   @Test
   fun theStadiumsTurfNumbersAndMidfieldLogo() {
     val field = EndZones.Field.of("s07dd.iff", "07hdn.iff", "17adn.iff")!!
     val turf = Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888).also { it.eraseColor(Color.rgb(30, 110, 50)) }
     val logo = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888).also { it.eraseColor(Color.rgb(20, 40, 200)) }
+    /* with -Dds.disc the stadium's own textures (real art: the exact colours below can't hold, the structure must) */
     val local = PageRender.gameArt() && System.getProperty("ds.disc") != null
     if (!local) {
       GameArt.setEndZones(field, EndZones.Art(north = endArt(Color.BLUE, "N"), south = endArt(Color.RED, "S"),
@@ -102,22 +120,25 @@ class PlayCallPageRenderTest {
     val p = PageRender.render(s.copy(screen = PlayCall.Screen.PLAYS, depth = 1, subs = 1, formation = "I Pro",
       items = listOf("90 Z Speed Under", "Strong Iso", "50 Double Post"), ballZ = 10f * Framing.YARD))
     PageRender.save(p, PageRender.out().resolve("plays-40.png"))
-    if (local) return
+    val hashed = PageRender.render(s.copy(ballX = 282f, direction = -1))
+    PageRender.save(hashed, PageRender.out().resolve("formation-hash.png"))
     val l = PageLayout.of(PageRender.W.toFloat(), PageRender.H.toFloat(), cards = 1, arrows = true, keys = 3)
     val f = l.cards[0].field
+    val card = PageLayout.of(PageRender.W.toFloat(), PageRender.H.toFloat(), cards = 3, arrows = false, keys = 3).cards[0].field
+    assertTurf("the formation at midfield", b, f)
+    assertTurf("the formation on a hash", hashed, f)
+    assertTurf("a play card at the 40", p, card)
+    if (local) return /* the exact colours are the made art's */
     val fr = Framing.of(f.width, f.height, true, false, widest = iPro.maxOf { kotlin.math.abs(it.x).toFloat() })
     // the logo centred on the 50 (the ball's line here), the turf the stadium's beside it
     val line = (f.top + fr.lineFromTop).toInt()
     assertEquals(Color.rgb(20, 40, 200), b.getPixel(f.centerX.toInt() + 40, line - 5))
     assertEquals(Color.rgb(30, 110, 50), b.getPixel((f.centerX + 0.7f * EndZones.LOGO * fr.turfX).toInt(), line - 5))
     // the ball on a hash (282 cm, the offense going -z): the field's middle, its logo, off to the left
-    val hashed = PageRender.render(s.copy(ballX = 282f, direction = -1))
-    PageRender.save(hashed, PageRender.out().resolve("formation-hash.png"))
     val mid = f.centerX - 282f * fr.turfX
     assertEquals(Color.rgb(20, 40, 200), hashed.getPixel(mid.toInt(), line - 5))
     assertEquals(Color.rgb(30, 110, 50), hashed.getPixel((mid + 0.7f * EndZones.LOGO * fr.turfX).toInt(), line - 5))
     // a play card (wider: the numbers at its sides), the 40's numbers either side of the field
-    val card = PageLayout.of(PageRender.W.toFloat(), PageRender.H.toFloat(), cards = 3, arrows = false, keys = 3).cards[0].field
     val pf = Framing.of(card.width, card.height, false, false)
     val nx = EndZones.NUMBER_CENTRE * pf.turfX
     val y40 = (card.top + pf.lineFromTop + 10f * Framing.YARD * pf.turfY).toInt() /* the 40, 10 yards behind */
