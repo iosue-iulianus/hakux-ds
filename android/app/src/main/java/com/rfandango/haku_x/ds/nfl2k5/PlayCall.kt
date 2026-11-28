@@ -66,13 +66,16 @@ object PlayCall {
     /** the formation within the page (formations screen), 0-based, of [subs] */
     val sub: Int,
     val subs: Int,
-    /** the formation the plays belong to (plays and coverage screens) */
+    /** the formation the plays belong to (plays screens; null on the favorites, whose plays have each their own) */
     val formation: String?,
     /** what each button picks: one formation, or the plays on X, A, B */
     val items: List<String>,
     /** the formation on show or the plays' formation, its eleven players (null if unread) */
     val spots: List<Spot>?,
-  )
+  ) {
+    /** The player's favorite plays: a plays page with no formation behind it (a page of its own, before the first formation). */
+    val favorites: Boolean get() = screen == Screen.PLAYS && formation == null
+  }
 
   /** The play-call screen shown now, or null (none up, the game paused, or the memory isn't NFL 2K5's). */
   fun read(m: GameMemory): State? = try {
@@ -144,6 +147,13 @@ object PlayCall {
       if (slot > 10) return null
       Spot(slot, -s16(o + 2), s16(o + 8))
     }
+  }
+
+  /** The shown items' raw slots (ITEM bytes each, from 0x10 before the first), for finding what else they hold. */
+  fun slotsHex(m: GameMemory, team: Int): String {
+    val b = ByteArray(0x10 + ITEM * 3)
+    if (!m.read(ITEMS + TEAM * team - 0x10, b)) return "unmapped"
+    return b.joinToString("") { "%02x".format(it) }.chunked(8).joinToString(" ")
   }
 
   /** A record's name: its first u32 points to it (UTF-16). */

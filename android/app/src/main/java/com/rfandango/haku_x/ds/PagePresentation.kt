@@ -54,6 +54,8 @@ class PagePresentation(context: Context, display: Display) : Presentation(contex
         val s = PlayCall.read(m)
         if (s != view.playCall) {
           DsLog.i("play call: ${s ?: "none"}")
+          /* the favorites' cards: what else their slots hold (each play's formation, to find) */
+          if (s != null && s.favorites) DsLog.i("favorites slots: ${PlayCall.slotsHex(m, s.team)}")
           view.playCall = s
         }
         /* the game's lettering and sprites arrive from the disc once: redraw with them */

@@ -154,7 +154,7 @@ class PlayCallPage(context: Context) {
     val title = when (s.screen) {
       PlayCall.Screen.PACKAGES -> "PACKAGE"
       PlayCall.Screen.FORMATIONS -> "FORMATION"
-      PlayCall.Screen.PLAYS -> (s.formation ?: "PLAYS").uppercase()
+      PlayCall.Screen.PLAYS -> if (s.favorites) "FAVORITES" else (s.formation ?: "PLAYS").uppercase()
     }
     text(c, title, w / 2f, h * 0.06f, 2.0f, Color.WHITE, w * 0.4f)
     /* the page, as the game shows it: PAGE n and a pip a page */
