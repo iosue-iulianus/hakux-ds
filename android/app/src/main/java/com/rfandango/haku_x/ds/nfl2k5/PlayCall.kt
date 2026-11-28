@@ -88,8 +88,8 @@ object PlayCall {
     /**
      * The player's favorites: the formation screen's last page holds a card
      * with no item (the game's FAVORITES; A opens it), and behind it a plays
-     * screen with no formation (three favorite plays a page, each from its
-     * own formation).
+     * screen with no formation (three favorite plays a page; the game draws
+     * no formation for them either).
      */
     val favorites: Boolean
       get() = (screen == Screen.PLAYS && formation == null) || (screen == Screen.FORMATIONS && items == listOf(PlayCall.FAVORITES))
@@ -194,13 +194,6 @@ object PlayCall {
       if (slot > 10) return null
       Spot(slot, -s16(o + 2), s16(o + 8))
     }
-  }
-
-  /** The shown items' raw slots (ITEM bytes each, from 0x10 before the first), for finding what else they hold. */
-  fun slotsHex(m: GameMemory, team: Int): String {
-    val b = ByteArray(0x10 + ITEM * 3)
-    if (!m.read(ITEMS + TEAM * team - 0x10, b)) return "unmapped"
-    return b.joinToString("") { "%02x".format(it) }.chunked(8).joinToString(" ")
   }
 
   /** A record's name: its first u32 points to it (UTF-16). */
