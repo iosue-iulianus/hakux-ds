@@ -73,9 +73,18 @@ object PlayCall {
     /** the formation on show or the plays' formation, its eleven players (null if unread) */
     val spots: List<Spot>?,
   ) {
-    /** The player's favorite plays: a plays page with no formation behind it (a page of its own, before the first formation). */
-    val favorites: Boolean get() = screen == Screen.PLAYS && formation == null
+    /**
+     * The player's favorites: the formation screen's last page holds a card
+     * with no item (the game's FAVORITES; A opens it), and behind it a plays
+     * screen with no formation (three favorite plays a page, each from its
+     * own formation).
+     */
+    val favorites: Boolean
+      get() = (screen == Screen.PLAYS && formation == null) || (screen == Screen.FORMATIONS && items == listOf(PlayCall.FAVORITES))
   }
+
+  /** The favorites card's name (the game's own lettering of it is on the card's field). */
+  const val FAVORITES = "Favorites"
 
   /** The play-call screen shown now, or null (none up, the game paused, or the memory isn't NFL 2K5's). */
   fun read(m: GameMemory): State? = try {
@@ -99,9 +108,10 @@ object PlayCall {
       depth == 0 -> Screen.PACKAGES
       else -> Screen.PLAYS
     }
-    val items = (0 until count).map { name(m, m.u32(ITEMS + o + ITEM * it)) ?: return null }
+    val items = if (count == 1 && m.u32(ITEMS + o) == 0) listOf(FAVORITES)
+    else (0 until count).map { name(m, m.u32(ITEMS + o + ITEM * it)) ?: return null }
     val record = when (screen) {
-      Screen.FORMATIONS -> formationRecord(m, book, m.u32(ITEMS + o), items[0])
+      Screen.FORMATIONS -> if (items[0] == FAVORITES) 0 else formationRecord(m, book, m.u32(ITEMS + o), items[0])
       Screen.PLAYS -> m.u32(caller + 0x30)
       Screen.PACKAGES -> 0
     }

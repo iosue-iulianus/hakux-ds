@@ -153,7 +153,7 @@ class PlayCallPage(context: Context) {
     c.drawRect(0f, h * 0.12f, w, h * 0.12f + 5f, fill)
     val title = when (s.screen) {
       PlayCall.Screen.PACKAGES -> "PACKAGE"
-      PlayCall.Screen.FORMATIONS -> "FORMATION"
+      PlayCall.Screen.FORMATIONS -> if (s.favorites) "FAVORITES" else "FORMATION"
       PlayCall.Screen.PLAYS -> if (s.favorites) "FAVORITES" else (s.formation ?: "PLAYS").uppercase()
     }
     text(c, title, w / 2f, h * 0.06f, 2.0f, Color.WHITE, w * 0.4f)
