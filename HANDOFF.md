@@ -1,3 +1,8 @@
+> **Archived: upstream hakuX's handoff (October 2026), not hakuX DS's.**
+> It describes upstream's v1.0.0 branch, its devices and its tools, and is
+> kept as history only. Sessions on hakuX DS start with `CLAUDE.md` and
+> `ds/docs/nfl2k5.md`.
+
 # Handoff: v1.0.0-prepare, 2026-10-22
 
 Repository `D:\code\xemu-android-native`, branch `v1.0.0-prepare` (master
