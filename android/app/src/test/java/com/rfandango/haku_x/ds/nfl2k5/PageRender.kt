@@ -20,6 +20,7 @@ object PageRender {
     if (GameArt.font != null) return true
     val disc = System.getProperty("ds.disc")?.let(::File)?.takeIf { it.isFile } ?: return false
     GameData.openFile(disc) { GameArt.read(it) }
+    GameArt.useHostDisc(disc)
     return GameArt.font != null && GameArt.icons != null
   }
 

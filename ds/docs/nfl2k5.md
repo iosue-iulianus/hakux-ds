@@ -45,7 +45,14 @@ version 1 (the USA `default.xbe`); other releases show the test page.
   field close up (5-yard lines 39.5 % of a card's height apart, the hash
   marks 53 % of its width apart), mowing bands 5 yards deep in the game's
   two greens, the light one centred on the line of scrimmage, grey yard
-  lines (one on the line) and hash marks every yard.
+  lines (one on the line) and hash marks every yard. The turf placed by the
+  ball's spot (its lines every 10 yards, the goal lines white), and the
+  **end zones in the game's own art** for the game's field (`EndZones`,
+  tested in `EndZonesTest`): the stadium's own, or, where the game paints
+  each team's (its `s` packs), the home team's at the south end and the
+  visitor's at the north; read from the player's disc, 10 yards deep and
+  about 23.5 yards across, upright when ahead of the offense, turned half
+  round behind it.
 - **NFL-9** Players where the game's formation record puts them (its first
   variant, across turned as the game draws it), players on the line
   touching it from their side.
@@ -93,6 +100,5 @@ version 1 (the USA `default.xbe`); other releases show the test page.
 
 ## Not yet
 
-The turf's yard numbers and its place on the field (the ball's spot and
-hash: the PC's Practice always snaps from the same spot), hot routes,
-audibles and the pre-snap pages.
+The turf's yard numbers (the field scene's `numbers` texture), the
+first-down line, the ball's hash across, the pause page.

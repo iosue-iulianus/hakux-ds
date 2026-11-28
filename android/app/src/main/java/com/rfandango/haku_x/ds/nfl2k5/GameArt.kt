@@ -63,15 +63,70 @@ object GameArt {
     }
   }
 
+  /**
+   * The disc, opened again for what is read later (the end zones, a game's
+   * own): the device's from [load], the host's from [useHostDisc].
+   */
+  @Volatile private var disc: ((use: (GameData) -> Unit) -> Unit)? = null
+  /* the host reads at once, so a render has what it asked for */
+  @Volatile private var synchronous = false
+
+  /** The end zones of the field last asked for ([endZones]) and their art once read (null: none found). */
+  @Volatile private var zones: Pair<EndZones.Field, EndZones.Art?>? = null
+  @Volatile private var zonesWanted: EndZones.Field? = null
+
+  /** Counts the art read since the start: the page redraws when it changes. */
+  @Volatile var version = 0
+    private set
+
+  /**
+   * The end zones' art for a game's field, or null until read: asking starts
+   * the read (in the background on the device), once a field.
+   */
+  fun endZones(field: EndZones.Field): EndZones.Art? {
+    zones?.let { if (it.first == field) return it.second }
+    if (zonesWanted == field) return null
+    val open = disc ?: return null
+    zonesWanted = field
+    val work = {
+      val t0 = SystemClock.elapsedRealtime()
+      var art: EndZones.Art? = null
+      try {
+        open { d -> art = EndZones.read(d, field) }
+      } catch (e: RuntimeException) {
+        DsLog.i("end zones: $e")
+      }
+      zones = field to art
+      version++
+      DsLog.i("end zones for $field: ${if (art != null) "read" else "missing"} in ${SystemClock.elapsedRealtime() - t0} ms")
+    }
+    if (synchronous) work() else Thread(work, "ds-end-zones").start()
+    return zones?.takeIf { it.first == field }?.second
+  }
+
+  /** The host's disc image (tests, the PC harness's check): read from at once. */
+  internal fun useHostDisc(file: java.io.File) {
+    synchronous = true
+    disc = { use -> GameData.openFile(file) { use(it) } }
+  }
+
+  /** The end zones' art set directly (the host's renders, on art built in the test). */
+  internal fun setEndZones(field: EndZones.Field, art: EndZones.Art?) {
+    zones = field to art
+    zonesWanted = field
+  }
+
   /** Loads the art in the background, once. */
   fun load(context: Context) {
     if (started) return
     started = true
     val uri = discUri(context) ?: return
     val app = context.applicationContext
+    disc = { use -> GameData.open(app, uri) { use(it) } }
     Thread({
       val t0 = SystemClock.elapsedRealtime()
       GameData.open(app, uri) { disc -> read(disc) }
+      version++
       DsLog.i("game art: font ${if (font != null) "read" else "missing"}, icons ${if (icons != null) "read" else "missing"} in ${SystemClock.elapsedRealtime() - t0} ms")
     }, "ds-game-art").start()
   }
@@ -193,14 +248,30 @@ internal object Textures {
 
   fun decode(body: ByteArray, system: Int): Bitmap? {
     val b = ByteBuffer.wrap(body).order(ByteOrder.LITTLE_ENDIAN)
-    val d = b.getInt(0x14) + 0x13 + 4
-    val pix = b.getInt(d)
-    val pal = b.getInt(d + 4)
-    val fmt = b.getInt(d + 8)
-    if (b.getInt(d + 12) != 0 || fmt shr 8 and 0xFF != 0x0B) return null
+    return p8(body, system, b.getInt(0x14) + 0x13 + 4)?.bitmap()
+  }
+
+  /** A decoded texture: its size and its texels as ARGB, row by row. */
+  class Image(val w: Int, val h: Int, val argb: IntArray) {
+    fun bitmap(): Bitmap = Bitmap.createBitmap(argb, w, h, Bitmap.Config.ARGB_8888)
+  }
+
+  /**
+   * A P8 texture from its descriptor at [desc] (in the system part): the
+   * texels' and the palette's offsets in the video part (from [system]), the
+   * format word, an explicit size (0: the format word's). The play-call
+   * sprites' and the end zones' format; null for any other, or out of range.
+   */
+  fun p8(body: ByteArray, system: Int, desc: Int): Image? {
+    if (desc < 0 || desc + 16 > body.size) return null
+    val b = ByteBuffer.wrap(body).order(ByteOrder.LITTLE_ENDIAN)
+    val pix = b.getInt(desc)
+    val pal = b.getInt(desc + 4)
+    val fmt = b.getInt(desc + 8)
+    if (b.getInt(desc + 12) != 0 || fmt shr 8 and 0xFF != 0x0B) return null
     val w = 1 shl (fmt shr 20 and 15)
     val h = 1 shl (fmt shr 24 and 15)
-    if (system + pix + w * h > body.size || system + pal + 1024 > body.size) return null
+    if (pix < 0 || pal < 0 || system.toLong() + pix + w * h > body.size || system.toLong() + pal + 1024 > body.size) return null
     val idx = unswizzle(body, system + pix, w, h)
     val p = system + pal
     val argb = IntArray(w * h) { i ->
@@ -211,6 +282,6 @@ internal object Textures {
       val alpha = body[e + 3].toInt() and 0xFF
       (alpha shl 24) or (red shl 16) or (green shl 8) or blue
     }
-    return Bitmap.createBitmap(argb, w, h, Bitmap.Config.ARGB_8888)
+    return Image(w, h, argb)
   }
 }

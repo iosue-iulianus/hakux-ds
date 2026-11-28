@@ -194,7 +194,7 @@ class PlayCallPage(context: Context) {
     team = l.team, screen = PlayCall.Screen.PLAYS, page = 0, pages = 1, depth = 1, sub = 0, subs = 1,
     formation = l.formation, items = listOf(l.call ?: ""), spots = l.spots,
     runs = listOf(l.play?.run == true), plays = listOf(l.play), players = l.players, flipped = l.flipped,
-    ballZ = l.ballZ, direction = l.direction,
+    ballZ = l.ballZ, direction = l.direction, field = l.field,
   )
 
   /** The line's audibles as a plays page: three cards, each its own formation, calling the audible on its button. */
@@ -202,7 +202,7 @@ class PlayCallPage(context: Context) {
     team = l.team, screen = PlayCall.Screen.PLAYS, page = 0, pages = 1, depth = 1, sub = 0, subs = 1,
     formation = "Audible", items = l.audibles, spots = l.spots,
     runs = l.audiblePlays.map { it?.run == true }, plays = l.audiblePlays, players = l.players,
-    cardSpots = l.audibleSpots, audible = true,
+    cardSpots = l.audibleSpots, audible = true, ballZ = l.ballZ, direction = l.direction, field = l.field,
   )
 
   private fun layoutLine(l: PlayCall.Line) {
@@ -510,7 +510,7 @@ class PlayCallPage(context: Context) {
     val f = Framing.of(r.width(), r.height(), s.screen == PlayCall.Screen.FORMATIONS, defense)
     val ox = r.centerX()
     val oy = r.top + f.lineFromTop
-    drawTurf(c, r, f, ox, oy, s.ballZ, s.direction)
+    drawTurf(c, r, f, ox, oy, s.ballZ, s.direction, s.field)
     if (spots != null) {
       val play = if (s.screen == PlayCall.Screen.PLAYS) s.plays?.getOrNull(card) else null
       /* a flipped play: its art and its players mirrored across, as the game draws it */
@@ -525,9 +525,10 @@ class PlayCallPage(context: Context) {
    * The stadium's turf as the game shows it under its play art, at the
    * turf's own scale ([Framing]): mowing bands 5 yards deep in its two
    * greens, the light one centred on the line of scrimmage; grey yard lines
-   * every 5 yards (one on the line); grey hash marks every yard.
+   * every 5 yards (one on the line); grey hash marks every yard; the end
+   * zones in the game's own art for this game's field ([EndZones]), once read.
    */
-  private fun drawTurf(c: Canvas, r: RectF, f: Framing, ox: Float, oy: Float, ballZ: Float?, dir: Int) {
+  private fun drawTurf(c: Canvas, r: RectF, f: Framing, ox: Float, oy: Float, ballZ: Float?, dir: Int, field: EndZones.Field?) {
     /* the field along z (cm from midfield) at a height on the card: up the card is the way the offense goes */
     val z0 = ballZ ?: 0f
     fun zAt(y: Float) = z0 + dir * (oy - y) / f.turfY
@@ -545,6 +546,16 @@ class PlayCallPage(context: Context) {
       fill.color = if (inEnd) TURF_END else if (Math.floorMod(k, 2) == 0) TURF_LIGHT else TURF_DARK
       c.drawRect(r.left, maxOf(minOf(a, b), r.top), r.right, minOf(maxOf(a, b), r.bottom), fill)
       k++
+    }
+    /* the end zones' own art, as the stadium (or each team) paints them ([EndZones]) */
+    val art = if (ballZ != null) field?.let { GameArt.endZones(it) } else null
+    if (art != null) for (south in booleanArrayOf(false, true)) {
+      val box = EndZones.box(south, ox, f.turfX, ::yAt)
+      if (box.bottom <= r.top || box.top >= r.bottom) continue
+      c.save()
+      if (!box.upright) c.rotate(180f, (box.left + box.right) / 2f, (box.top + box.bottom) / 2f)
+      c.drawBitmap(if (south) art.south else art.north, null, RectF(box.left, box.top, box.right, box.bottom), endZoneArt)
+      c.restore()
     }
     turfLine.strokeWidth = maxOf(1.5f, r.width() * 0.005f)
     val tick = r.width() * 0.012f
@@ -569,6 +580,7 @@ class PlayCallPage(context: Context) {
   }
 
   private val turfLine = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = TURF_LINE }
+  private val endZoneArt = Paint(Paint.FILTER_BITMAP_FLAG)
 
   private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
     style = Paint.Style.STROKE

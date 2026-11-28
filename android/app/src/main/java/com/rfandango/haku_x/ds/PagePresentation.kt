@@ -46,7 +46,7 @@ class PagePresentation(context: Context, display: Display) : Presentation(contex
   private val activity = context
   private var nfl2k5 = false
   private var lastTeam = 0
-  private var artShown = false
+  private var artShown = 0
 
   /** NFL 2K5's play-call screen, looked at 10 times a second (a few reads). */
   private val watch = object : Runnable {
@@ -65,9 +65,9 @@ class PagePresentation(context: Context, display: Display) : Presentation(contex
           if (line?.call != view.line?.call) DsLog.i("at the line: ${line?.call ?: "none"}")
           view.line = line
         }
-        /* the game's lettering and sprites arrive from the disc once: redraw with them */
-        if (!artShown && GameArt.font != null && GameArt.icons != null) {
-          artShown = true
+        /* the game's lettering and sprites, then each game's end zones, arrive from the disc: redraw with them */
+        if (artShown != GameArt.version) {
+          artShown = GameArt.version
           view.invalidate()
         }
       }

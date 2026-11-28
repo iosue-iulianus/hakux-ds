@@ -109,6 +109,8 @@ object PlayCall {
     /** the ball's spot along the field, cm from midfield, and the way the offense goes (-1 or 1): the turf's lines and numbers */
     val ballZ: Float? = null,
     val direction: Int = -1,
+    /** the stadium and the teams' packs the game loaded: its end zones' art ([EndZones]) */
+    val field: EndZones.Field? = null,
   ) {
     override fun equals(other: Any?): Boolean =
       other is State && team == other.team && screen == other.screen && depth == other.depth && page == other.page &&
@@ -116,7 +118,8 @@ object PlayCall {
         items == other.items && spots == other.spots &&
         personnel?.map { it.toList() } == other.personnel?.map { it.toList() } && runs == other.runs &&
         plays == other.plays && players == other.players && flipped == other.flipped &&
-        cardSpots == other.cardSpots && audible == other.audible && ballZ == other.ballZ && direction == other.direction
+        cardSpots == other.cardSpots && audible == other.audible && ballZ == other.ballZ && direction == other.direction &&
+        field == other.field
 
     override fun hashCode(): Int = items.hashCode() * 31 + page
 
@@ -190,6 +193,7 @@ object PlayCall {
       flipped = m.u8(caller + FLIPPED) != 0,
       ballZ = ball(m),
       direction = direction(m),
+      field = field(m),
     )
   }
 
@@ -204,6 +208,19 @@ object PlayCall {
 
   private fun ball(m: GameMemory): Float? =
     if (m.phys(BALL + 8) < 0) null else m.f32(BALL + 8).takeIf { !it.isNaN() && kotlin.math.abs(it) <= 6000f }
+
+  /*
+   * The files the game loaded for this game's field, built from its
+   * default.xbe at 0x62D86 ("%sa%c%c.iff", "%sh%c%c.iff"): UTF-16 names, the
+   * stadium's at STADIUM_FILE, the home team's pack at HOME_FILE, the
+   * visitor's at AWAY_FILE (Practice: s32ad.iff, 13hdn.iff, 28adn.iff).
+   */
+  private const val STADIUM_FILE = 0xB306D0
+  private const val HOME_FILE = 0xB30750
+  private const val AWAY_FILE = 0xB30770
+
+  fun field(m: GameMemory): EndZones.Field? =
+    EndZones.Field.of(m.utf16(STADIUM_FILE, 16), m.utf16(HOME_FILE, 16), m.utf16(AWAY_FILE, 16))
 
   private fun direction(m: GameMemory): Int =
     if (m.phys(DIRECTION) < 0) -1 else if (m.u8(DIRECTION).toByte() > 0) 1 else -1
@@ -240,6 +257,7 @@ object PlayCall {
     /** the ball's spot (cm from midfield) and the offense's way, as [State]'s */
     val ballZ: Float? = null,
     val direction: Int = -1,
+    val field: EndZones.Field? = null,
   )
 
   /** Team [team]'s call at the line, or null (not at the line, paused, or not NFL 2K5's memory). */
@@ -284,6 +302,7 @@ object PlayCall {
       flipped = (CALLER + TEAM * team + FLIPPED).let { m.phys(it) >= 0 && m.u8(it) != 0 },
       ballZ = ball(m),
       direction = direction(m),
+      field = field(m),
     )
   }
 
