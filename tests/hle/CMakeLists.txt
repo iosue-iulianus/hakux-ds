@@ -9,8 +9,10 @@ set(NC_DEPS "D:/tools/native-deps" CACHE PATH "native core third-party sources")
 add_compile_definitions(HLE_HOST_TEST=1)
 include_directories(${REPO_ROOT} ${NC_DEPS}/root ${CMAKE_CURRENT_SOURCE_DIR})
 if(NOT MSVC)
+  # -Wno-missing-field-initializers: the tests fill structs positionally and
+  # leave later members zero (well defined in C); GCC on Linux flags it
   add_compile_options(-Wall -Wextra -Werror -Wno-unused-parameter
-                      -Wno-unused-function)
+                      -Wno-unused-function -Wno-missing-field-initializers)
 endif()
 
 enable_testing()
@@ -33,6 +35,12 @@ set(HLE_PURE_SOURCES
   ${NC_DEPS}/root/subprojects/nv2a_vsh_cpu/src/nv2a_vsh_disassembler.c
 )
 add_library(hle_pure STATIC ${HLE_PURE_SOURCES})
+# the C maths library (fminf, fmaxf ...): its own on Linux, part of the C
+# runtime on Windows
+find_library(HLE_LIBM m)
+if(HLE_LIBM)
+  target_link_libraries(hle_pure PUBLIC ${HLE_LIBM})
+endif()
 
 function(hle_test name)
   add_executable(${name} ${name}.c)
