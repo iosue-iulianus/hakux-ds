@@ -53,11 +53,11 @@ android {
       all {
         it.maxHeapSize = "2g"
         it.systemProperty("robolectric.graphicsMode", "NATIVE")
-        System.getProperty("ds.snapshots")?.let { d -> it.systemProperty("ds.snapshots", d) }
-        System.getProperty("ds.out")?.let { d -> it.systemProperty("ds.out", d) }
-        System.getProperty("ds.disc")?.let { d -> it.systemProperty("ds.disc", d) }
-        System.getProperty("ds.panelImage")?.let { d -> it.systemProperty("ds.panelImage", d) }
-        System.getProperty("ds.panelCells")?.let { d -> it.systemProperty("ds.panelCells", d) }
+        /* the regression suite's switches (ds/tools/check-nfl2k5.sh), passed through when set */
+        for (key in listOf("ds.snapshots", "ds.fixtures", "ds.only", "ds.updateGolden", "ds.report", "ds.cases", "ds.out", "ds.disc",
+            "ds.panelImage", "ds.panelCells")) {
+          System.getProperty(key)?.let { v -> it.systemProperty(key, v) }
+        }
       }
     }
   }
