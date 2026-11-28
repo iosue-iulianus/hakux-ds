@@ -59,6 +59,10 @@ typedef struct HlePbSink {
      * in an increasing packet, HLE_PB_RUN_NONINC in a non-increasing one.
      * Others go to method without a call to run. NULL: run sees every one. */
     const uint8_t *run_map;
+    /* Optional: a jump taken, from the jump's word to its target (offsets
+     * into the DMA object), after GET moved there. hakuX DS reads a title's
+     * frame structure from them (native/ds/ds_frame.h). */
+    void (*jump)(void *opaque, uint32_t from, uint32_t to);
 } HlePbSink;
 
 #define HLE_PB_RUN_INC    1u

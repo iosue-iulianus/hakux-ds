@@ -125,10 +125,12 @@ int hle_pb_pusher_run(HlePusher *p, uint32_t put, HlePbFetch fetch, void *fetch_
             }
             p->branches++;
             p->words++;
-            if ((w & 0xE0000003u) == 0x20000000u) {        /* old jump */
-                p->get = w & 0x1FFFFFFCu;
-            } else if ((w & 3) == 1) {                      /* jump */
-                p->get = w & ~3u;
+            if ((w & 0xE0000003u) == 0x20000000u || (w & 3) == 1) {   /* old jump, jump */
+                const uint32_t from = p->get;
+                p->get = (w & 3) == 1 ? w & ~3u : w & 0x1FFFFFFCu;
+                if (sink->jump) {
+                    sink->jump(sink->opaque, from, p->get);
+                }
             } else if ((w & 3) == 2) {                      /* call */
                 if (sink->branch) {
                     sink->branch(sink->opaque, p);

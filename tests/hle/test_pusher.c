@@ -152,6 +152,49 @@ static void test_jumps(void)
     HT_EQ_INT(p.branches, 2);
 }
 
+/* The sink's jump hook sees each jump, old and new, from its word to its
+ * target; calls and returns aren't jumps. */
+typedef struct JumpLog {
+    unsigned n;
+    uint32_t from[4], to[4];
+} JumpLog;
+
+static void jumped(void *opaque, uint32_t from, uint32_t to)
+{
+    JumpLog *j = opaque;
+    if (j->n < 4) {
+        j->from[j->n] = from;
+        j->to[j->n] = to;
+    }
+    j->n++;
+}
+
+static int jump_method(void *opaque, unsigned subch, uint32_t m, uint32_t v)
+{
+    return HLE_PB_GO;
+}
+
+static void test_jump_hook(void)
+{
+    memset(ram, 0, sizeof(ram));
+    ram[0x000 / 4] = 0x00000800u | 1;               /* jump to 0x800 */
+    ram[0x800 / 4] = 0x00000400u | 2;               /* call 0x400 (not a jump) */
+    ram[0x400 / 4] = 0x00020000u;                   /* return */
+    ram[0x804 / 4] = 0x20000000u | 0x0C00;          /* old jump to 0xC00 */
+    ram[0xC00 / 4] = hdr(0, 0x0404, 1);
+    ram[0xC04 / 4] = 8;
+    HlePusher p;
+    pusher(&p, 0);
+    JumpLog j = { 0 };
+    HlePbSink s = { &j, jump_method, NULL, NULL, NULL, jumped };
+    HT_EQ_INT(hle_pb_pusher_run(&p, 0xC08, fetch, NULL, &s), HLE_PB_OK);
+    HT_EQ_INT(j.n, 2);
+    HT_EQ_U32(j.from[0], 0x000);
+    HT_EQ_U32(j.to[0], 0x800);
+    HT_EQ_U32(j.from[1], 0x804);
+    HT_EQ_U32(j.to[1], 0xC00);
+}
+
 static void test_call_return(void)
 {
     memset(ram, 0, sizeof(ram));
@@ -326,6 +369,7 @@ int main(void)
     HT_RUN(test_batched_data);
     HT_RUN(test_packet_across_kicks);
     HT_RUN(test_jumps);
+    HT_RUN(test_jump_hook);
     HT_RUN(test_call_return);
     HT_RUN(test_call_left_by_jump);
     HT_RUN(test_branch_errors);
