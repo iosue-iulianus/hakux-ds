@@ -18,7 +18,6 @@ import android.view.View
 import android.view.WindowManager
 import com.rfandango.haku_x.NativeCoreActivity
 import com.rfandango.haku_x.ds.nfl2k5.GameArt
-import com.rfandango.haku_x.ds.nfl2k5.PAGE_COLOUR
 import com.rfandango.haku_x.ds.nfl2k5.PICK
 import com.rfandango.haku_x.ds.nfl2k5.PlayCall
 import com.rfandango.haku_x.ds.nfl2k5.PlayCallPage
@@ -412,7 +411,7 @@ private class PageView(
     }
   }
 
-  /** NFL 2K5 is running: the test page never shows; between its screens the last one is held, then the page's colour. */
+  /** NFL 2K5 is running: the test page never shows; between its screens the last one is held, then black. */
   var nfl2k5 = false
 
   /* the last page drawn and when it went (the play call to the line, the line to the snap: a few frames apart) */
@@ -449,7 +448,7 @@ private class PageView(
       when {
         now - heldSince <= HOLD && call != null -> playPage.draw(canvas, call)
         now - heldSince <= HOLD && ln != null -> playPage.drawLine(canvas, ln)
-        else -> canvas.drawColor(PAGE_COLOUR)
+        else -> canvas.drawColor(Color.BLACK) /* the owner: plain black between screens */
       }
       return
     }
@@ -506,6 +505,9 @@ private class PageView(
           !t.steps.isNullOrEmpty() -> {
             val ok = Pad.press(*t.steps.toTypedArray())
             DsLog.i("line: ${t.name}: ${if (ok) "queued" else "queue full"}")
+            /* a route key: the route drawn for the receiver picked, as a drag's is */
+            val sel = playPage.selected
+            if (ok && t.route != null && sel != null) playPage.hot[sel] = t.route
             if (audibles) audibles = false /* an audible called: back to the line */
           }
         }

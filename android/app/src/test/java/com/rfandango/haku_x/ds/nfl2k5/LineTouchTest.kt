@@ -42,6 +42,8 @@ class LineTouchTest {
         assertNull("the key at ${k.centerX},${k.centerY} isn't a receiver", p.receiverAt(l, k.centerX, k.centerY))
         val t = assertNotNull(p.hitLine(l, k.centerX, k.centerY))
         assertTrue("${t.name} for $b sends presses", !t.steps.isNullOrEmpty())
+        // a route key knows its route (the page draws it once pressed, as a drag's)
+        if (t.name != "Pass block") assertNotNull(t.route)
       }
     }
   }
@@ -73,5 +75,28 @@ class LineTouchTest {
   private fun <T> assertNotNull(v: T?): T {
     assertNotNull(null, v)
     return v!!
+  }
+
+  @Test
+  fun hotRoutesDrawnLikeTheGamesWithTheirNamesOnTheCard() {
+    val l = line()
+    val b = PageRender.renderLine(l, PlayCall.Button.L) // L, the wideout far left, with a sample slant
+    PageRender.save(b, PageRender.out().resolve("line-hot.png"))
+    val p = page()
+    p.selected = PlayCall.Button.L
+    p.hot[PlayCall.Button.L] = PreSnap.Route.OUT
+    val bmp = android.graphics.Bitmap.createBitmap(1280, 960, android.graphics.Bitmap.Config.ARGB_8888)
+    p.drawLine(android.graphics.Canvas(bmp), l)
+    PageRender.save(bmp, PageRender.out().resolve("line-hot-out.png"))
+    val field = PageLayout.line(1280f, 960f, rows = 3, cols = 3, keys = 3).card.field
+    // the yellow is all inside the card (the name too)
+    val yellow = android.graphics.Color.rgb(0xF5, 0xD5, 0x20)
+    var inside = 0
+    var outside = 0
+    for (y in 0 until 960 step 2) for (x in 0 until 1280 step 2) if (bmp.getPixel(x, y) == yellow) {
+      if (x >= field.left - 1 && x <= field.right + 1 && y >= field.top - 1 && y <= field.bottom + 1) inside++ else outside++
+    }
+    assertTrue(inside > 50)
+    assertEquals(0, outside)
   }
 }

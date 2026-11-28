@@ -42,6 +42,8 @@ class PlayCallPage(context: Context) {
     val select: PlayCall.Button? = null,
     /** the page's own: "audible" opens the audibles, "close" goes back to the line (no press) */
     val action: String? = null,
+    /** the line page: the hot route this key calls for the receiver picked */
+    val route: PreSnap.Route? = null,
   ) {
     val rect = RectF()
     val card: Boolean get() = parts != null
@@ -56,6 +58,7 @@ class PlayCallPage(context: Context) {
     val PRESSED = Color.rgb(0x60, 0x6C, 0x88)
     val BOX = Color.rgb(87, 87, 87) /* the play art's linemen and quarterback */
     val GOLD = Color.rgb(0xD7, 0xBF, 0x4F) /* the key player strip's lettering */
+    val HOT_YELLOW = Color.rgb(0xF5, 0xD5, 0x20) /* a hot route (the owner: the game's routes, in yellow) */
     val SLATE_TEXT = Color.rgb(0x80, 0x88, 0x94) /* a key with nothing to do yet */
     val PANEL_PRESSED = Color.argb(0x50, 0xFF, 0xFF, 0xFF) /* a card of the game's panel held down */
     /* the game's card art's shapes (its clips, frame pixels, on the Duo and the PC) */
@@ -342,7 +345,7 @@ class PlayCallPage(context: Context) {
       /* with nobody picked a key presses nothing: it asks for a receiver instead (PICK) */
       val ask = if (sel == null) PICK else null
       val routes = PreSnap.Route.values().map { r ->
-        Target(r.label, 0, steps = sel?.let { PreSnap.hotRoute(it, x, r) } ?: emptyList(), action = ask)
+        Target(r.label, 0, steps = sel?.let { PreSnap.hotRoute(it, x, r) } ?: emptyList(), action = ask, route = r)
       }
       /* the receiver picked on the card (a tap on him; a drag from him draws his route): his block and eight routes */
       val cells = listOf(Target("Pass block", 0, steps = sel?.let { PreSnap.passBlock(it) } ?: emptyList(), action = ask)) + routes
@@ -426,30 +429,35 @@ class PlayCallPage(context: Context) {
     c.drawRect(card.box.left - e, card.box.top - e, card.box.right + e, card.box.bottom + e, fill)
     val kept = lineArt(l)
     if (kept != null) drawArt(c, kept, rect(card.field), l.flipped) else drawField(c, lineState(l), rect(card.field), 0)
-    /* the hot routes called, and a route being drawn, in the game's gold over the card */
+    /* the hot routes called, drawn as the game draws its routes (its line, shadow and arrowhead) in yellow, and a route being drawn */
     val at = receivers(l)
     val f = Framing.of(card.field.width, card.field.height, false, false)
-    stroke.color = GOLD
-    stroke.strokeWidth = card.field.width * 0.011f
+    val field = rect(card.field)
+    val lw = field.width() * 0.009f
+    c.save()
+    c.clipRect(field)
     for ((b, route) in hot) {
       val (px, py) = at[b] ?: continue
       val out = if (receiverX(l, b) >= 0) 1f else -1f
-      val pts = PreSnap.shape(route).map { (x, y) -> px + out * x * f.sx to py - y * f.sy }
-      val path = android.graphics.Path()
-      path.moveTo(pts[0].first, pts[0].second)
-      for (q in pts.drop(1)) path.lineTo(q.first, q.second)
-      c.save()
-      c.clipRect(rect(card.field))
-      c.drawPath(path, stroke)
-      c.restore()
-      text(c, route.label, pts.last().first, pts.last().second - 18f, 0.9f, GOLD, card.field.width * 0.3f)
+      /* kept inside the card, its arrowhead with it (a wideout's out ran off the edge) */
+      val m = lw * 3f
+      val pts = PreSnap.shape(route).map { (x, y) ->
+        (px + out * x * f.sx).coerceIn(field.left + m, field.right - m) to (py - y * f.sy).coerceIn(field.top + m, field.bottom - m)
+      }
+      routeLine(c, pts, lw, HOT_YELLOW)
     }
-    drag?.takeIf { it.size > 1 }?.let { d ->
-      val path = android.graphics.Path()
-      path.moveTo(d[0].first, d[0].second)
-      for (q in d.drop(1)) path.lineTo(q.first, q.second)
-      c.drawPath(path, stroke)
+    c.restore()
+    /* the routes' names, kept inside the card (a wideout's ran off the screen) */
+    for ((b, route) in hot) {
+      val (px, py) = at[b] ?: continue
+      val out = if (receiverX(l, b) >= 0) 1f else -1f
+      val end = PreSnap.shape(route).last().let { (x, y) -> (px + out * x * f.sx).coerceIn(field.left, field.right) to (py - y * f.sy).coerceIn(field.top, field.bottom) }
+      val half = width(route.label, 0.9f) / 2f + 8f
+      val tx = end.first.coerceIn(field.left + half, field.right - half)
+      val ty = (end.second - 22f).coerceIn(field.top + 20f, field.bottom - 12f)
+      text(c, route.label, tx, ty, 0.9f, HOT_YELLOW, field.width() * 0.4f)
     }
+    drag?.takeIf { it.size > 1 }?.let { d -> routeLine(c, d, lw, HOT_YELLOW, arrow = false) }
     /* the picked receiver ringed; asked for one, all of them */
     val ringed = selected?.let { listOf(it) } ?: if (asking && !l.defense) at.keys.toList() else emptyList()
     for (b in ringed) at[b]?.let { (px, py) ->
@@ -818,6 +826,38 @@ class PlayCallPage(context: Context) {
   private val zoneEdge = Paint(Paint.ANTI_ALIAS_FLAG).apply {
     color = ZONE_EDGE
     style = Paint.Style.STROKE
+  }
+
+  /** A route as the game's art draws one: its dark shadow, the line, an arrowhead at its end. */
+  private fun routeLine(c: Canvas, pts: List<Pair<Float, Float>>, w: Float, colour: Int, arrow: Boolean = true) {
+    if (pts.size < 2) return
+    for (pass in 0 until 2) {
+      val shadow = pass == 0
+      val d = if (shadow) w * 0.6f else 0f
+      val ink = if (shadow) SHADOW else colour
+      stroke.color = ink
+      stroke.strokeWidth = w
+      val path = android.graphics.Path()
+      path.moveTo(pts[0].first + d, pts[0].second + d)
+      for (i in 1 until pts.size) path.lineTo(pts[i].first + d, pts[i].second + d)
+      c.drawPath(path, stroke)
+      if (!arrow) continue
+      val (ex, ey) = pts.last()
+      val (bx, by) = pts[pts.size - 2]
+      val len = Math.hypot((ex - bx).toDouble(), (ey - by).toDouble()).toFloat()
+      if (len < 0.5f) continue
+      val ux = (ex - bx) / len
+      val uy = (ey - by) / len
+      val a = w * 2.6f
+      val hw = w * 1.6f
+      head.color = ink
+      val tri = android.graphics.Path()
+      tri.moveTo(ex + ux * a * 0.6f + d, ey + uy * a * 0.6f + d)
+      tri.lineTo(ex - ux * a * 0.4f - uy * hw + d, ey - uy * a * 0.4f + ux * hw + d)
+      tri.lineTo(ex - ux * a * 0.4f + uy * hw + d, ey - uy * a * 0.4f - ux * hw + d)
+      tri.close()
+      c.drawPath(tri, head)
+    }
   }
 
   /** A play's art ([PlayArt]) under its players: zones, then lines with their arrows and bars, each with the game's dark shadow. */
