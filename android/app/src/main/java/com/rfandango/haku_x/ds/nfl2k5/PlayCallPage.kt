@@ -55,6 +55,7 @@ class PlayCallPage(context: Context) {
     val TURF_LIGHT = Color.rgb(54, 76, 30)
     val TURF_DARK = Color.rgb(39, 59, 14)
     val TURF_LINE = Color.rgb(128, 128, 128)
+    val TURF_END = Color.rgb(32, 50, 12)
     /* the play art's lines: the key player's route or run, the line's blocks, the zones, the shadow under them */
     val ROUTE_RED = Color.rgb(150, 0, 0)
     val BLOCK_GREY = Color.rgb(170, 170, 170)
@@ -193,6 +194,7 @@ class PlayCallPage(context: Context) {
     team = l.team, screen = PlayCall.Screen.PLAYS, page = 0, pages = 1, depth = 1, sub = 0, subs = 1,
     formation = l.formation, items = listOf(l.call ?: ""), spots = l.spots,
     runs = listOf(l.play?.run == true), plays = listOf(l.play), players = l.players, flipped = l.flipped,
+    ballZ = l.ballZ, direction = l.direction,
   )
 
   /** The line's audibles as a plays page: three cards, each its own formation, calling the audible on its button. */
@@ -508,7 +510,7 @@ class PlayCallPage(context: Context) {
     val f = Framing.of(r.width(), r.height(), s.screen == PlayCall.Screen.FORMATIONS, defense)
     val ox = r.centerX()
     val oy = r.top + f.lineFromTop
-    drawTurf(c, r, f, ox, oy)
+    drawTurf(c, r, f, ox, oy, s.ballZ, s.direction)
     if (spots != null) {
       val play = if (s.screen == PlayCall.Screen.PLAYS) s.plays?.getOrNull(card) else null
       /* a flipped play: its art and its players mirrored across, as the game draws it */
@@ -525,30 +527,42 @@ class PlayCallPage(context: Context) {
    * greens, the light one centred on the line of scrimmage; grey yard lines
    * every 5 yards (one on the line); grey hash marks every yard.
    */
-  private fun drawTurf(c: Canvas, r: RectF, f: Framing, ox: Float, oy: Float) {
-    val five = 5f * YARD * f.turfY
-    val firstBand = Math.floor(((r.top - (oy - 2.5f * YARD * f.turfY)) / five).toDouble()).toInt() - 1
-    var i = firstBand
-    while (true) {
-      val bottom = oy + 2.5f * YARD * f.turfY - i * five
-      val top = bottom - five
-      if (bottom < r.top) break
-      fill.color = if (Math.floorMod(i, 2) == 0) TURF_LIGHT else TURF_DARK
-      c.drawRect(r.left, maxOf(top, r.top), r.right, minOf(bottom, r.bottom), fill)
-      i++
-      if (i > firstBand + 40) break
+  private fun drawTurf(c: Canvas, r: RectF, f: Framing, ox: Float, oy: Float, ballZ: Float?, dir: Int) {
+    /* the field along z (cm from midfield) at a height on the card: up the card is the way the offense goes */
+    val z0 = ballZ ?: 0f
+    fun zAt(y: Float) = z0 + dir * (oy - y) / f.turfY
+    fun yAt(z: Float) = oy - (z - z0) * dir * f.turfY
+    val five = 5f * YARD
+    val goal = 50f * YARD
+    /* mowing bands on the field's own 5-yard lines (light and dark by the line's number); the end zones darker */
+    val zTop = zAt(r.top)
+    val zBottom = zAt(r.bottom)
+    var k = Math.floor((minOf(zTop, zBottom) / five).toDouble()).toInt()
+    while (k * five < maxOf(zTop, zBottom)) {
+      val a = yAt(k * five)
+      val b = yAt((k + 1) * five)
+      val inEnd = kotlin.math.abs((k + 0.5f) * five) > goal
+      fill.color = if (inEnd) TURF_END else if (Math.floorMod(k, 2) == 0) TURF_LIGHT else TURF_DARK
+      c.drawRect(r.left, maxOf(minOf(a, b), r.top), r.right, minOf(maxOf(a, b), r.bottom), fill)
+      k++
     }
     turfLine.strokeWidth = maxOf(1.5f, r.width() * 0.005f)
-    val yard = YARD * f.turfY
-    var yd = -Math.ceil(((r.bottom - oy) / yard).toDouble()).toInt()
-    val last = Math.ceil(((oy - r.top) / yard).toDouble()).toInt()
     val tick = r.width() * 0.012f
-    while (yd <= last) {
-      val y = oy - yd * yard
-      if (yd % 5 == 0) c.drawLine(r.left, y, r.right, y, turfLine)
-      for (hx in floatArrayOf(-0.5f, 0.5f)) {
-        val x = ox + hx * Framing.HASH_APART * f.turfX
-        c.drawLine(x - tick, y, x + tick, y, turfLine)
+    var yd = Math.floor((minOf(zTop, zBottom) / YARD).toDouble()).toInt()
+    while (yd * YARD <= maxOf(zTop, zBottom)) {
+      val z = yd * YARD
+      val y = yAt(z)
+      val onField = kotlin.math.abs(z) <= goal + 1f
+      if (yd % 10 == 0 && onField) {
+        /* the lines every 10 yards as the game's turf shows them; the goal lines bright */
+        turfLine.color = if (kotlin.math.abs(z) > goal - 1f) Color.WHITE else TURF_LINE
+        c.drawLine(r.left, y, r.right, y, turfLine)
+        turfLine.color = TURF_LINE
+      } else if (onField) {
+        for (hx in floatArrayOf(-0.5f, 0.5f)) {
+          val x = ox + hx * Framing.HASH_APART * f.turfX
+          c.drawLine(x - tick, y, x + tick, y, turfLine)
+        }
       }
       yd++
     }

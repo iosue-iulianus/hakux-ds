@@ -20,8 +20,9 @@ package com.rfandango.haku_x.ds.nfl2k5
  * - the defense's depth at 0.9 of its across scale (its linebackers, its
  *   zones and the deep thirds off the card's top as the game's);
  * - the turf behind is the stadium's own, much closer than the players: about
- *   12 yards each way, its 5-yard lines [TURF_FIVE] of the card's height
- *   apart, its hash marks (564 cm apart) [TURF_HASHES] of its width.
+ *   its lines every 10 yards [TURF_TEN] of the card's height apart (a
+ *   hash tick each yard between: the Away 10's goal line where the game
+ *   draws it), its hash marks (564 cm apart) [TURF_HASHES] of its width.
  *
  * The formation card (wide): depth at 0.6 of the across scale of about
  * 12 m either side, the offense from just ahead of the line to its
@@ -56,8 +57,8 @@ data class Framing(
     /** The line of scrimmage from a play card's field top, as a share of its height. */
     const val OFFENSE_LINE = 0.595f
     const val DEFENSE_LINE = 0.68f
-    /** The turf on a play card: 5 yards this share of its height; the hash marks this share of its width apart. */
-    const val TURF_FIVE = 0.395f
+    /** The turf on a play card: 10 yards (its lines' spacing) this share of its height; the hash marks this share of its width apart. */
+    const val TURF_TEN = 0.395f
     const val TURF_HASHES = 0.53f
     const val HASH_APART = 564f /* cm, the hash marks' two columns */
 
@@ -79,7 +80,7 @@ data class Framing(
         val s = width / GAME_ACROSS
         return Framing(
           s, if (defense) s * DEFENSE_DEPTH else s, height * if (defense) DEFENSE_LINE else OFFENSE_LINE, width * SPRITE,
-          turfX = width * TURF_HASHES / HASH_APART, turfY = height * TURF_FIVE / (5f * YARD),
+          turfX = width * TURF_HASHES / HASH_APART, turfY = height * TURF_TEN / (10f * YARD),
         )
       }
       val (ahead, behind) = window(defense)

@@ -106,6 +106,9 @@ object PlayCall {
     val cardSpots: List<List<Spot>?>? = null,
     /** the audible page: its cards call the audibles (Y, then X, A or B) */
     val audible: Boolean = false,
+    /** the ball's spot along the field, cm from midfield, and the way the offense goes (-1 or 1): the turf's lines and numbers */
+    val ballZ: Float? = null,
+    val direction: Int = -1,
   ) {
     override fun equals(other: Any?): Boolean =
       other is State && team == other.team && screen == other.screen && depth == other.depth && page == other.page &&
@@ -113,7 +116,7 @@ object PlayCall {
         items == other.items && spots == other.spots &&
         personnel?.map { it.toList() } == other.personnel?.map { it.toList() } && runs == other.runs &&
         plays == other.plays && players == other.players && flipped == other.flipped &&
-        cardSpots == other.cardSpots && audible == other.audible
+        cardSpots == other.cardSpots && audible == other.audible && ballZ == other.ballZ && direction == other.direction
 
     override fun hashCode(): Int = items.hashCode() * 31 + page
 
@@ -185,8 +188,25 @@ object PlayCall {
       plays = plays,
       players = players(m, record),
       flipped = m.u8(caller + FLIPPED) != 0,
+      ballZ = ball(m),
+      direction = direction(m),
     )
   }
+
+  /*
+   * The spot the play art builds from: a vec4 (x, y, z, 1), z the ball's
+   * spot along the field in cm from midfield (Practice's Scrimmage Line:
+   * 1828.8 at Home 30, 914.4 at Home 40, 0 at midfield, -3657.6 at Away
+   * 10), and the field direction byte, the way the offense goes in z.
+   */
+  private const val BALL = 0xBDFBF0
+  private const val DIRECTION = 0xBDFBE0
+
+  private fun ball(m: GameMemory): Float? =
+    if (m.phys(BALL + 8) < 0) null else m.f32(BALL + 8).takeIf { !it.isNaN() && kotlin.math.abs(it) <= 6000f }
+
+  private fun direction(m: GameMemory): Int =
+    if (m.phys(DIRECTION) < 0) -1 else if (m.u8(DIRECTION).toByte() > 0) 1 else -1
 
   /* the caller's +0x18: 1 while its play is flipped (found on the PC, Nov 28, 2026: Black on a plays page) */
   private const val FLIPPED = 0x18
@@ -217,6 +237,9 @@ object PlayCall {
     val audibleSpots: List<List<Spot>?> = emptyList(),
     val players: List<Player?>?,
     val flipped: Boolean,
+    /** the ball's spot (cm from midfield) and the offense's way, as [State]'s */
+    val ballZ: Float? = null,
+    val direction: Int = -1,
   )
 
   /** Team [team]'s call at the line, or null (not at the line, paused, or not NFL 2K5's memory). */
@@ -259,6 +282,8 @@ object PlayCall {
       },
       players = players(m, form),
       flipped = (CALLER + TEAM * team + FLIPPED).let { m.phys(it) >= 0 && m.u8(it) != 0 },
+      ballZ = ball(m),
+      direction = direction(m),
     )
   }
 
