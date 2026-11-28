@@ -48,6 +48,11 @@ class PlayCallPage(context: Context) {
     const val YARD = 91.44f /* cm */
     const val GRASS_BAND = 128f /* the grass asset: four bands of this height, each drawn as 5 yards */
     const val HASH = 282f /* cm either side of the ball */
+
+    /* the sprites' content within their 32-pixel cells of playcall_icons */
+    val SQUARE_BOX = android.graphics.Rect(12, 12, 22, 22)
+    val CROSS_BOX = android.graphics.Rect(11, 12, 23, 23)
+    val RING_BOX = android.graphics.Rect(1, 1, 31, 31)
   }
 
   private val grass: Bitmap? = asset(context, "ds/grass.jpg")
@@ -353,11 +358,16 @@ class PlayCallPage(context: Context) {
         val onLine = if (defense) -half else half
         val px = (ox + p.x * sx).coerceIn(r.left + half, r.right - half)
         val py = (oy - p.y * sy + onLine).coerceIn(r.top + half, r.bottom - half)
+        val dst = RectF(px - half, py - half, px + half, py + half)
+        /* the game's own sprites ([GameArt]), from their content boxes; ours until they are read */
+        val icons = GameArt.icons
         when {
-          orb != null -> c.drawBitmap(orb, null, RectF(px - half, py - half, px + half, py + half), image)
-          defense && s.screen == PlayCall.Screen.PLAYS -> drawCross(c, px, py, half)
-          !defense && p.slot in 1..5 -> drawBlock(c, px, py, half)
-          else -> drawRing(c, px, py, half)
+          orb != null -> c.drawBitmap(orb, null, dst, image)
+          defense && s.screen == PlayCall.Screen.PLAYS ->
+            icons?.get(GameArt.Icon.CROSS)?.let { c.drawBitmap(it, CROSS_BOX, dst, image) } ?: drawCross(c, px, py, half)
+          !defense && p.slot in 1..5 ->
+            icons?.get(GameArt.Icon.SQUARE)?.let { c.drawBitmap(it, SQUARE_BOX, dst, image) } ?: drawBlock(c, px, py, half)
+          else -> icons?.get(GameArt.Icon.RING)?.let { c.drawBitmap(it, RING_BOX, dst, image) } ?: drawRing(c, px, py, half)
         }
       }
     }
