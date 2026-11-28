@@ -62,7 +62,12 @@ class SplitTest {
     // the panel read at twice the frame's size
     val cards = Split.cardsIn(clips, panel, 1206, 382)
     assertEquals(3, cards.size)
-    assertEquals(Split.Rect(32, 60, 384, 268), cards[0])
+    // 8 frame pixels kept above and below (the button icons hang past the clip)
+    assertEquals(Split.Rect(32, 44, 384, 300), cards[0])
+    // the margin stays inside the panel
+    val edge = Split.cardsIn(intArrayOf(63, 72, 192, 134), panel, 603, 191)
+    assertEquals(0, edge[0].y)
+    assertEquals(134 + 3 + 8, edge[0].h)
     assertEquals((259 - 47) * 2, cards[1].x)
     assertEquals((455 - 47) * 2, cards[2].x)
     assertTrue(Split.cardsIn(null, panel, 1206, 382).isEmpty())

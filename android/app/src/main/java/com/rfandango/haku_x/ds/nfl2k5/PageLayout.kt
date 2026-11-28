@@ -106,8 +106,12 @@ object PageLayout {
   /** The strip's share of what the field's shape leaves of a three-card card's height (the rest the name bar's). */
   const val STRIP_SHARE = 0.3f
 
-  /** The page for [cards] cards (3, or 1 for the formation card; [arrows] with it) and [keys] keys. */
-  fun of(w: Float, h: Float, cards: Int, arrows: Boolean, keys: Int): Layout {
+  /**
+   * The page for [cards] cards (3, or 1 for the formation card; [arrows]
+   * with it) and [keys] keys; three cards' fields in [fieldAspect] (the
+   * game's art cut from its frame: the cut's shape).
+   */
+  fun of(w: Float, h: Float, cards: Int, arrows: Boolean, keys: Int, fieldAspect: Float = Framing.PLAY_FIELD_ASPECT): Layout {
     val title = Box(0f, 0f, w, h * TITLE)
     /* FLIP at the title band's right, where the game shows its own */
     val flip = Box(w - GAP - 190f, title.top + 20f, w - GAP, title.bottom - 20f)
@@ -130,7 +134,7 @@ object PageLayout {
     val height = bottom - top
     /* the field in the game's shape; strip and bar share the rest (the field shrinks only on a screen too short for both) */
     val minRest = 120f
-    val fieldH = minOf(cw / Framing.PLAY_FIELD_ASPECT, height - 2f * EDGE - minRest)
+    val fieldH = minOf(cw / fieldAspect, height - 2f * EDGE - minRest)
     val rest = height - 2f * EDGE - fieldH
     val stripH = rest * STRIP_SHARE
     val cardBoxes = (0 until cards).map { i ->

@@ -191,4 +191,11 @@ class PageLayoutTest {
     assertTrue(l.flip.top >= box.bottom + PageLayout.GAP - 0.01f)
     assertTrue(l.flip.height >= PageLayout.ROW - 0.01f)
   }
+
+  @Test
+  fun theCardsFieldsTakeTheShapeOfTheGamesArtWhenItIsCut() {
+    val cut = PageLayout.of(w, h, cards = 3, arrows = false, keys = 3, fieldAspect = 1.28f)
+    for (c in cut.cards) assertEquals(1.28f, c.field.width / c.field.height, 0.01f)
+    assertEquals(plays.cards[0].box, cut.cards[0].box)
+  }
 }

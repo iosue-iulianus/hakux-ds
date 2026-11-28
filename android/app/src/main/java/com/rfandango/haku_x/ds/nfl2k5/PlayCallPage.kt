@@ -104,7 +104,7 @@ class PlayCallPage(context: Context) {
   var cells: List<Split.Rect> = emptyList()
     set(v) {
       if (v != field) {
-        if (v.size != field.size) shown = null
+        if (v.size != field.size || v.firstOrNull()?.aspect != field.firstOrNull()?.aspect) shown = null
         field = v
       }
     }
@@ -147,7 +147,10 @@ class PlayCallPage(context: Context) {
     panelShown = game != null
     val page = if (game != null)
       PageLayout.panel(w, h, game.width.toFloat() / game.height, cards = if (formation) 1 else 3, arrows = formation && s.subs > 1, keys = 3)
-    else PageLayout.of(w, h, cards = if (formation) 1 else 3, arrows = formation && s.subs > 1, keys = if (s.audible) 1 else 3)
+    else PageLayout.of(
+      w, h, cards = if (formation) 1 else 3, arrows = formation && s.subs > 1, keys = if (s.audible) 1 else 3,
+      fieldAspect = if (cellsShown) cells[0].aspect else Framing.PLAY_FIELD_ASPECT,
+    )
     val t = ArrayList<Target>()
     if (page.arrows.size == 2) {
       t += Target("<", Pad.LEFT).also { set(it.rect, page.arrows[0]) }

@@ -73,15 +73,27 @@ object Split {
    * own), those inside the panel, in [bitmap]'s pixels ([w] x [h], the
    * panel at the render scale), left to right, top to bottom.
    */
-  fun cardsIn(cells: IntArray?, panel: Rect, w: Int, h: Int): List<Rect> {
+  fun cardsIn(cells: IntArray?, panel: Rect, w: Int, h: Int, margin: Int = MARGIN): List<Rect> {
     if (cells == null || panel.w <= 0 || panel.h <= 0) return emptyList()
     val kx = w.toFloat() / panel.w
     val ky = h.toFloat() / panel.h
     return (0 until cells.size / 4).map { Rect(cells[4 * it], cells[4 * it + 1], cells[4 * it + 2], cells[4 * it + 3]) }
       .filter { it.x >= panel.x && it.y >= panel.y && it.x + it.w <= panel.x + panel.w && it.y + it.h <= panel.y + panel.h }
-      .map { Rect(((it.x - panel.x) * kx).toInt(), ((it.y - panel.y) * ky).toInt(), (it.w * kx).toInt(), (it.h * ky).toInt()) }
+      .map {
+        /* the margin above and below, inside the panel */
+        val top = maxOf(it.y - margin, panel.y)
+        val bottom = minOf(it.y + it.h + margin, panel.y + panel.h)
+        Rect(((it.x - panel.x) * kx).toInt(), ((top - panel.y) * ky).toInt(), (it.w * kx).toInt(), ((bottom - top) * ky).toInt())
+      }
       .sortedWith(compareBy({ it.y / 8 }, { it.x }))
   }
+
+  /**
+   * Frame pixels kept above and below a card's clip: the game's button
+   * icons on the players hang past the card's edges (it draws them
+   * unclipped), and cut at the clip they came out sliced.
+   */
+  const val MARGIN = 8
 
   /**
    * Practice plays on its own field (stadium 32: `s32ad.iff`); a game on a
