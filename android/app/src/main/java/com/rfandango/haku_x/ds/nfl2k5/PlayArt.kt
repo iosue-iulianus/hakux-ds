@@ -21,7 +21,11 @@ import kotlin.math.sin
  *   across out, 7 and 11 a step back, 8 a turn back, 9 the backs' swing,
  *   10 a curl. A route's last leg is drawn at most [LAST_LEG] long, with its
  *   arrow.
- * - 0x11 a block: on a run a T, on a pass the line's pass set.
+ * - 0x11 a block: its type (bits 0-4: 1 a pass set) and (byte 3 - 0x80)
+ *   feet across: T's on a run (a lineman's pull along the line to its T, a
+ *   back's lead block a short arrow), the pass set on a pass, grey arrows up
+ *   on a draw.
+ * - 0x1A motion before the snap: a short arrow out to his side.
  * - 0x13 the quarterback's handoff (field 0: the carrier's place), 0x15
  *   the carrier's run to a point ((byte 3 - 0x80) feet across, (byte 2 -
  *   0x40) from the line), 0x16 his hole (bits 0-3, even right, odd left).
@@ -38,6 +42,8 @@ object PlayArt {
   /** A route's last leg drawn at most this long (cm): about 18 ft, as the game's cards. */
   const val LAST_LEG = 18f * FT
   private const val HALF_GAP = 76f
+  /** A motion's arrow, across (cm). */
+  private const val MOTION = 7f * FT
   /** A zone's half width: every zone the game draws one size, about 25 ft across. */
   const val ZONE_HALF = 12.5f * FT
 
@@ -97,7 +103,14 @@ object PlayArt {
         strokes += Stroke(route(legs, x, y), ink, arrow = true)
         continue
       }
-      if (chain.any { it.op == 0x11 }) strokes += block(p, x, y, play.run)
+      /* motion before the snap (op 0x1A, first): his arrow, out to his side, in place of his block */
+      if (chain.firstOrNull()?.op == 0x1A) {
+        val side = if (x >= 0f) 1f else -1f
+        strokes += Stroke(listOf(x to y, x + side * 3f * FT to y - 1.5f * FT, x + side * MOTION to y - 1.5f * FT), Ink.WHITE, arrow = true)
+        continue
+      }
+      val blocks = chain.filter { it.op == 0x11 }
+      if (blocks.isNotEmpty()) strokes += block(p, blocks, x, y, play.run)
     }
     return Art(strokes, zones, key)
   }
@@ -120,7 +133,12 @@ object PlayArt {
         6 -> diagonal(45f, -inside, len)
         4 -> inside * len to 0f
         5 -> -inside * len to 0f
-        9 -> (if (len >= 0f) -inside else inside) * 8f * FT to 2f * FT
+        9 -> {
+          /* the backs' swing: right as the cards draw it unless its length is above 0 (the game's 0x182384), a curve */
+          val dx = (if (len > 0f) -1f else 1f) * 8f * FT
+          pts += x + dx * 0.5f to y - 1f * FT
+          dx to 2f * FT
+        }
         7, 11 -> inside * 2f * FT to -4f * FT
         8 -> inside * 4f * FT to -2f * FT
         else -> continue
@@ -152,12 +170,30 @@ object PlayArt {
   /** A hole's place across: 0 and 1 the A gaps, 2 and 3 the B gaps, ... even to the right. */
   fun holeX(hole: Int): Float = (if (hole % 2 == 0) 1f else -1f) * (HALF_GAP + 2f * HALF_GAP * (hole / 2))
 
-  /** A block: on a run a T ahead of him (grey for the line, white for others); on a pass the line's set behind. */
-  private fun block(p: PlayCall.Spot, x: Float, y: Float, run: Boolean): Stroke {
+  /**
+   * A block (op 0x11: its type in bits 0-4, (byte 3 - 0x80) feet across,
+   * mirrored as the cards draw x): a pass set (type 1) behind the line on a
+   * pass, grey arrows up on a run (a draw); else a T ahead of him toward his
+   * man, a pull (more than 10 ft across) along the line to its T; grey for
+   * the line, white for others.
+   */
+  private fun block(p: PlayCall.Spot, blocks: List<Node>, x: Float, y: Float, run: Boolean): Stroke {
+    val ink = if (p.slot in 1..5) Ink.GREY else Ink.WHITE
+    if (blocks.any { (it.v and 0x1F) == 1 }) {
+      return if (run) Stroke(listOf(x to y + 0.9f * HALF_GAP, x to y + 2.4f * HALF_GAP), Ink.GREY, arrow = true)
+      else Stroke(listOf(x to y - 2.2f * HALF_GAP, x to y - 1.2f * HALF_GAP), Ink.GREY, arrow = true)
+    }
+    val last = blocks.last()
+    val dx = -(last.byte(3) - 0x80) * FT
+    if (!run) return Stroke(listOf(x to y - 2.2f * HALF_GAP, x to y - 1.2f * HALF_GAP), Ink.GREY, arrow = true)
     val line = p.slot in 1..5
-    val ink = if (line) Ink.GREY else Ink.WHITE
-    return if (run) Stroke(listOf(x to y + 0.9f * HALF_GAP, x to y + 2.4f * HALF_GAP), ink, bar = true)
-    else Stroke(listOf(x to y - 2.2f * HALF_GAP, x to y - 1.2f * HALF_GAP), Ink.GREY, arrow = true)
+    return when {
+      /* a lineman pulling: along the line to his T */
+      line && kotlin.math.abs(dx) > 10f * FT -> Stroke(listOf(x to y + 0.6f * HALF_GAP, x + dx to y + 0.6f * HALF_GAP), ink, bar = true)
+      /* a back leading: a short arrow toward his man */
+      !line && p.slot !in 6..8 && p.y < -100 -> Stroke(listOf(x to y, x + dx * 0.3f to y + 2f * HALF_GAP), ink, arrow = true)
+      else -> Stroke(listOf(x to y + 0.9f * HALF_GAP, x + dx * 0.5f to y + 2.4f * HALF_GAP), ink, bar = true)
+    }
   }
 
   private fun defenseArt(chain: List<Node>, place: Int, x: Float, y: Float, strokes: MutableList<Stroke>, zones: MutableList<Zone>) {

@@ -18,7 +18,8 @@ class PlayArtTest {
   /** A route leg: type, length in feet. */
   private fun leg(type: Int, feet: Int) = Node(0x12, 0, ((feet + 0x40) shl 24) or (0xF shl 20) or type)
   private val start = Node(0x01, 0, 0x80400301.toInt())
-  private val block = Node(0x11, 2, 0x803D5021.toInt())
+  /** A drive block (type 0), straight ahead. */
+  private val block = Node(0x11, 2, 0x80434020.toInt())
 
   /** I Pro's eleven: QB, the line, then Y (457, 0), B (1371, -219), L (-1371, 0), X (0, -502), A (0, -731). */
   private val iPro = listOf(
@@ -84,6 +85,36 @@ class PlayArtTest {
     // on a run, the blocks are T's: grey for the line, white for the fullback
     assertEquals(Ink.GREY, art.strokes.single { it.points[0].first == 304f }.ink)
     assertTrue(art.strokes.filter { it.bar }.size == 2)
+  }
+
+  @Test
+  fun aPullAlongTheLineToItsT() {
+    // Strong Sweep's tackle: 0x6843800C, 24 ft across (to the right as drawn)
+    val p = play(run = true, chains = mapOf(5 to listOf(start, Node(0x11, 2, 0x6843800C))))
+    val s = PlayArt.of(iPro, p, defense = false).strokes.single()
+    assertTrue(s.bar)
+    assertEquals(-152f + 24 * FT, s.points.last().first, 1f)
+    assertEquals(s.points[0].second, s.points.last().second, 0.01f)
+  }
+
+  @Test
+  fun aDrawsLineArrowsUp() {
+    // Weak Draw: a pass set (type 1) then a block: grey arrows up, no T
+    val p = play(run = true, chains = mapOf(1 to listOf(start, Node(0x11, 0, 0x803D5361.toInt()), Node(0x11, 2, 0x80464020.toInt()))))
+    val s = PlayArt.of(iPro, p, defense = false).strokes.single()
+    assertTrue(s.arrow && !s.bar)
+    assertTrue("ahead of the line", s.points.last().second > s.points[0].second)
+  }
+
+  @Test
+  fun motionAndTheBacksSwing() {
+    // Weak Dive's fullback: motion (op 0x1A) out to his side; 50 Z Comeback's back: a swing (length -15) to the right
+    val motion = play(run = true, chains = mapOf(9 to listOf(Node(0x1A, 0, 0x80400327.toInt()), start, block)))
+    val m = PlayArt.of(iPro, motion, defense = false).strokes.single()
+    assertTrue(m.arrow)
+    assertTrue(m.points.last().first > 0f) // the fullback at x 0: to the right
+    val swing = PlayArt.route(listOf(leg(9, -15)), -250f, -502f)
+    assertTrue(swing.last().first > -250f)
   }
 
   @Test
