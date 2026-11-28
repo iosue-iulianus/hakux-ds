@@ -33,6 +33,7 @@ import android.window.OnBackInvokedDispatcher
 import androidx.documentfile.provider.DocumentFile
 import com.rfandango.haku_x.data.AppPrefs
 import com.rfandango.haku_x.data.CheatInfo
+import com.rfandango.haku_x.data.ConsoleMemory
 import com.rfandango.haku_x.data.Controllers
 import com.rfandango.haku_x.data.GameOverrides
 import com.rfandango.haku_x.data.Logs
@@ -255,6 +256,9 @@ class NativeCoreActivity : SDLActivity(), InputManager.InputDeviceListener {
     args += "video=%x".format(settings.videoFlags())
     args += "avpack=${settings.avPack}"
     args += "lang=${settings.xboxLanguage()}"
+    /* Its memory: a retail console's 64 MB or a debug kit's 128 (a game's
+     * own setting, for mods that need it). */
+    args += ConsoleMemory.arg(settings.memory)
     /* The console's clock (the phone's time, or as set in the settings) and
      * the phone's time zone. */
     AppPrefs(this).clockOffset?.let { args += "clock=$it" }

@@ -23,6 +23,21 @@ enum class GameSetting(val key: String) {
   VIDEO_1080I("1080i"),
   PAL60("pal60"),
   AV_PACK("av_pack"),
+  MEMORY("memory"),
+}
+
+/**
+ * The console's memory, a game's own setting (none for every game): a retail
+ * Xbox's 64 MB, or a debug kit's 128 MB, which some mods need. A savestate
+ * boots at the size it was made at, whatever this says (native/core/ram.h).
+ */
+object ConsoleMemory {
+  const val RETAIL = "64"
+  const val DEBUG_KIT = "128"
+  val VALUES = listOf(RETAIL, DEBUG_KIT)
+
+  /** The core's argument for a stored value: anything but 128 is retail. */
+  fun arg(value: String?): String = "ram=" + if (value == DEBUG_KIT) DEBUG_KIT else RETAIL
 }
 
 /**
@@ -101,6 +116,7 @@ class RunSettings(private val app: AppPrefs, private val game: GameOverrides?) {
   val video1080i get() = bool(GameSetting.VIDEO_1080I, app.video1080i)
   val pal60 get() = bool(GameSetting.PAL60, app.pal60)
   val avPack get() = text(GameSetting.AV_PACK, app.avPack)
+  val memory get() = text(GameSetting.MEMORY, ConsoleMemory.RETAIL)
 
   fun videoFlags(): Int = AppPrefs.videoFlags(screenFormat, video480p, video720p, video1080i, pal60)
   fun xboxLanguage(): Int = AppPrefs.xboxLanguage(language)

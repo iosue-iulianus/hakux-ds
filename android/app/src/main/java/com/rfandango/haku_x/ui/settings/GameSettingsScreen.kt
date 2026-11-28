@@ -22,6 +22,7 @@ import androidx.compose.ui.res.stringResource
 import com.rfandango.haku_x.BuildConfig
 import com.rfandango.haku_x.R
 import com.rfandango.haku_x.data.AppPrefs
+import com.rfandango.haku_x.data.ConsoleMemory
 import com.rfandango.haku_x.data.GameOverrides
 import com.rfandango.haku_x.data.GameSetting
 import com.rfandango.haku_x.ui.common.ChoiceDialog
@@ -58,6 +59,7 @@ private val SECTIONS: List<Pair<Int, List<Overridable>>> = listOf(
   ),
   R.string.settings_section_console to listOfNotNull(
     Overridable(GameSetting.LANGUAGE, R.string.settings_language, LANGUAGES, { it.language }, { languageLabel(it) }),
+    Overridable(GameSetting.MEMORY, R.string.settings_memory, ConsoleMemory.VALUES, { ConsoleMemory.RETAIL }, { memoryLabel(it) }),
     // debug builds only: elsewhere always on (RunSettings.consoleTiming)
     if (BuildConfig.DEBUG) {
       Overridable(GameSetting.CONSOLE_TIMING, R.string.settings_console_timing, ON_OFF, { it.consoleTiming.toString() }, { onOff(it) })
@@ -71,6 +73,11 @@ private val SECTIONS: List<Pair<Int, List<Overridable>>> = listOf(
     Overridable(GameSetting.PAL60, R.string.settings_pal60, ON_OFF, { it.pal60.toString() }, { onOff(it) }),
     Overridable(GameSetting.AV_PACK, R.string.settings_av_cable, CABLES, { it.avPack }, { stringResource(cableLabel(it)) }),
   ),
+)
+
+@Composable
+private fun memoryLabel(value: String) = stringResource(
+  if (value == ConsoleMemory.DEBUG_KIT) R.string.settings_memory_debug_kit else R.string.settings_memory_retail,
 )
 
 /** One game's settings: each follows the app's until the game overrides it. */
