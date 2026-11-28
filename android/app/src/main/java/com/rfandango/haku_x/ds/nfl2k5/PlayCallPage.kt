@@ -44,6 +44,7 @@ class PlayCallPage(context: Context) {
     val SLATE = Color.rgb(0x39, 0x40, 0x4A)
     val PRESSED = Color.rgb(0x60, 0x6C, 0x88)
     val LINE = Color.argb(0x90, 0xD8, 0xD8, 0xC8)
+    val BOX = Color.rgb(87, 87, 87) /* the play art's linemen and quarterback */
 
     const val YARD = 91.44f /* cm */
     const val GRASS_BAND = 128f /* the grass asset: four bands of this height, each drawn as 5 yards */
@@ -274,6 +275,16 @@ class PlayCallPage(context: Context) {
     c.drawCircle(x, y, r * 0.86f, markWhite)
   }
 
+  /** The game's play art's lineman or quarterback: a grey box (87, 87, 87), its black edge shared with the next. */
+  private fun drawGreyBox(c: Canvas, r: RectF) {
+    fill.color = BOX
+    c.drawRect(r, fill)
+    markEdge.strokeWidth = r.width() * 0.16f
+    markEdge.strokeCap = Paint.Cap.SQUARE
+    c.drawRect(r, markEdge)
+    markEdge.strokeCap = Paint.Cap.ROUND
+  }
+
   /** An offensive lineman: a white square with a black edge. */
   private fun drawBlock(c: Canvas, x: Float, y: Float, half: Float) {
     fill.color = Color.WHITE
@@ -346,28 +357,39 @@ class PlayCallPage(context: Context) {
       val ringR = f.ringRadius
       val crossHalf = f.crossHalf
       val orbHalf = f.orbHalf
+      val plays = s.screen == PlayCall.Screen.PLAYS
+      val boxHalf = f.unit * 0.5f
       for (p in spots) {
-        val orb = if (s.screen == PlayCall.Screen.PLAYS) p.button?.let { buttonIcon(it) } else null
+        val orb = if (plays) p.button?.let { buttonIcon(it) } else null
+        /* the game's play art: the offense's line and quarterback as grey boxes, touching; the
+         * formation screen: everyone a ring (the jersey number inside, to come) */
+        val box = plays && !defense && orb == null && (p.slot in 1..5 || p.slot == 0)
         val half = when {
           orb != null -> orbHalf
-          defense && s.screen == PlayCall.Screen.PLAYS -> crossHalf
-          !defense && p.slot in 1..5 -> squareHalf
+          box -> boxHalf
+          defense && plays -> crossHalf
+          plays -> squareHalf
           else -> ringR
         }
         /* players on the line touch it from their side: the offense behind it, the defense ahead */
         val onLine = if (defense) -half else half
         val px = (ox + p.x * sx).coerceIn(r.left + half, r.right - half)
-        val py = (oy - p.y * sy + onLine).coerceIn(r.top + half, r.bottom - half)
+        /* the quarterback under center: his box right under the center's, as the game draws it (not in the gun) */
+        val y = if (box && p.slot == 0 && p.y > -300) oy + 3f * half else oy - p.y * sy + onLine
+        val py = y.coerceIn(r.top + half, r.bottom - half)
         val dst = RectF(px - half, py - half, px + half, py + half)
         /* the game's own sprites ([GameArt]), from their content boxes; ours until they are read */
         val icons = GameArt.icons
         when {
           orb != null -> c.drawBitmap(orb, null, dst, image)
-          defense && s.screen == PlayCall.Screen.PLAYS ->
+          box -> drawGreyBox(c, dst)
+          defense && plays ->
             icons?.get(GameArt.Icon.CROSS)?.let { c.drawBitmap(it, CROSS_BOX, dst, image) } ?: drawCross(c, px, py, half)
-          !defense && p.slot in 1..5 ->
-            icons?.get(GameArt.Icon.SQUARE)?.let { c.drawBitmap(it, SQUARE_BOX, dst, image) } ?: drawBlock(c, px, py, half)
-          else -> icons?.get(GameArt.Icon.RING)?.let { c.drawBitmap(it, RING_BOX, dst, image) } ?: drawRing(c, px, py, half)
+          plays -> icons?.get(GameArt.Icon.SQUARE)?.let { c.drawBitmap(it, SQUARE_BOX, dst, image) } ?: drawBlock(c, px, py, half)
+          else -> {
+            c.drawCircle(px, py, half * 0.9f, ringInside)
+            icons?.get(GameArt.Icon.RING)?.let { c.drawBitmap(it, RING_BOX, dst, image) } ?: drawRing(c, px, py, half)
+          }
         }
       }
     }
