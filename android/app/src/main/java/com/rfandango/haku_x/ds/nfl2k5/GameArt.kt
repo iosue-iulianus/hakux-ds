@@ -22,7 +22,6 @@ import java.nio.ByteOrder
  * UI thread; until then (or if the disc can't be read) the page draws its own.
  */
 object GameArt {
-  private const val ARCHIVE = "0"
   private const val GLOBAL = 0x8EE9EEED.toInt() /* global.iff */
   private const val FONT_INDEX = 7 /* font8: the 8th FONT chunk */
 
@@ -44,7 +43,7 @@ object GameArt {
 
   /** The art from an open disc, now (the background load's work; the host's tests call it directly). */
   internal fun read(disc: GameData) {
-    val data = disc.packed(ARCHIVE, GLOBAL) ?: return
+    val data = disc.packed(GLOBAL) ?: return
     val chunks = GameData.chunks(data)
     try {
       chunks.filter { it.tag == "FONT" }.getOrNull(FONT_INDEX)?.let { c ->

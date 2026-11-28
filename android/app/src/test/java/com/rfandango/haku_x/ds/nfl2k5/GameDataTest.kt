@@ -6,6 +6,8 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayOutputStream
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 
 /** The game's packed data, on streams and chunks built here (no game data in the tests). */
 class GameDataTest {
@@ -109,5 +111,38 @@ class GameDataTest {
   fun theWalkStopsAtSomethingThatIsNotAChunk() {
     val data = chunk("FONT", ByteArray(4), 2, 2, compressed = false) + ByteArray(0x40)
     assertEquals(1, GameData.chunks(data).size)
+  }
+
+  @Test
+  fun aPackedFilesIdentityIsTheCrcOfItsNameUpperCaseInUtf16() {
+    assertEquals(0x8EE9EEED.toInt(), GameData.identity("global.iff"))
+    assertEquals(GameData.identity("GLOBAL.IFF"), GameData.identity("global.iff"))
+  }
+
+  /** Archive 0's head: the count, the archives' lengths in sectors at +0xC, the index at 0x9C. */
+  private fun head(lengths: List<Int>, entries: List<Triple<Int, Int, Int>>): ByteBuffer {
+    val b = ByteBuffer.allocate(0x9C + 12 * entries.size).order(ByteOrder.LITTLE_ENDIAN)
+    b.putInt(0, entries.size)
+    lengths.forEachIndexed { k, n -> b.putInt(0xC + 4 * k, n) }
+    entries.forEachIndexed { i, (id, size, sector) ->
+      b.putInt(0x9C + 12 * i, id)
+      b.putInt(0x9C + 12 * i + 4, size)
+      b.putInt(0x9C + 12 * i + 8, sector)
+    }
+    return b
+  }
+
+  @Test
+  fun aPackedFilesSectorCountsAcrossTheArchives() {
+    val h = head(listOf(10, 20, 30), listOf(Triple(7, 100, 5), Triple(8, 200, 15), Triple(9, 300, 31)))
+    assertEquals(Triple(0, 5L, 100), GameData.locate(h, 7))
+    assertEquals(Triple(1, 5L, 200), GameData.locate(h, 8))
+    assertEquals(Triple(2, 1L, 300), GameData.locate(h, 9))
+    assertEquals(null, GameData.locate(h, 10))
+  }
+
+  @Test
+  fun aSectorPastEveryArchiveIsNotFound() {
+    assertEquals(null, GameData.locate(head(listOf(10), listOf(Triple(7, 100, 12))), 7))
   }
 }

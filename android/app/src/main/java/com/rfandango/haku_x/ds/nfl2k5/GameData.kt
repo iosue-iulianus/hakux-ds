@@ -14,9 +14,12 @@ import java.util.Locale
  * NFL 2K5's packed game data (Visual Concepts' archives), read from the
  * player's own disc image: nothing of the game's is shipped with the app.
  *
- * The archives `vc_53450030/0`..`F`: a u32 count, then at [INDEX] that many
- * (identity, size, sector) entries for the packed files inside, sectors of
- * 2048 bytes from the archive's start. A packed file is a run of resource
+ * The archives `vc_53450030/0`..`F`, one run of sectors: archive 0 starts
+ * with a u32 count, at +0xC the sixteen archives' lengths in sectors, then at
+ * [INDEX] that many (identity, size, sector) entries for every packed file,
+ * sectors of 2048 bytes counted from archive 0's start across all sixteen
+ * ([locate]). A packed file's identity is the CRC-32 of its name, upper case,
+ * in UTF-16 ([identity]). A packed file is a run of resource
  * chunks: a 0x20-byte header (tag, stored size, system bytes, video bytes,
  * [COMPRESSED] when compressed) and the stored body, the game's LZ (see
  * [unlz]). The formats were learnt from 2K Football Mod Tools' notes and
@@ -53,6 +56,35 @@ class GameData private constructor(private val ch: FileChannel, private val part
         val ch = fis.channel
         XboxDisc.partitionOf(ch)?.let { use(GameData(ch, it)) }
       }
+
+    /** A packed file's identity: the CRC-32 of its name in upper case, UTF-16 (global.iff: 0x8EE9EEED). */
+    fun identity(name: String): Int {
+      val crc = java.util.zip.CRC32()
+      crc.update(name.uppercase(Locale.ROOT).toByteArray(Charsets.UTF_16LE))
+      return crc.value.toInt()
+    }
+
+    /**
+     * Where a packed file lies, from archive 0's head (its count, the
+     * archives' lengths in sectors at +0xC, the index at [INDEX]): (archive,
+     * its first sector within that archive, its length), or null.
+     */
+    fun locate(head: ByteBuffer, identity: Int): Triple<Int, Long, Int>? {
+      val count = head.getInt(0)
+      for (i in 0 until count) {
+        val e = INDEX + 12 * i
+        if (e + 12 > head.limit()) return null
+        if (head.getInt(e) != identity) continue
+        var sector = head.getInt(e + 8).toLong() and 0xFFFFFFFFL
+        for (k in 0 until 16) {
+          val n = head.getInt(0xC + 4 * k).toLong() and 0xFFFFFFFFL
+          if (sector < n) return Triple(k, sector, head.getInt(e + 4))
+          sector -= n
+        }
+        return null
+      }
+      return null
+    }
 
     /** The resource chunks of a packed file. */
     fun chunks(data: ByteArray): List<Chunk> {
@@ -158,21 +190,15 @@ class GameData private constructor(private val ch: FileChannel, private val part
     return search(0, 0)
   }
 
-  /** A packed file of archive `vc_53450030/<archive>` by its identity, or null. */
-  fun packed(archive: String, identity: Int): ByteArray? {
-    val (sector, size) = lookup("vc_53450030/$archive") ?: return null
-    val base = partition + sector * SECTOR
+  /** A packed file by its identity ([identity] of its name), from whichever archive holds it, or null. */
+  fun packed(identity: Int): ByteArray? {
+    val (sector0, size0) = lookup("vc_53450030/0") ?: return null
+    val base = partition + sector0 * SECTOR
     val count = read(base, 4).int
-    if (count !in 1..65536 || INDEX + 12L * count > size) return null
-    val index = read(base + INDEX, 12 * count)
-    for (i in 0 until count) {
-      val id = index.getInt(12 * i)
-      if (id != identity) continue
-      val length = index.getInt(12 * i + 4)
-      val at = index.getInt(12 * i + 8).toLong() and 0xFFFFFFFFL
-      if (length !in 1..MAX_FILE) return null
-      return ByteArray(length).also { read(base + at * SECTOR, length).get(it) }
-    }
-    return null
+    if (count !in 1..65536 || INDEX + 12L * count > size0) return null
+    val (archive, sector, length) = locate(read(base, INDEX + 12 * count), identity) ?: return null
+    val (start, size) = (if (archive == 0) sector0 to size0 else lookup("vc_53450030/%X".format(archive))) ?: return null
+    if (length !in 1..MAX_FILE || sector * SECTOR + length > (size.toLong() and 0xFFFFFFFFL)) return null
+    return ByteArray(length).also { read(partition + start * SECTOR + sector * SECTOR, length).get(it) }
   }
 }
