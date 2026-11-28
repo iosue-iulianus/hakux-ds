@@ -53,10 +53,10 @@ JDK 21 and the Android SDK (platform 36, build tools 36.1.0) are needed;
 cd android
 ./gradlew --no-daemon -Dorg.gradle.java.home="$JAVA_HOME" testDebugUnitTest
 
-# Native C host tests (tests/hle: test_ds_frame, test_pusher, ...); NC_DEPS
-# from ds/ci/deps.sh (or an existing native deps folder)
-cmake -S tests/hle -B build/hle -G Ninja -DNC_DEPS="$PWD/../deps" \
-  -DCMAKE_C_FLAGS=-Wno-missing-field-initializers
+# Native C host tests (tests/hle: test_ds_frame, test_pusher, ...), seconds;
+# NC_DEPS from ds/ci/deps.sh (or an existing native deps folder); CI runs
+# them before the core's build
+cmake -S tests/hle -B build/hle -G Ninja -DNC_DEPS="$PWD/../deps"
 ninja -C build/hle && ctest --test-dir build/hle --output-on-failure
 
 # The regression suite on real snapshots (fixtures outside the repository,
@@ -92,9 +92,9 @@ layout goes to the Duo. Its cases, fields and goldens:
 
 ## The device loop
 
-CI (`.github/workflows/ds-android.yml`) builds the core and the debug APK
-on every push to `ds`, runs the unit tests and attaches the APK as an
-artifact, signed with the fork's debug key (its certificate's SHA-256 is
+CI (`.github/workflows/ds-android.yml`) runs the C host tests and
+`snapdiff.py test`, builds the core and the debug APK on every push to
+`ds`, runs the unit tests and attaches the APK as an artifact, signed with the fork's debug key (its certificate's SHA-256 is
 printed in the run's Signer step). Pushes need the owner's OK.
 
 ```sh

@@ -49,6 +49,20 @@ jobs:
       - name: Third-party sources
         run: ds/ci/deps.sh deps
 
+      # The native host tests (tests/hle: the push buffer decoder, the DS
+      # frame's overlay marker and the rest) with the runner's own compiler,
+      # before the core's long build: seconds
+      - name: Host tests (C)
+        run: |
+          set -o pipefail
+          cmake -S tests/hle -B build/hle -G Ninja -DNC_DEPS="$PWD/deps" 2>&1 | tail -n 5
+          ninja -C build/hle 2>&1 | tee -a "$RUNNER_TEMP/build.log" | tail -n 3
+          ctest --test-dir build/hle --output-on-failure 2>&1 | tee -a "$RUNNER_TEMP/build.log"
+
+      # snapdiff.py's self-test (snapshots built in it: no game data)
+      - name: Host tests (snapdiff)
+        run: python3 ds/tools/snapdiff.py test
+
       - name: Core
         run: |
           set -o pipefail
