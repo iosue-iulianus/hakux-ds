@@ -45,6 +45,7 @@ class PlayCallPage(context: Context) {
     val PRESSED = Color.rgb(0x60, 0x6C, 0x88)
     val LINE = Color.argb(0x90, 0xD8, 0xD8, 0xC8)
     val BOX = Color.rgb(87, 87, 87) /* the play art's linemen and quarterback */
+    val GOLD = Color.rgb(0xD7, 0xBF, 0x4F) /* the key player strip's lettering */
     /* the play art's lines: the key player's route or run, the line's blocks, the zones, the shadow under them */
     val ROUTE_RED = Color.rgb(150, 0, 0)
     val BLOCK_GREY = Color.rgb(170, 170, 170)
@@ -181,10 +182,15 @@ class PlayCallPage(context: Context) {
     /* black round the card and between its parts, as the game's */
     fill.color = Color.BLACK
     c.drawRect(r.left - e, r.top - e, r.right + e, r.bottom + e, fill)
-    /* the key player strip: the game's slate band (the play's key player in it: to come) */
+    /* the key player strip: the game's slate band, the play's key player in it in the game's gold ("Dillon 28") */
     parts.strip?.let {
+      val band = rect(it)
       fill.color = SLATE
-      c.drawRect(rect(it), fill)
+      c.drawRect(band, fill)
+      val i = targets.filter { t -> t.card }.indexOf(t)
+      val key = if (s.screen == PlayCall.Screen.PLAYS) s.plays?.getOrNull(i)?.let { pl -> PlayArt.key(pl) } else null
+      val who = key?.let { k -> s.players?.getOrNull(k) }
+      if (who != null) text(c, "%s  %d".format(who.name, who.number), band.centerX(), band.centerY(), band.height() / 50f, GOLD, band.width() - 24f)
     }
     val field = rect(parts.field)
     drawField(c, s, field, targets.filter { it.card }.indexOf(t))
@@ -446,7 +452,7 @@ class PlayCallPage(context: Context) {
     val cellHalf = f.sprite * 0.5f
     /* a run's card has no buttons: its players white squares, as the game's */
     val run = plays && s.runs?.getOrNull(card) == true
-    for (p in spots) {
+    for ((place, p) in spots.withIndex()) {
       val orb = if (plays && !run) p.button?.let { buttonIcon(it) } else null
       val box = plays && !defense && orb == null && (p.slot in 1..5 || p.slot == 0)
       val icon = when {
@@ -483,6 +489,8 @@ class PlayCallPage(context: Context) {
           c.drawCircle(px, py, seen * 0.9f, ringInside)
           icons?.get(GameArt.Icon.RING)?.let { c.drawBitmap(it, RING_BOX, RectF(px - seen, py - seen, px + seen, py + seen), image) }
             ?: drawRing(c, px, py, seen)
+          /* his jersey number inside, as the game's formation screen */
+          s.players?.getOrNull(place)?.let { text(c, it.number.toString(), px, py, seen / 22f, Color.WHITE, seen * 1.5f) }
         }
       }
     }

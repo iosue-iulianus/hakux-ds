@@ -52,6 +52,10 @@ version 1 (the USA `default.xbe`); other releases show the test page.
   as grey boxes, its receivers as the button the quarterback throws to
   them with (the formation record's own list, `FormationButtonsTest`), a
   run's players as white squares, the defense as x's.
+- **NFL-15** Jersey numbers in the formation card's rings, and the key
+  player ("Dillon 28", the game's gold) in each play card's strip: the
+  players on the field from the game's own two arrays of eleven
+  (`PlayCall.players`, tested in `PlayCallReadTest`).
 - **NFL-14** The play's art as the game draws it (`PlayArt`, tested in
   `PlayArtTest`): routes (their last leg at most 18 ft, an arrow at the
   end), the key player's route or run in red (the quarterback's pass
@@ -71,6 +75,5 @@ version 1 (the USA `default.xbe`); other releases show the test page.
 
 ## Not yet
 
-Jersey numbers (NFL-10), the key player in the strip over each play card,
-the stadium's own turf behind the play art, hot routes, audibles and the
+The stadium's own turf behind the play art, hot routes, audibles and the
 pre-snap pages.

@@ -79,6 +79,34 @@ class PlayCallReadTest {
     assertEquals(PlayCall.Button.A, s.spots!!.single { it.slot == 10 }.button)
   }
 
+  /** A roster record: last name, jersey number, position (0 a quarterback). */
+  private fun rosterRecord(ram: GuestRam, at: Int, last: String, number: Int, position: Int): Int {
+    ram.u32(at + 0x14, name(ram, last))
+    ram.u16(at + 0x20, number shl 3)
+    ram.u8(at + 0x35, position)
+    return at
+  }
+
+  @Test
+  fun thePlayersOnTheFieldTheirNumbersAndTheKeyPlayer() {
+    val ram = guest(screen = 1, items = listOf(records, records + 0x60, records + 0xC0))
+    for (k in 0 until 3) play(ram, records + 0x60 * k, "Play $k", run = false)
+    ram.u32(0xB70B4C + 0x30, formation(ram, book + 0x134 + 0xB4 * 10, "I Pro"))
+    // the offense's eleven in the second array (which array is whose is told by place 0's position)
+    val roster = 0x00B30000
+    val names = listOf("Brady" to 12, "Light" to 72, "Ashworth" to 68, "Koppen" to 67, "Hochstein" to 71, "Andruzzi" to 63,
+      "Fauria" to 88, "Brown" to 80, "Branch" to 83, "McCrary" to 44, "Dillon" to 28)
+    names.forEachIndexed { p, (n, num) ->
+      ram.u32(0xB3F2BC - 0x50 * p, rosterRecord(ram, roster + 0x54 * p, n, num, if (p == 0) 0 else 9))
+    }
+    // a defense in the first: its place 0 a lineman
+    ram.u32(0xB3F62C, rosterRecord(ram, roster + 0x54 * 20, "Daniels", 93, 16))
+    val s = PlayCall.read(ram.memory())!!
+    assertEquals(PlayCall.Player("Brady", 12), s.players!![0])
+    assertEquals(PlayCall.Player("Dillon", 28), s.players!![10])
+    assertEquals(listOf(72, 68, 67, 71, 63), s.players!!.subList(1, 6).map { it!!.number })
+  }
+
   @Test
   fun aFormationAlone() {
     val rec = book + 0x134

@@ -98,13 +98,15 @@ object PlayCall {
     val runs: List<Boolean>? = null,
     /** plays: each card's play with its instructions, for its art ([PlayArt]) */
     val plays: List<PlayArt.Play?>? = null,
+    /** the players on the field for the side shown, by place (jersey numbers, the key player's strip); null if unread */
+    val players: List<Player?>? = null,
   ) {
     override fun equals(other: Any?): Boolean =
       other is State && team == other.team && screen == other.screen && depth == other.depth && page == other.page &&
         pages == other.pages && sub == other.sub && subs == other.subs && formation == other.formation &&
         items == other.items && spots == other.spots &&
         personnel?.map { it.toList() } == other.personnel?.map { it.toList() } && runs == other.runs &&
-        plays == other.plays
+        plays == other.plays && players == other.players
 
     override fun hashCode(): Int = items.hashCode() * 31 + page
 
@@ -117,6 +119,9 @@ object PlayCall {
     val favorites: Boolean
       get() = (screen == Screen.PLAYS && formation == null) || (screen == Screen.FORMATIONS && items == listOf(PlayCall.FAVORITES))
   }
+
+  /** A player on the field: his last name and jersey number, from his roster record. */
+  data class Player(val name: String, val number: Int)
 
   /** The favorites card's name (the game's own lettering of it is on the card's field). */
   const val FAVORITES = "Favorites"
@@ -171,7 +176,40 @@ object PlayCall {
       personnel = personnel,
       runs = runs,
       plays = plays,
+      players = players(m, record),
     )
+  }
+
+  /*
+   * The players on the field: two arrays of eleven player objects, 0x50
+   * bytes apart, place 0 at ONFIELD and each next place 0x50 lower; each
+   * object's first word points at the player's roster record (0x54 bytes:
+   * +0x14 the last name, UTF-16; +0x20 the jersey number, 7 bits from bit
+   * 3; +0x35 the position, 0 a quarterback). Found on the PC (Nov 28, 2026):
+   * the offense's at the first, the defense's at the second; which is whose
+   * is told by place 0's position (the offense's is its quarterback).
+   */
+  private val ONFIELD = intArrayOf(0xB3F62C, 0xB3F2BC)
+  private const val ONFIELD_STEP = 0x50
+
+  private fun players(m: GameMemory, record: Int): List<Player?>? {
+    if (record == 0) return null
+    val b = ByteArray(FORMATION)
+    if (!m.read(record, b)) return null
+    val defense = formationSpots(b)?.all { it.y >= 0 } ?: return null
+    for (base in ONFIELD) {
+      if (m.phys(base) < 0 || m.phys(base - ONFIELD_STEP * 10) < 0) continue
+      val qb = m.u32(base)
+      if (qb == 0 || m.phys(qb + 0x35) < 0) continue
+      if ((m.u8(qb + 0x35) == 0) == !defense) return (0 until 11).map { player(m, m.u32(base - ONFIELD_STEP * it)) }
+    }
+    return null
+  }
+
+  private fun player(m: GameMemory, rec: Int): Player? {
+    if (rec == 0 || m.phys(rec) < 0 || m.phys(rec + 0x54) < 0) return null
+    val name = m.u32(rec + 0x14).takeIf { it != 0 }?.let { m.utf16(it, 24) } ?: return null
+    return Player(name, (m.u16(rec + 0x20) ushr 3) and 0x7F)
   }
 
   /**
