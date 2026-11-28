@@ -48,4 +48,23 @@ class SplitTest {
     // the window keeps its shape scaled up (within 2 %)
     for (g in listOf(Split.GAME, Split.GAME_DEFENSE)) assertEquals(g.window!!.aspect, g.to!!.aspect, g.to.aspect * 0.02f)
   }
+
+  @Test
+  fun theCardsArtOfTheOverlaysClipsInsideThePanel() {
+    // the three play cards' clips as the PC's frames have them (defense plays), and the picture's own
+    val clips = intArrayOf(
+      40, 16, 640, 448,
+      259, 99, 192, 134,
+      63, 99, 192, 134,
+      455, 99, 192, 134,
+    )
+    val panel = Split.Rect(47, 69, 603, 191)
+    // the panel read at twice the frame's size
+    val cards = Split.cardsIn(clips, panel, 1206, 382)
+    assertEquals(3, cards.size)
+    assertEquals(Split.Rect(32, 60, 384, 268), cards[0])
+    assertEquals((259 - 47) * 2, cards[1].x)
+    assertEquals((455 - 47) * 2, cards[2].x)
+    assertTrue(Split.cardsIn(null, panel, 1206, 382).isEmpty())
+  }
 }

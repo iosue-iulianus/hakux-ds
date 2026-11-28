@@ -1026,6 +1026,8 @@ static void zwrite_from_colour(uint32_t ds)
  * at the origin. The used ones' box, [x1, y1, x2, y2), clips an inclusive
  * set (their union when they're apart); an exclusive one isn't done (a
  * scissor can't). False: no clip. */
+static void ds_cell(const int32_t r[4]);     /* hakuX DS: below swap */
+
 static bool window_clip(uint32_t w, uint32_t h, int32_t r[4])
 {
     int32_t b[4] = { INT32_MAX, INT32_MAX, INT32_MIN, INT32_MIN };
@@ -1204,6 +1206,7 @@ static void sync_rt(void)
         v->maxz = 1.0f;
         int32_t r[4];
         if (window_clip(swz ? w : cx + cw, swz ? h : cy + ch, r)) {
+            ds_cell(r);
             v->clip = 1;
             v->cx1 = MAX(r[0] * (int32_t)g_pd.aa_x, (int32_t)v->x);
             v->cy1 = MAX(r[1] * (int32_t)g_pd.aa_y, (int32_t)v->y);
@@ -1403,11 +1406,35 @@ static void shown_part(const PbObj *o, uint32_t ax, uint32_t ay, uint32_t *w, ui
  * it, drawn since the swap before, is shown instead. Double-S.T.E.A.L 2
  * binds a 32 x 16 target after its frame, before its Present, and that went
  * on screen, black, for every frame. */
-/* hakuX DS: the frame being decoded, followed by its jumps (ds_split.h) */
+/* hakuX DS: the frame being decoded, followed by its jumps, and the clip
+ * rectangles its overlay drew in (ds_split.h) */
 static NcDsFrame g_dsf;
+static HleDsRect g_ds_cells[HLE_DS_CELLS];
+static unsigned g_ds_ncells;
+
+/* A window clip (x1, y1, x2, y2, frame pixels) a draw of the overlay is in. */
+static void ds_cell(const int32_t r[4])
+{
+    if (!g_dsf.marked || r[0] < 0 || r[1] < 0 || r[2] <= r[0] || r[3] <= r[1]) {
+        return;
+    }
+    const HleDsRect c = { (uint32_t)r[0], (uint32_t)r[1], (uint32_t)(r[2] - r[0]), (uint32_t)(r[3] - r[1]) };
+    for (unsigned i = 0; i < g_ds_ncells; i++) {
+        if (!memcmp(&g_ds_cells[i], &c, sizeof(c))) {
+            return;
+        }
+    }
+    if (g_ds_ncells < HLE_DS_CELLS) {
+        g_ds_cells[g_ds_ncells++] = c;
+    }
+}
 
 static void swap(void)
 {
+    if (g_dsf.marked) {
+        hle_ds_cells_set(g_ds_cells, g_ds_ncells);
+    }
+    g_ds_ncells = 0;
     nc_ds_frame_reset(&g_dsf);              /* the next frame's jumps from here */
     sync_rt();
     if (!g_pd.rt) {

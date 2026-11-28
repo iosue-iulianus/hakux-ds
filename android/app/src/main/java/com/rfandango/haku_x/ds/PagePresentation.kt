@@ -56,6 +56,7 @@ class PagePresentation(context: Context, display: Display) : Presentation(contex
   private var panel: Bitmap? = null
   private var panelAt = 0L
   private var panels = 0
+  private var lastCards = -1
 
   /** While the split is on: the newest panel, about 30 times a second; the page's own cards when none comes. */
   private val panelPoll = object : Runnable {
@@ -73,7 +74,14 @@ class PagePresentation(context: Context, display: Display) : Presentation(contex
       if (r > 0) {
         panelAt = now
         panels++
-        view.showPanel(panel)
+        val p = panel!!
+        val layout = splitLayout
+        val cards = if (layout != null) Split.cardsIn(DsNative.nativeCells(), layout.panel, p.width, p.height) else emptyList()
+        if (cards.size != lastCards) {
+          DsLog.i("split: ${cards.size} cards in the panel $cards")
+          lastCards = cards.size
+        }
+        view.showPanel(p, cards)
       } else if (now - panelAt > PANEL_STALE) {
         view.showPanel(null)
       }
@@ -300,10 +308,11 @@ private class PageView(
     }
   private val playPage = PlayCallPage(context)
 
-  /** The game's panel (new pixels, or null: none). */
-  fun showPanel(b: Bitmap?) {
+  /** The game's panel (new pixels, or null: none) and its cards' art in it. */
+  fun showPanel(b: Bitmap?, cards: List<Split.Rect> = emptyList()) {
     if (b == null && playPage.panel == null) return
     playPage.panel = b
+    playPage.cells = if (b == null) emptyList() else cards
     invalidate()
   }
 

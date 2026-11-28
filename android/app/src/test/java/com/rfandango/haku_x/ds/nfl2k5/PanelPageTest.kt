@@ -97,4 +97,31 @@ class PanelPageTest {
     assertNull(page.hit(s, 640f, 40f))
     assertTrue(page.hit(s, 640f, 500f)!!.card)
   }
+
+  @Test
+  fun eachCardsArtCutFromThePanelIntoThePagesOwnCards() {
+    val page = PlayCallPage(RuntimeEnvironment.getApplication())
+    page.size(PageRender.W, PageRender.H)
+    val local = System.getProperty("ds.panelImage")?.let(::File)?.takeIf { it.isFile }
+    page.panel = local?.let { BitmapFactory.decodeFile(it.path) } ?: made()
+    // each card's art: a cell of the made panel, inside its third
+    page.cells = if (local != null) System.getProperty("ds.panelCells")!!.split(";").map { c -> c.split(",").map { it.trim().toInt() } }.map { Split.Rect(it[0], it[1], it[2], it[3]) }
+      else (0 until 3).map { Split.Rect(it * 202 + 10, 20, 182, 127) }
+    val s = plays()
+    val bmp = Bitmap.createBitmap(PageRender.W, PageRender.H, Bitmap.Config.ARGB_8888)
+    page.draw(Canvas(bmp), s)
+    PageRender.save(bmp, PageRender.out().resolve("panel-cells.png"))
+    if (local != null) return
+    // the page's own layout (its cards in the middle of the page), each card's field its own colour
+    val layout = PageLayout.of(PageRender.W.toFloat(), PageRender.H.toFloat(), cards = 3, arrows = false, keys = 3)
+    for ((i, card) in layout.cards.withIndex()) {
+      val f = card.field
+      assertEquals(colours[i], bmp.getPixel(f.centerX.toInt() - 60, f.centerY.toInt() - 40))
+      assertEquals(listOf(Pad.X, Pad.A, Pad.B)[i], page.hit(s, f.centerX, f.centerY)!!.buttons)
+    }
+    // one cell too few: the whole panel instead
+    page.cells = page.cells.take(2)
+    val y = 20f + (PageRender.W - 40f) / (606f / 193f) / 2f
+    assertEquals(Pad.X, page.hit(s, 100f, y)!!.buttons)
+  }
 }

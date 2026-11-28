@@ -96,6 +96,20 @@ class PlayCallPage(context: Context) {
     }
   private var panelShown = false
 
+  /**
+   * The play cards' art in [panel] (its pixels, left to right: [Split.cardsIn]).
+   * When there is one for each card, each card's field shows its own, cut
+   * from the game's frame, in the page's own layout; else the whole panel.
+   */
+  var cells: List<Split.Rect> = emptyList()
+    set(v) {
+      if (v != field) {
+        if (v.size != field.size) shown = null
+        field = v
+      }
+    }
+  private var cellsShown = false
+
   private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
   private val image = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
   private val ink = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
@@ -127,7 +141,9 @@ class PlayCallPage(context: Context) {
     shown = s
     val formation = s.screen == PlayCall.Screen.FORMATIONS
     /* where everything goes: [PageLayout] (tested in PageLayoutTest); round the game's panel when there is one */
-    val game = panel?.takeIf { !s.audible && it.width > 0 && it.height > 0 }
+    val cardCount = if (formation) 1 else minOf(3, s.items.size)
+    cellsShown = panel != null && !s.audible && cells.size == cardCount
+    val game = panel?.takeIf { !s.audible && !cellsShown && it.width > 0 && it.height > 0 }
     panelShown = game != null
     val page = if (game != null)
       PageLayout.panel(w, h, game.width.toFloat() / game.height, cards = if (formation) 1 else 3, arrows = formation && s.subs > 1, keys = 3)
@@ -399,7 +415,9 @@ class PlayCallPage(context: Context) {
       if (who != null) text(c, "%s  %d".format(who.name, who.number), band.centerX(), band.centerY(), band.height() / 50f, GOLD, band.width() - 24f)
     }
     val field = rect(parts.field)
-    drawField(c, s, field, targets.filter { it.card }.indexOf(t))
+    val cell = if (cellsShown) cells.getOrNull(targets.filter { it.card }.indexOf(t)) else null
+    val game = panel
+    if (cell != null && game != null) drawCell(c, game, cell, field) else drawField(c, s, field, targets.filter { it.card }.indexOf(t))
     /* a package's personnel, as the game shows it: TE, RB and WR with their counts */
     s.personnel?.getOrNull(targets.filter { it.card }.indexOf(t))?.let { n ->
       val labels = listOf("TE", "RB", "WR")
@@ -517,6 +535,17 @@ class PlayCallPage(context: Context) {
       c.drawLine(x - half, y - half, x + half, y + half, paint)
       c.drawLine(x - half, y + half, x + half, y - half, paint)
     }
+  }
+
+  /** A card's art as the game drew it: its cell of the panel, in the card's field, its shape kept (black round it). */
+  private fun drawCell(c: Canvas, game: Bitmap, cell: Split.Rect, field: RectF) {
+    fill.color = Color.BLACK
+    c.drawRect(field, fill)
+    val k = minOf(field.width() / cell.w, field.height() / cell.h)
+    val w = cell.w * k
+    val h = cell.h * k
+    val dst = RectF(field.centerX() - w / 2f, field.centerY() - h / 2f, field.centerX() + w / 2f, field.centerY() + h / 2f)
+    c.drawBitmap(game, android.graphics.Rect(cell.x, cell.y, cell.x + cell.w, cell.y + cell.h), dst, image)
   }
 
   /** The game's panel as it is in its frame, its cards the targets; the page's own keys round it. */

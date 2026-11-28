@@ -1884,6 +1884,8 @@ static struct {
     DsBuf b[DS_BUFS];
     uint64_t serial;
     uint64_t splits, copies, reads;
+    HleDsRect cells[HLE_DS_CELLS];
+    unsigned ncells;
     /* the render thread's */
     VkImage top;                /* the frame before its overlay, at the display's size */
     VkDeviceMemory top_mem;
@@ -1904,6 +1906,23 @@ void hle_ds_split(bool on, const HleDsLayout *l)
 bool hle_ds_split_on(void)
 {
     return __atomic_load_n(&g_ds.on, __ATOMIC_ACQUIRE);
+}
+
+void hle_ds_cells_set(const HleDsRect *r, unsigned n)
+{
+    hle_mutex_lock(&g_ds.lock);
+    g_ds.ncells = MIN(n, HLE_DS_CELLS);
+    memcpy(g_ds.cells, r, g_ds.ncells * sizeof(*r));
+    hle_mutex_unlock(&g_ds.lock);
+}
+
+unsigned hle_ds_cells(HleDsRect *r, unsigned max)
+{
+    hle_mutex_lock(&g_ds.lock);
+    const unsigned n = g_ds.ncells;
+    memcpy(r, g_ds.cells, MIN(n, max) * sizeof(*r));
+    hle_mutex_unlock(&g_ds.lock);
+    return n;
 }
 
 void hle_ds_counts(uint64_t *splits, uint64_t *copies, uint64_t *reads)

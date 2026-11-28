@@ -130,3 +130,24 @@ EXPORT JNIEXPORT jlong JNICALL Java_com_rfandango_haku_1x_ds_DsNative_nativePane
     }
     return 0;
 }
+
+/* The overlay's clip rectangles in the last split frame (ds_split.h
+ * hle_ds_cells): x y w h each, frame pixels, in the order drawn. */
+EXPORT JNIEXPORT jintArray JNICALL Java_com_rfandango_haku_1x_ds_DsNative_nativeCells(JNIEnv *env, jclass cls)
+{
+    HleDsRect r[HLE_DS_CELLS];
+    const unsigned n = hle_ds_cells(r, HLE_DS_CELLS);
+    const unsigned k = n < HLE_DS_CELLS ? n : HLE_DS_CELLS;
+    jint v[4 * HLE_DS_CELLS];
+    for (unsigned i = 0; i < k; i++) {
+        v[4 * i] = (jint)r[i].x;
+        v[4 * i + 1] = (jint)r[i].y;
+        v[4 * i + 2] = (jint)r[i].w;
+        v[4 * i + 3] = (jint)r[i].h;
+    }
+    jintArray a = (*env)->NewIntArray(env, (jsize)(4 * k));
+    if (a && k) {
+        (*env)->SetIntArrayRegion(env, a, 0, (jsize)(4 * k), v);
+    }
+    return a;
+}

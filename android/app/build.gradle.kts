@@ -57,6 +57,7 @@ android {
         System.getProperty("ds.out")?.let { d -> it.systemProperty("ds.out", d) }
         System.getProperty("ds.disc")?.let { d -> it.systemProperty("ds.disc", d) }
         System.getProperty("ds.panelImage")?.let { d -> it.systemProperty("ds.panelImage", d) }
+        System.getProperty("ds.panelCells")?.let { d -> it.systemProperty("ds.panelCells", d) }
       }
     }
   }

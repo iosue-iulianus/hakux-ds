@@ -68,6 +68,22 @@ object Split {
   )
 
   /**
+   * The play cards' art in the panel's picture: of the overlay's clip
+   * rectangles ([cells], frame pixels: the game draws each card's art in its
+   * own), those inside the panel, in [bitmap]'s pixels ([w] x [h], the
+   * panel at the render scale), left to right, top to bottom.
+   */
+  fun cardsIn(cells: IntArray?, panel: Rect, w: Int, h: Int): List<Rect> {
+    if (cells == null || panel.w <= 0 || panel.h <= 0) return emptyList()
+    val kx = w.toFloat() / panel.w
+    val ky = h.toFloat() / panel.h
+    return (0 until cells.size / 4).map { Rect(cells[4 * it], cells[4 * it + 1], cells[4 * it + 2], cells[4 * it + 3]) }
+      .filter { it.x >= panel.x && it.y >= panel.y && it.x + it.w <= panel.x + panel.w && it.y + it.h <= panel.y + panel.h }
+      .map { Rect(((it.x - panel.x) * kx).toInt(), ((it.y - panel.y) * ky).toInt(), (it.w * kx).toInt(), (it.h * ky).toInt()) }
+      .sortedWith(compareBy({ it.y / 8 }, { it.x }))
+  }
+
+  /**
    * Practice plays on its own field (stadium 32: `s32ad.iff`); a game on a
    * club's, laid out by the side calling: the defense's screens show its
    * formations (every spot at or past the line), else the second caller.

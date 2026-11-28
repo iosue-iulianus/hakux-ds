@@ -45,6 +45,15 @@ bool hle_ds_split_on(void);
 bool hle_ds_panel(uint8_t *dst, uint32_t stride, uint32_t max_w, uint32_t max_h,
                   uint32_t *w, uint32_t *h, uint64_t *serial);
 
+/* The overlay's clip rectangles, as the game drew them (frame pixels, in
+ * the order drawn, each once): NFL 2K5 draws each play card's art inside
+ * its own window clip, so the cards are among them. Decode thread, at each
+ * split frame's swap: hle_ds_cells_set; any thread: hle_ds_cells, the last
+ * frame's (how many; at most max copied). */
+#define HLE_DS_CELLS 8
+void hle_ds_cells_set(const HleDsRect *r, unsigned n);
+unsigned hle_ds_cells(HleDsRect *r, unsigned max);
+
 /* Counters for the log: frames split, panels copied, panels read. */
 void hle_ds_counts(uint64_t *splits, uint64_t *copies, uint64_t *reads);
 
