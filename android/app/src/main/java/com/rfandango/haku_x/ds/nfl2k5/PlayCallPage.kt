@@ -169,8 +169,17 @@ class PlayCallPage(context: Context) {
     }
   }
 
-  /** The game's art kept for a play (or formation) of this side, if any. */
-  fun art(formation: String?, play: String?, defense: Boolean): Art? = arts[artKey(formation, play, defense)]
+  /**
+   * The game's art kept for a play (or formation) of this side, if any: by
+   * formation and play, else the last kept of that name on that side (the
+   * defense's coverage screen names another formation than the line does).
+   */
+  fun art(formation: String?, play: String?, defense: Boolean): Art? {
+    arts[artKey(formation, play, defense)]?.let { return it }
+    if (play.isNullOrEmpty()) return null
+    val side = if (defense) "D|" else "O|"
+    return arts.entries.lastOrNull { it.key.startsWith(side) && it.key.endsWith("|$play") }?.value
+  }
 
   /**
    * A play card's field as the game drew it before its art (this down's:

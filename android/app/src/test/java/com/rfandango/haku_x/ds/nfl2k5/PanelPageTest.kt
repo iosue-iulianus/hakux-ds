@@ -162,6 +162,9 @@ class PanelPageTest {
     assertEquals(f.left + (282 - 212 + 10) * f.width / 182f, a.first, 1f)
     // a play never shown in play calling: the page's own art
     assertNull(page.art("I Pro", "Never Seen", false))
+    // the play by name when the formation's name differs (the defense's coverage screen), on its own side only
+    assertTrue(page.art("Another Name", "Strong Iso", false) != null)
+    assertNull(page.art("Another Name", "Strong Iso", true))
   }
 
   @Test

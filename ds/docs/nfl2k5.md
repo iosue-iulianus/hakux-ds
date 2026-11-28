@@ -314,6 +314,13 @@ Tried and dropped, or traps already hit: read before trying them again.
   are not the turf's; the test looks beside the larger logo (`fc4264d`).
   The hash shift's sign is known only for the offense going -z (every
   fixture): check it going +z before trusting it.
+- **The game's art kept by formation and play only.** The defense's
+  coverage screen names another formation than the line does, so the line
+  page missed the coverage's art and drew its own (device, Nov 28, 2026);
+  a miss falls back to the last art of that play's name on that side. The
+  page's own defense art at the line then also showed only the line
+  call's rushes: the coverage's play record didn't read (`unverified`
+  why: next to look at).
 - **A first-down line on the cards.** The game's play-call cards draw no
   first-down line and no blue line of scrimmage: those are the 3D view's.
 - **The pause menu.** The shown flag stays 1 under Start's menu; without
