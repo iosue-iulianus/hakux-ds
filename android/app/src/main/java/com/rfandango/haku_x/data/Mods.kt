@@ -74,7 +74,7 @@ object ModCatalog {
     return if (key.all { it.isLetter() }) key to line.substring(colon + 1).trim() else null
   }
 
-  private fun parseMod(id: String, text: String): ModInfo {
+  internal fun parseMod(id: String, text: String): ModInfo {
     val fields = mutableMapOf<String, String>()
     val patches = mutableListOf<Pair<String, String>>()
     var xbe: String? = null

@@ -1,0 +1,17 @@
+name: SOFTDRINK 2K28 v0.9: 128 MB on hakuX
+description: For the SOFTDRINK 2K28 v0.9 disc (the full pack, not the 64 MB one) with this game's Console memory set to 128 MB. The pack's start-up check looks for xemu's 4627 BIOS, which hakuX doesn't have (it is its own kernel, and already manages all 128 MB), so the disc stops on a black screen. This skips the check. Don't use it at 64 MB: the pack's roster needs the 128. Experimental.
+author: hakuX DS
+
+# The pack's XBE entry is its start-up check (cruuz's 2K Football Mod Tools,
+# tools/k128/require_guard.S; the 0x600-byte K128 block at 0x014ED270, the
+# check at +0x200). After the check's guards (call +0xB5), "jne fail" (75 3F)
+# goes to the black screen; this makes it "jmp late" (EB 33: 0x014ED47F +
+# 0x33 = 0x014ED4B2: popfd, popad, push 0x16BD1, ret), the game's own entry.
+# The pack's K128 never runs: its option word (0x0F) is the early form, with
+# no hook at 0x327D1. The game's arena init then finds more than 64 MB in
+# GlobalMemoryStatus (hakuX's MmQueryStatistics) and takes its extra region.
+# Read from the v0.9 pack's disc; on another build the bytes differ and the
+# patch is skipped (old -> new).
+
+[default.xbe]
+0x014ED47D: 75 3F -> EB 33
