@@ -27,14 +27,6 @@ object PlayCall {
   const val TITLE_ID = 0x53450030
   const val VERSION = 1
 
-  /**
-   * The play-call panel's rectangle in the game's frame (x, y, w, h): the
-   * frame is 720 x 480 with the picture's 640 x 448 at (40, 16); the panel
-   * spans about (10, 56) to (612, 245) of the picture on the PC's frames
-   * (FINDINGS.md, session 9), two pixels kept round it.
-   */
-  val PANEL = intArrayOf(48, 70, 606, 193)
-
   private const val TEAM = 0xD14
   private const val SHOWN = 0xB70B2C /* u32: 1 while this team's play-call screen is up */
   private const val SCREEN = 0xB70090 /* u32: 0 formations, 1 plays, 2 the defense's coverage */

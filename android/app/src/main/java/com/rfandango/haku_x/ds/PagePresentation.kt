@@ -22,6 +22,7 @@ import com.rfandango.haku_x.ds.nfl2k5.PICK
 import com.rfandango.haku_x.ds.nfl2k5.PlayCall
 import com.rfandango.haku_x.ds.nfl2k5.PlayCallPage
 import com.rfandango.haku_x.ds.nfl2k5.PreSnap
+import com.rfandango.haku_x.ds.nfl2k5.Split
 
 /**
  * The second screen's window: a Presentation on the page's display.
@@ -80,32 +81,32 @@ class PagePresentation(context: Context, display: Display) : Presentation(contex
     }
   }
 
-  /** The split on while the game's play-call screen is up (debug.hakux.ds.split off: never). */
-  private fun split(on: Boolean) {
-    val want = on && Props.get("debug.hakux.ds.split") != "off"
-    if (want == splitOn) return
-    splitOn = want
-    val r = panelRect()
+  /** The split on while the game's play-call screen is up (debug.hakux.ds.split off: never), laid out for where the game is. */
+  private var splitLayout: Split.Layout? = null
+
+  private fun split(s: PlayCall.State?) {
+    val want = s != null && Props.get("debug.hakux.ds.split") != "off"
+    val layout = if (s != null) Split.of(s.field) else splitLayout
+    if (want == splitOn && layout == splitLayout) return
     try {
-      DsNative.nativeSplit(want, r[0], r[1], r[2], r[3])
+      DsNative.nativeSplit(want, layout?.ints())
     } catch (e: UnsatisfiedLinkError) {
       splitOn = false
       return
     }
-    DsLog.i("split ${if (want) "on" else "off"} (panel %d,%d %dx%d)".format(r[0], r[1], r[2], r[3]))
-    handler.removeCallbacks(panelPoll)
-    if (want) {
+    val was = splitOn
+    splitOn = want
+    splitLayout = layout
+    DsLog.i("split ${if (want) "on" else "off"} (${layout?.name}: panel ${layout?.panel})")
+    if (want && !was) {
       panelAt = SystemClock.uptimeMillis()
+      handler.removeCallbacks(panelPoll)
       handler.post(panelPoll)
-    } else {
+    } else if (!want) {
+      handler.removeCallbacks(panelPoll)
       view.showPanel(null)
     }
   }
-
-  /** The panel's rectangle in the game's frame (debug.hakux.ds.panel "x,y,w,h" overrides it). */
-  private fun panelRect(): IntArray =
-    Props.get("debug.hakux.ds.panel")?.split(",")?.mapNotNull { it.trim().toIntOrNull() }?.takeIf { it.size == 4 }?.toIntArray()
-      ?: PlayCall.PANEL.copyOf()
 
   /** NFL 2K5's play-call screen, looked at 10 times a second (a few reads). */
   private val watch = object : Runnable {
@@ -117,7 +118,7 @@ class PagePresentation(context: Context, display: Display) : Presentation(contex
           DsLog.i("play call: ${s ?: "none"}")
           view.playCall = s
         }
-        split(s != null)
+        split(s)
         /* at the line before the snap: the side that last called a play (the player's, in a game) */
         if (s != null) lastTeam = s.team
         val line = if (s == null) PlayCall.readLine(m, lastTeam) else null
@@ -228,7 +229,7 @@ class PagePresentation(context: Context, display: Display) : Presentation(contex
   override fun onStop() {
     handler.removeCallbacks(tick)
     handler.removeCallbacks(watch)
-    split(false)
+    split(null)
     super.onStop()
   }
 

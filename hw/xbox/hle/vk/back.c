@@ -1880,7 +1880,7 @@ typedef struct DsBuf {
 static struct {
     HleMutex lock;              /* the settings, the buffers' states */
     bool on;
-    uint32_t x, y, w, h;        /* the panel's rectangle, display pixels (unscaled) */
+    HleDsLayout l;              /* display pixels (unscaled) */
     DsBuf b[DS_BUFS];
     uint64_t serial;
     uint64_t splits, copies, reads;
@@ -1891,14 +1891,11 @@ static struct {
     uint32_t snap_surf;         /* the target this frame's snap is of (0: none) */
 } g_ds = { .lock = { PTHREAD_MUTEX_INITIALIZER } };
 
-void hle_ds_split(bool on, uint32_t x, uint32_t y, uint32_t w, uint32_t h)
+void hle_ds_split(bool on, const HleDsLayout *l)
 {
     hle_mutex_lock(&g_ds.lock);
-    if (w && h) {
-        g_ds.x = x;
-        g_ds.y = y;
-        g_ds.w = w;
-        g_ds.h = h;
+    if (l) {
+        g_ds.l = *l;
     }
     hle_mutex_unlock(&g_ds.lock);
     __atomic_store_n(&g_ds.on, on, __ATOMIC_RELEASE);
@@ -2058,15 +2055,26 @@ static bool ds_buf(DsBuf *b, VkDeviceSize size)
  * display's size) into a host buffer, for the second screen once the GPU
  * reaches value. The buffer: neither the one a reader copies out of nor
  * the newest finished one (always there for the next read). */
+/* A layout rectangle at the display image's scale, inside it (w, h 0: none). */
+static HleDsRect ds_scaled(HleDsRect r, uint32_t dw, uint32_t dh)
+{
+    const uint32_t kx = g_back.disp_w ? dw / g_back.disp_w : 0, ky = g_back.disp_h ? dh / g_back.disp_h : 0;
+    HleDsRect o;
+    o.x = MIN(r.x * kx, dw);
+    o.y = MIN(r.y * ky, dh);
+    o.w = MIN(r.w * kx, dw - o.x);
+    o.h = MIN(r.h * ky, dh - o.y);
+    return o;
+}
+
 static void ds_copy_panel(VkCommandBuffer cb, VkImage dst, uint32_t dw, uint32_t dh, uint64_t value)
 {
     if (!g_back.disp_w || !g_back.disp_h) {
         return;
     }
     hle_mutex_lock(&g_ds.lock);
-    const uint32_t kx = dw / g_back.disp_w, ky = dh / g_back.disp_h;
-    const uint32_t x = MIN(g_ds.x * kx, dw), y = MIN(g_ds.y * ky, dh);
-    const uint32_t w = MIN(g_ds.w * kx, dw - x), h = MIN(g_ds.h * ky, dh - y);
+    const HleDsRect pr = ds_scaled(g_ds.l.panel, dw, dh);
+    const uint32_t x = pr.x, y = pr.y, w = pr.w, h = pr.h;
     const uint64_t done = hle_tl_completed();
     int newest = -1, pick = -1;
     for (int i = 0; i < DS_BUFS; i++) {
@@ -2116,22 +2124,90 @@ static void ds_swap(VkCommandBuffer cb, const HleCmdSwap *c, VkImage dst, uint32
     if (!snap || snap != c->surf || !g_ds.top || g_ds.top_w != dw || g_ds.top_h != dh) {
         return;
     }
+    hle_mutex_lock(&g_ds.lock);
+    const HleDsLayout l = g_ds.l;
+    hle_mutex_unlock(&g_ds.lock);
+    const HleDsRect win = ds_scaled(l.window, dw, dh), to = ds_scaled(l.to, dw, dh);
+    HleDsRect keep[HLE_DS_KEEP];
+    unsigned nkeep = 0;
+    for (unsigned i = 0; i < HLE_DS_KEEP; i++) {
+        keep[nkeep] = ds_scaled(l.keep[i], dw, dh);
+        nkeep += keep[nkeep].w && keep[nkeep].h;
+    }
     hle_img_barrier(cb, dst, VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
                     VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
     ds_copy_panel(cb, dst, dw, dh, c->value);
+    /* the finished frame's pieces kept on top (the score bar), into the kept
+     * frame where they were */
+    VkImageCopy2 kr[HLE_DS_KEEP];
+    for (unsigned i = 0; i < nkeep; i++) {
+        kr[i] = (VkImageCopy2){
+            .sType = VK_STRUCTURE_TYPE_IMAGE_COPY_2,
+            .srcSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 },
+            .srcOffset = { (int32_t)keep[i].x, (int32_t)keep[i].y, 0 },
+            .dstSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 },
+            .dstOffset = { (int32_t)keep[i].x, (int32_t)keep[i].y, 0 },
+            .extent = { keep[i].w, keep[i].h, 1 } };
+    }
+    if (nkeep) {
+        hle_img_barrier(cb, g_ds.top, VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                        VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+        VkCopyImageInfo2 ki = {
+            .sType = VK_STRUCTURE_TYPE_COPY_IMAGE_INFO_2,
+            .srcImage = dst, .srcImageLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+            .dstImage = g_ds.top, .dstImageLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+            .regionCount = nkeep, .pRegions = kr };
+        T.vkCmdCopyImage2(cb, &ki);
+        hle_img_barrier(cb, g_ds.top, VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                        VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
+    }
     hle_img_barrier(cb, dst, VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
                     VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
-    VkImageCopy2 r = {
-        .sType = VK_STRUCTURE_TYPE_IMAGE_COPY_2,
-        .srcSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 },
-        .dstSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 },
-        .extent = { dw, dh, 1 } };
-    VkCopyImageInfo2 ci = {
-        .sType = VK_STRUCTURE_TYPE_COPY_IMAGE_INFO_2,
-        .srcImage = g_ds.top, .srcImageLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
-        .dstImage = dst, .dstImageLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-        .regionCount = 1, .pRegions = &r };
-    T.vkCmdCopyImage2(cb, &ci);
+    if (win.w && win.h && to.w && to.h) {
+        /* the game's 3D window scaled up, black round it, the kept pieces over it */
+        VkClearColorValue black = { .float32 = { 0.0f, 0.0f, 0.0f, 1.0f } };
+        VkImageSubresourceRange all = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 };
+        T.vkCmdClearColorImage(cb, dst, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &black, 1, &all);
+        hle_img_barrier(cb, dst, VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                        VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+        VkImageBlit2 br = {
+            .sType = VK_STRUCTURE_TYPE_IMAGE_BLIT_2,
+            .srcSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 },
+            .srcOffsets = { { (int32_t)win.x, (int32_t)win.y, 0 },
+                            { (int32_t)(win.x + win.w), (int32_t)(win.y + win.h), 1 } },
+            .dstSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 },
+            .dstOffsets = { { (int32_t)to.x, (int32_t)to.y, 0 },
+                            { (int32_t)(to.x + to.w), (int32_t)(to.y + to.h), 1 } } };
+        VkBlitImageInfo2 bi = {
+            .sType = VK_STRUCTURE_TYPE_BLIT_IMAGE_INFO_2,
+            .srcImage = g_ds.top, .srcImageLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+            .dstImage = dst, .dstImageLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+            .regionCount = 1, .pRegions = &br, .filter = VK_FILTER_LINEAR };
+        T.vkCmdBlitImage2(cb, &bi);
+        if (nkeep) {
+            hle_img_barrier(cb, dst, VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                            VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+            VkCopyImageInfo2 ki = {
+                .sType = VK_STRUCTURE_TYPE_COPY_IMAGE_INFO_2,
+                .srcImage = g_ds.top, .srcImageLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                .dstImage = dst, .dstImageLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                .regionCount = nkeep, .pRegions = kr };
+            T.vkCmdCopyImage2(cb, &ki);
+        }
+    } else {
+        /* the frame before its overlay as it is (the kept pieces in it) */
+        VkImageCopy2 r = {
+            .sType = VK_STRUCTURE_TYPE_IMAGE_COPY_2,
+            .srcSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 },
+            .dstSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 },
+            .extent = { dw, dh, 1 } };
+        VkCopyImageInfo2 ci = {
+            .sType = VK_STRUCTURE_TYPE_COPY_IMAGE_INFO_2,
+            .srcImage = g_ds.top, .srcImageLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+            .dstImage = dst, .dstImageLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+            .regionCount = 1, .pRegions = &r };
+        T.vkCmdCopyImage2(cb, &ci);
+    }
     hle_img_barrier(cb, dst, VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
                     VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
     hle_mutex_lock(&g_ds.lock);

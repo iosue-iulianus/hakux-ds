@@ -25,11 +25,12 @@ object DsNative {
 
   /**
    * The play-call split (hw/xbox/hle/ds_split.h): on, the GPU keeps the
-   * game's 2D overlay off the top screen and copies the rectangle (the
-   * frame's pixels before the render scale; w or h 0: unchanged) of each
-   * finished frame for [nativePanel].
+   * game's 2D overlay off the top screen and copies the panel's rectangle of
+   * each finished frame for [nativePanel]. [layout] ([com.rfandango.haku_x.ds.nfl2k5.Split.Layout.ints],
+   * null: unchanged): the panel, the 3D window, its place on top, two kept
+   * rectangles, x y w h each in the frame's pixels.
    */
-  @JvmStatic external fun nativeSplit(on: Boolean, x: Int, y: Int, w: Int, h: Int)
+  @JvmStatic external fun nativeSplit(on: Boolean, layout: IntArray?)
 
   /** The newest panel into [bitmap] (ARGB_8888): its number (> 0); 0 nothing newer; -(w shl 16 or h) the size it needs. */
   @JvmStatic external fun nativePanel(bitmap: Bitmap?): Long

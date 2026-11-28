@@ -13,10 +13,28 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-/* Any thread: the split on or off, and the finished frame's rectangle the
- * second screen wants, in the display's pixels before the render scale
- * (w or h 0: none, the display alone changes). */
-void hle_ds_split(bool on, uint32_t x, uint32_t y, uint32_t w, uint32_t h);
+/* A rectangle in the display's pixels before the render scale (w or h 0:
+ * none). */
+typedef struct HleDsRect {
+    uint32_t x, y, w, h;
+} HleDsRect;
+
+#define HLE_DS_KEEP 2
+
+/* Where things go (all in the display's pixels):
+ * - panel: the finished frame's rectangle copied for the second screen;
+ * - window, to: the game's 3D view when it draws it in a window (a real
+ *   game's play calling): the top screen shows the window scaled into `to`,
+ *   black round it; none: the frame before its overlay as it is;
+ * - keep: rectangles of the finished frame (overlay included: the score
+ *   bar) put back on the top screen where they were. */
+typedef struct HleDsLayout {
+    HleDsRect panel, window, to;
+    HleDsRect keep[HLE_DS_KEEP];
+} HleDsLayout;
+
+/* Any thread: the split on or off, and its layout (NULL: unchanged). */
+void hle_ds_split(bool on, const HleDsLayout *l);
 bool hle_ds_split_on(void);
 
 /* Any thread: the newest panel the GPU has finished, if newer than *serial:

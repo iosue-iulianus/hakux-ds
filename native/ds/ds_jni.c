@@ -76,14 +76,26 @@ EXPORT JNIEXPORT jint JNICALL Java_com_rfandango_haku_1x_ds_DsNative_nativePendi
     return (jint)nc_ds_pending();
 }
 
-/* The play-call split (hw/xbox/hle/ds_split.h): on or off, and the panel's
- * rectangle in the display's pixels (w or h 0: unchanged). */
+/* The play-call split (hw/xbox/hle/ds_split.h): on or off, and its layout
+ * (null: unchanged): 20 ints, x y w h each of the panel, the 3D window, its
+ * place on the top screen and the two kept rectangles, display pixels. */
 EXPORT JNIEXPORT void JNICALL Java_com_rfandango_haku_1x_ds_DsNative_nativeSplit(JNIEnv *env, jclass cls,
-                                                                              jboolean on, jint x, jint y,
-                                                                              jint w, jint h)
+                                                                              jboolean on, jintArray layout)
 {
-    hle_ds_split(on, x > 0 ? (uint32_t)x : 0, y > 0 ? (uint32_t)y : 0, w > 0 ? (uint32_t)w : 0,
-                 h > 0 ? (uint32_t)h : 0);
+    if (!layout || (*env)->GetArrayLength(env, layout) < 20) {
+        hle_ds_split(on, NULL);
+        return;
+    }
+    jint v[20];
+    (*env)->GetIntArrayRegion(env, layout, 0, 20, v);
+    HleDsRect r[5];
+    for (int i = 0; i < 5; i++) {
+        r[i] = (HleDsRect){ v[4 * i] > 0 ? (uint32_t)v[4 * i] : 0, v[4 * i + 1] > 0 ? (uint32_t)v[4 * i + 1] : 0,
+                            v[4 * i + 2] > 0 ? (uint32_t)v[4 * i + 2] : 0,
+                            v[4 * i + 3] > 0 ? (uint32_t)v[4 * i + 3] : 0 };
+    }
+    const HleDsLayout l = { .panel = r[0], .window = r[1], .to = r[2], .keep = { r[3], r[4] } };
+    hle_ds_split(on, &l);
 }
 
 /* The newest panel into bitmap (ARGB_8888), if newer than the last one
