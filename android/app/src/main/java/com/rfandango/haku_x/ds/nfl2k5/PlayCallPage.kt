@@ -47,6 +47,7 @@ class PlayCallPage(context: Context) {
     const val YARD = 91.44f /* cm */
     const val GRASS_BAND = 128f /* the grass asset: four bands of this height, each drawn as 5 yards */
     const val HASH = 282f /* cm either side of the ball */
+    const val PLAY_BAR = 130f /* a play card's name bar */
   }
 
   private val grass: Bitmap? = asset(context, "ds/grass.jpg")
@@ -119,11 +120,14 @@ class PlayCallPage(context: Context) {
       }
       t += Target(s.items[0], Pad.A, card = true).also { it.rect.set(gap + side, top, w - gap - side, cardsBottom) }
     } else {
+      /* three cards with fields in the game's shape ([Framing.PLAY_FIELD_ASPECT]), centred above the keys */
       val cw = (w - gap * 4) / 3
+      val cardH = cw / Framing.PLAY_FIELD_ASPECT + 5f + PLAY_BAR
+      val cardTop = top + (cardsBottom - top - cardH) / 2f
       listOf(Pad.X, Pad.A, Pad.B).forEachIndexed { i, b ->
         if (i < s.items.size) {
           val l = gap + i * (cw + gap)
-          t += Target(s.items[i], b, card = true).also { it.rect.set(l, top, l + cw, cardsBottom) }
+          t += Target(s.items[i], b, card = true).also { it.rect.set(l, cardTop, l + cw, cardTop + cardH) }
         }
       }
     }
@@ -172,7 +176,7 @@ class PlayCallPage(context: Context) {
     val r = t.rect
     fill.color = Color.BLACK
     c.drawRect(r.left - 5f, r.top - 5f, r.right + 5f, r.bottom + 5f, fill)
-    val bar = if (s.screen == PlayCall.Screen.FORMATIONS) 120f else 130f
+    val bar = if (s.screen == PlayCall.Screen.FORMATIONS) 120f else PLAY_BAR
     val field = RectF(r.left, r.top, r.right, r.bottom - bar - 5f)
     drawField(c, s, field)
     /* a package's personnel, as the game shows it: TE, RB and WR with their counts */

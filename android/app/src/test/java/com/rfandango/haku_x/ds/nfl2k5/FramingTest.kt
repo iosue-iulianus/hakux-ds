@@ -9,7 +9,7 @@ class FramingTest {
   private val yard = Framing.YARD
   /* a play card's field and the formation card's field on the 1280 x 960 screen */
   private val playW = 393f
-  private val playH = 450f
+  private val playH = playW / Framing.PLAY_FIELD_ASPECT
   private val formW = 970f
   private val formH = 465f
 
@@ -51,6 +51,14 @@ class FramingTest {
     val halfback = 731f * f.sy
     assertTrue("the halfback a clear distance behind the line", halfback > 60f)
     assertTrue("the halfback on the card", f.lineFromTop + halfback < formH)
+  }
+
+  @Test
+  fun theQuarterbackIsUnderCenterNotInAPistol() {
+    // the owner: the QB looked like a pistol on the tall cards; he is 185 cm behind the ball
+    val f = Framing.of(playW, playH, formationCard = false, defense = false)
+    assertTrue("depth near the game's scale (about 1.1 of across)", f.sy / f.sx in 0.9f..1.4f)
+    assertTrue("the QB within about a line spacing and a half of the line", 185f * f.sy < f.unit * 1.6f)
   }
 
   @Test

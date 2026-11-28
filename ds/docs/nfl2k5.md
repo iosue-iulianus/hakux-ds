@@ -31,8 +31,10 @@ version 1 (the USA `default.xbe`); other releases show the test page.
   wideouts (13.7 m out) sit just inside the edge and the slots apart; markers
   in the game's proportions (orbs about a tenth of a card's width, linemen
   apart with gaps).
-  The plays: the window fills the card's height, offense 10 yards ahead of
-  the line and 8 behind, defense 13 ahead and 2 behind (not half a field).
+  The plays: a field in the game's play cells' shape (about 1.7 wide to 1
+  high), the window filling it, offense 10 yards ahead of the line and 8
+  behind, defense 13 ahead and 2 behind (not half a field); depth then at
+  about the game's scale, the quarterback under the center (not a pistol).
   The formation card (wide): depth at the game's 0.6 proportion, the
   offense from just ahead of the line to its backfield, the defense the
   line low, the window centred.

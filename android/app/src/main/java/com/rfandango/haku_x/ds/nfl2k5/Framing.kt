@@ -30,6 +30,13 @@ data class Framing(val sx: Float, val sy: Float, val lineFromTop: Float) {
   companion object {
     const val YARD = 91.44f /* cm */
     const val ACROSS = 3100f /* cm shown across a card */
+    /**
+     * A play card's field, width to height: the game's play cells' shape
+     * (about 1.7), so its window of yards draws at the game's depth scale
+     * (about 1.1 of the across scale) and the quarterback sits under the
+     * center, not in a pistol (the owner, on taller cards).
+     */
+    const val PLAY_FIELD_ASPECT = 1.7f
 
     /** The window of yards shown: (ahead of the line, behind it). */
     fun window(formationCard: Boolean, defense: Boolean): Pair<Float, Float> = when {
