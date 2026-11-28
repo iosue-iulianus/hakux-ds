@@ -42,6 +42,28 @@ object GameArt {
     return s?.takeIf { it.isNotBlank() }?.let(Uri::parse)
   }
 
+  /** The art from an open disc, now (the background load's work; the host's tests call it directly). */
+  internal fun read(disc: GameData) {
+    val data = disc.packed(ARCHIVE, GLOBAL) ?: return
+    val chunks = GameData.chunks(data)
+    try {
+      chunks.filter { it.tag == "FONT" }.getOrNull(FONT_INDEX)?.let { c ->
+        font = GameFont.parse(GameData.body(data, c), c.system)
+      }
+      for (c in chunks) {
+        if (c.tag != "TXTR") continue
+        val body = GameData.body(data, c)
+        if (Textures.name(body) == "playcall_icons") {
+          val sheet = Textures.decode(body, c.system) ?: break
+          icons = Icon.values().associateWith { Bitmap.createBitmap(sheet, it.col * 32, it.row * 32, 32, 32) }
+          break
+        }
+      }
+    } catch (e: IllegalArgumentException) {
+      DsLog.i("game art: $e")
+    }
+  }
+
   /** Loads the art in the background, once. */
   fun load(context: Context) {
     if (started) return
@@ -50,26 +72,7 @@ object GameArt {
     val app = context.applicationContext
     Thread({
       val t0 = SystemClock.elapsedRealtime()
-      GameData.open(app, uri) { disc ->
-        val data = disc.packed(ARCHIVE, GLOBAL) ?: return@open
-        val chunks = GameData.chunks(data)
-        try {
-          chunks.filter { it.tag == "FONT" }.getOrNull(FONT_INDEX)?.let { c ->
-            font = GameFont.parse(GameData.body(data, c), c.system)
-          }
-          for (c in chunks) {
-            if (c.tag != "TXTR") continue
-            val body = GameData.body(data, c)
-            if (Textures.name(body) == "playcall_icons") {
-              val sheet = Textures.decode(body, c.system) ?: break
-              icons = Icon.values().associateWith { Bitmap.createBitmap(sheet, it.col * 32, it.row * 32, 32, 32) }
-              break
-            }
-          }
-        } catch (e: IllegalArgumentException) {
-          DsLog.i("game art: $e")
-        }
-      }
+      GameData.open(app, uri) { disc -> read(disc) }
       DsLog.i("game art: font ${if (font != null) "read" else "missing"}, icons ${if (icons != null) "read" else "missing"} in ${SystemClock.elapsedRealtime() - t0} ms")
     }, "ds-game-art").start()
   }

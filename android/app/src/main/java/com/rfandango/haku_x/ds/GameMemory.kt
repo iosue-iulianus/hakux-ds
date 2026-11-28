@@ -24,6 +24,49 @@ class GameMemory private constructor(private val ram: ByteBuffer, private val pa
     } catch (e: UnsatisfiedLinkError) {
       null
     }
+
+    /**
+     * Over plain buffers (tests, the PC harness's snapshots): [ram] the
+     * pages' bytes, [pages] a u32 a 4 KiB guest page as the core's own
+     * table has it (the page's offset in ram with bit 0 set; 0 unmapped).
+     */
+    internal fun over(ram: ByteBuffer, pages: ByteBuffer): GameMemory = GameMemory(
+      ram.asReadOnlyBuffer().order(ByteOrder.LITTLE_ENDIAN),
+      pages.asReadOnlyBuffer().order(ByteOrder.LITTLE_ENDIAN),
+    )
+
+    /** Guest pages by their virtual address (a test's memory, built in the test). */
+    internal fun of(pages: Map<Int, ByteArray>): GameMemory {
+      val ram = ByteBuffer.allocate(pages.size * 4096)
+      val table = ByteBuffer.allocate(PAGE_TABLE).order(ByteOrder.LITTLE_ENDIAN)
+      for ((i, e) in pages.entries.withIndex()) {
+        require(e.key and 4095 == 0 && e.value.size == 4096) { "a page: 4 KiB at a 4 KiB boundary" }
+        ram.position(i * 4096)
+        ram.put(e.value)
+        table.putInt((e.key ushr 12) * 4, (i * 4096) or 1)
+      }
+      ram.clear()
+      return over(ram, table)
+    }
+
+    /**
+     * A snapshot from the PC harness (`pc/drive.py snap`): "HXSNAP1\0", a
+     * u32 count, that many u32 page addresses, then the pages in order.
+     */
+    internal fun snapshot(data: ByteArray): GameMemory {
+      val b = ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN)
+      require(String(data, 0, 7, Charsets.ISO_8859_1) == "HXSNAP1") { "not a harness snapshot" }
+      val n = b.getInt(8)
+      val first = 12 + 4 * n
+      require(first + n.toLong() * 4096 <= data.size) { "a short snapshot" }
+      val table = ByteBuffer.allocate(PAGE_TABLE).order(ByteOrder.LITTLE_ENDIAN)
+      for (i in 0 until n) table.putInt((b.getInt(12 + 4 * i) ushr 12) * 4, (i * 4096) or 1)
+      val ram = ByteBuffer.wrap(data, first, n * 4096).slice()
+      return over(ram, table)
+    }
+
+    /** The page table's size: a u32 for each 4 KiB page of the 4 GiB guest space. */
+    private const val PAGE_TABLE = 4 shl 20
   }
 
   val size: Int get() = ram.capacity()

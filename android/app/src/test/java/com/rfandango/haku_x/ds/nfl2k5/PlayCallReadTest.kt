@@ -1,0 +1,143 @@
+package com.rfandango.haku_x.ds.nfl2k5
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * The play-call reader (rule NFL-1 to NFL-5) on guest memory built in the
+ * test, laid out as the USA release keeps it: the shown flag, the screen,
+ * the items and their records, the caller with its playbook.
+ */
+class PlayCallReadTest {
+  private val book = 0x00B75A40
+  private val names = 0x00C00000
+  private val records = 0x00C10000
+  private var nextName = names
+
+  private fun name(ram: GuestRam, s: String): Int {
+    val at = nextName
+    ram.utf16(at, s)
+    nextName += 2 * s.length + 2 + 2
+    return at
+  }
+
+  /** A guest with team [team]'s play-call screen up: [items] its cards (record addresses), [screen] the depth. */
+  private fun guest(team: Int = 0, screen: Int, items: List<Int>, page: Int = 0, pages: Int = 1): GuestRam {
+    val o = 0xD14 * team
+    val ram = GuestRam()
+    ram.u32(0xA8BE00, 0) /* not paused */
+    ram.u32(0xB70B2C + o, 1)
+    ram.u32(0xB70090 + o, screen)
+    ram.u32(0xB700A8 + o, items.size)
+    items.forEachIndexed { k, rec -> ram.u32(0xB700B0 + o + 0x2C * k, rec) }
+    ram.u32(0xB70B4C + o, book)
+    ram.u32(book + 0xC, 0x59414C50) /* "PLAY" */
+    ram.u8(0xB70B4C + o + 0x10, page)
+    ram.u8(0xB70B4C + o + 0x11, pages - 1)
+    return ram
+  }
+
+  /** A play record: its name, its +5 (bit 7 a run). */
+  private fun play(ram: GuestRam, at: Int, s: String, run: Boolean): Int {
+    ram.u32(at, name(ram, s))
+    ram.u8(at + 5, if (run) 0x80 else 0x22)
+    return at
+  }
+
+  /** A formation record: name, the receivers' places for A, B, X, Y, L, eleven players (I Pro's). */
+  private fun formation(ram: GuestRam, at: Int, s: String): Int {
+    ram.u32(at, name(ram, s))
+    listOf(10, 7, 9, 6, 8).forEachIndexed { i, p -> ram.u8(at + 8 + i, p) }
+    val players = listOf(0 to (-5 to -185), 1 to (304 to 0), 2 to (-304 to 0), 3 to (0 to 0), 4 to (152 to 0), 5 to (-152 to 0),
+      6 to (457 to 0), 8 to (1371 to -219), 7 to (-1371 to 0), 9 to (0 to -502), 10 to (0 to -731))
+    players.forEachIndexed { i, (slot, xy) ->
+      val o = at + 0x1A + 14 * i
+      ram.u8(o + 1, (slot shl 4) or 3)
+      ram.u16(o + 2, -xy.first)
+      ram.u16(o + 8, xy.second)
+    }
+    return at
+  }
+
+  @Test
+  fun offensePlays() {
+    val ram = guest(screen = 1, items = listOf(records, records + 0x60, records + 0xC0), page = 1, pages = 4)
+    play(ram, records, "90 Z Speed Under", run = false)
+    play(ram, records + 0x60, "Strong Iso", run = true)
+    play(ram, records + 0xC0, "50 Double Post", run = false)
+    ram.u32(0xB70B4C + 0x30, formation(ram, book + 0x134 + 0xB4 * 10, "I Pro"))
+    val s = PlayCall.read(ram.memory())!!
+    assertEquals(PlayCall.Screen.PLAYS, s.screen)
+    assertEquals(listOf("90 Z Speed Under", "Strong Iso", "50 Double Post"), s.items)
+    assertEquals(listOf(false, true, false), s.runs)
+    assertEquals("I Pro", s.formation)
+    assertEquals(1, s.page)
+    assertEquals(4, s.pages)
+    assertEquals(11, s.spots!!.size)
+    assertEquals(PlayCall.Button.A, s.spots!!.single { it.slot == 10 }.button)
+  }
+
+  @Test
+  fun aFormationAlone() {
+    val rec = book + 0x134
+    val ram = guest(screen = 0, items = listOf(rec))
+    formation(ram, rec, "I Pro")
+    ram.u8(0xB70B4C + 0x12, 2)
+    ram.u8(0xB70B4C + 0x13, 5)
+    val s = PlayCall.read(ram.memory())!!
+    assertEquals(PlayCall.Screen.FORMATIONS, s.screen)
+    assertEquals(listOf("I Pro"), s.items)
+    assertEquals(2, s.sub)
+    assertEquals(6, s.subs)
+  }
+
+  @Test
+  fun packagesWithTheirPersonnel() {
+    val ram = guest(screen = 0, items = listOf(records, records + 0x10, records + 0x20))
+    val codes = listOf(
+      listOf(0x00, 0x05, 0x06, 0x07, 0x05, 0x07, 0x08, 0x0A, 0x0B, 0x09, 0x29), /* 1 TE, 2 RB, 2 WR */
+      listOf(0x00, 0x05, 0x06, 0x07, 0x05, 0x07, 0x08, 0x28, 0x0A, 0x09, 0x29), /* 2 TE, 1 RB, 2 WR */
+      listOf(0x00, 0x05, 0x06, 0x07, 0x05, 0x07, 0x09, 0x29, 0x49, 0x0A, 0x69), /* 0 TE, 1 RB, 4 WR */
+    )
+    codes.forEachIndexed { k, c ->
+      val at = records + 0x10 * k
+      ram.u32(at, name(ram, "Package $k"))
+      c.forEachIndexed { i, v -> ram.u8(at + 5 + i, v) }
+    }
+    val s = PlayCall.read(ram.memory())!!
+    assertEquals(PlayCall.Screen.PACKAGES, s.screen)
+    assertEquals(listOf(listOf(1, 2, 2), listOf(2, 1, 2), listOf(0, 1, 4)), s.personnel!!.map { it.toList() })
+  }
+
+  @Test
+  fun theSecondTeamsScreen() {
+    val ram = guest(team = 1, screen = 2, items = listOf(records, records + 0x60, records + 0xC0))
+    for (k in 0 until 3) play(ram, records + 0x60 * k, "Cover $k", run = false)
+    val s = PlayCall.read(ram.memory())!!
+    assertEquals(1, s.team)
+    assertEquals(PlayCall.Screen.PLAYS, s.screen)
+    assertEquals(null, s.formation)
+    assertTrue("no formation: the favorites' look", s.favorites)
+  }
+
+  @Test
+  fun nothingWhilePausedOrHidden() {
+    val ram = guest(screen = 1, items = listOf(records))
+    play(ram, records, "One", run = false)
+    ram.u32(0xA8BE00, 1)
+    assertNull("paused", PlayCall.read(ram.memory()))
+    ram.u32(0xA8BE00, 0)
+    ram.u32(0xB70B2C, 0)
+    assertNull("not shown", PlayCall.read(ram.memory()))
+  }
+
+  @Test
+  fun notThisGamesMemory() {
+    val ram = guest(screen = 1, items = listOf(records, records, records))
+    ram.u32(book + 0xC, 0) /* no playbook tag */
+    assertNull(PlayCall.read(ram.memory()))
+    assertNull(PlayCall.read(GuestRam().memory()))
+  }
+}

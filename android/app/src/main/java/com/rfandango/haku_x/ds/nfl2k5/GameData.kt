@@ -47,6 +47,13 @@ class GameData private constructor(private val ch: FileChannel, private val part
       null
     }
 
+    /** The disc image at [file] opened for use (the host: tests and the PC harness's check). */
+    internal fun <T> openFile(file: java.io.File, use: (GameData) -> T): T? =
+      FileInputStream(file).use { fis ->
+        val ch = fis.channel
+        XboxDisc.partitionOf(ch)?.let { use(GameData(ch, it)) }
+      }
+
     /** The resource chunks of a packed file. */
     fun chunks(data: ByteArray): List<Chunk> {
       val b = ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN)

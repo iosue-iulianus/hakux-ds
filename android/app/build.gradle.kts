@@ -45,6 +45,21 @@ android {
 
   }
 
+  // hakuX DS: the second screen's page drawn on the host (Robolectric's
+  // native graphics) for its screenshot tests and the PC harness's check
+  testOptions {
+    unitTests {
+      isIncludeAndroidResources = true
+      all {
+        it.maxHeapSize = "2g"
+        it.systemProperty("robolectric.graphicsMode", "NATIVE")
+        System.getProperty("ds.snapshots")?.let { d -> it.systemProperty("ds.snapshots", d) }
+        System.getProperty("ds.out")?.let { d -> it.systemProperty("ds.out", d) }
+        System.getProperty("ds.disc")?.let { d -> it.systemProperty("ds.disc", d) }
+      }
+    }
+  }
+
   signingConfigs {
     if (hasReleaseKeystore) {
       create("release") {
@@ -140,6 +155,8 @@ dependencies {
 
   // JVM unit tests (the hard disk image formats: data/hdd)
   testImplementation("junit:junit:4.13.2")
+  // hakuX DS: the page drawn on the host (screenshot tests, the PC harness's check)
+  testImplementation("org.robolectric:robolectric:4.16")
 }
 
 kotlin {

@@ -1,0 +1,41 @@
+package com.rfandango.haku_x.ds.nfl2k5
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import java.io.File
+import java.io.FileOutputStream
+import org.robolectric.RuntimeEnvironment
+
+/**
+ * The play-call page drawn on the host (Robolectric's native graphics: the
+ * page's own Canvas drawing, as on the Duo), at the Duo's bottom screen's
+ * size. For the screenshot tests and the PC harness's check.
+ */
+object PageRender {
+  const val W = 1280
+  const val H = 960
+
+  /** The game's art from the disc image named by -Dds.disc, once (renders without it use the page's own lettering). */
+  fun gameArt(): Boolean {
+    if (GameArt.font != null) return true
+    val disc = System.getProperty("ds.disc")?.let(::File)?.takeIf { it.isFile } ?: return false
+    GameData.openFile(disc) { GameArt.read(it) }
+    return GameArt.font != null && GameArt.icons != null
+  }
+
+  fun render(s: PlayCall.State): Bitmap {
+    val page = PlayCallPage(RuntimeEnvironment.getApplication())
+    val bmp = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888)
+    page.size(W, H)
+    page.draw(Canvas(bmp), s)
+    return bmp
+  }
+
+  fun save(b: Bitmap, file: File) {
+    file.parentFile?.mkdirs()
+    FileOutputStream(file).use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+  }
+
+  /** Where renders go to be looked at: -Dds.out, else build/ds-render. */
+  fun out(): File = File(System.getProperty("ds.out") ?: "build/ds-render")
+}
