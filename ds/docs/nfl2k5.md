@@ -324,6 +324,12 @@ Tried and dropped, or traps already hit: read before trying them again.
   page's own defense art at the line then also showed only the line
   call's rushes: the coverage's play record didn't read (`unverified`
   why: next to look at).
+- **The turf texture as it is.** The game lights its turf (under the
+  Coliseum's lights a dark olive; Texas Stadium's near the texture), so
+  the page's own field from the raw texture looked far too bright (device,
+  Nov 28, 2026). The page scales its turf, numbers, logo and end zones by
+  the game's own field (a captured card's turf median against the
+  texture's, `Lighting`).
 - **The offense's package by caller index.** While the defense calls, the
   calls' first entry (+0x14) held the defense's own 4-3 group and the
   second the offense's Kings (1 TE, 1 RB, 3 WR), though the defense's

@@ -820,6 +820,18 @@ class PlayCallPage(context: Context) {
   private val turfPaint = Paint(Paint.FILTER_BITMAP_FLAG)
 
   /**
+   * The game's lighting on the turf ([Lighting]): the page's own field (its
+   * turf, numbers, logo, end zones) scaled by it; null: as the textures are.
+   */
+  var turfTint: FloatArray? = null
+    set(v) {
+      field = v
+      val f = v?.let { Lighting.filter(it) }
+      turfPaint.colorFilter = f
+      endZoneArt.colorFilter = f
+    }
+
+  /**
    * The yard numbers (10 to 50 to 10) on both sides of the field, each two
    * digits straddling its yard line, read from the nearer sideline: on the
    * card's right their tops face left and they read up the card; on its left

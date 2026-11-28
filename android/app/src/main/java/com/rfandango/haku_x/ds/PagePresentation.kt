@@ -18,6 +18,7 @@ import android.view.View
 import android.view.WindowManager
 import com.rfandango.haku_x.NativeCoreActivity
 import com.rfandango.haku_x.ds.nfl2k5.GameArt
+import com.rfandango.haku_x.ds.nfl2k5.Lighting
 import com.rfandango.haku_x.ds.nfl2k5.PICK
 import com.rfandango.haku_x.ds.nfl2k5.PageFlow
 import com.rfandango.haku_x.ds.nfl2k5.PlayCall
@@ -116,7 +117,7 @@ class PagePresentation(context: Context, display: Display) : Presentation(contex
   /** On a plays screen: the game's field for this down, and how its art places players (from the first card's markers). */
   private fun keepField(cards: List<Split.Rect>, marks: List<Split.Mark>) {
     val s = view.playCall ?: return
-    if (s.screen != PlayCall.Screen.PLAYS || s.audible || s == fieldFor || cards.isEmpty()) return
+    if (s.screen == PlayCall.Screen.PACKAGES || s.audible || s == fieldFor || cards.isEmpty()) return
     val at = IntArray(4)
     var r = DsNative.nativeField(fieldBmp, at)
     if (r < 0) {
@@ -125,6 +126,15 @@ class PagePresentation(context: Context, display: Display) : Presentation(contex
     }
     val bmp = fieldBmp ?: return
     if (r <= 0) return
+    /* the game's lighting on its turf, from its own field against the texture: the page's field lit the same */
+    val turf = s.field?.let { GameArt.endZones(it) }?.turf
+    if (turf != null) Lighting.of(bmp, turf)?.let { k ->
+      if (view.turfTint(k)) DsLog.i("split: turf lit ${k.toList()} (${s.field?.stadium})")
+    }
+    if (s.screen != PlayCall.Screen.PLAYS) {
+      fieldFor = s
+      return
+    }
     val cell = cards[0]
     val inCard = marks.filter {
       val mx = it.at.x + it.at.w / 2
@@ -391,6 +401,15 @@ private class PageView(
       }
     }
   private val playPage = PlayCallPage(context)
+
+  /** The game's lighting on the turf (channel scales); true if it changed. */
+  fun turfTint(k: FloatArray): Boolean {
+    val old = playPage.turfTint
+    if (old != null && (0..2).all { kotlin.math.abs(old[it] - k[it]) < 0.03f }) return false
+    playPage.turfTint = k
+    invalidate()
+    return true
+  }
 
   /** The game's field for a side, this down's. */
   fun keepField(defense: Boolean, screen: PlayCall.Screen, f: PlayCallPage.GameField) {
