@@ -150,8 +150,24 @@ ds/tools/check-nfl2k5.sh --disc ISO --update o-ipro-p1           # approve a gol
   the golden and their difference in red. Exit codes: 0 all hold, 1 a
   case failed, 2 usage or no fixtures, 3 the build or run broke.
 - **New fixtures:** on the PC harness (its capture saves `NAME.snap` and
-  `NAME-game.png`); copy them into the fixtures, add a case whose expectations come from the
+  `NAME-game.png`), or on the Duo: `adb shell setprop debug.hakux.ds.dumpseq
+  NAME:1` with the screen up (a tape of one), its top screen's screenshot
+  as the game picture; copy them into the fixtures, add a case whose expectations come from the
   game's picture, run, look at the render, approve its golden.
+
+## Transitions (snapshot tapes)
+
+What the page does between moments is `PageFlow`'s (no drawing in it), and
+`SequencePlaybackTest` plays tapes through it moment by moment: the test
+page never shows in NFL 2K5; at the line the page follows the side last
+called for, whichever team index; a gone page is held at most a second,
+then black (a pause, the huddle, the frames between screens); nothing live
+while paused; a new call at the line (an audible) clears the line page's
+picks. Synthetic tapes run in CI. Real ones: `debug.hakux.ds.dumpseq
+NAME:COUNT:FRAMES` on the Duo, pulled into a folder of tape folders
+(`ds-test-data/nfl2k5-sequences/NAME/`) and run with `-Dds.sequences`;
+PC snapshots put in order by hand serve too (an `index.txt` line a
+snapshot: `NNN.snap ms=T`).
 
 ## Measured addresses and formats
 
@@ -300,4 +316,5 @@ Tried and dropped, or traps already hit: read before trying them again.
   converted for the PC stops at a file the game had open (its Duo path).
 - **The Duo's RAM dumps** (`debug.hakux.ds.dump`) are physical RAM with no
   page table: `GameMemory` can't read them by guest address. Read them
-  through the 0x80000000 window onto physical RAM.
+  through the 0x80000000 window onto physical RAM, or take snapshots
+  (`debug.hakux.ds.dumpseq`: HXSNAP2, physical RAM with the page table).

@@ -32,9 +32,11 @@ carry the current state and the evidence, and their rules hold too.
 3. **`android/app/src/main/java/com/rfandango/haku_x/ds/`: the Android
    side.** `DsNative` (JNI), `DualScreen` (the Presentation on the second
    display), `PagePresentation` (the page's window, its polling loops and
-   the split's panel), `Pad` (presses), `GameMemory` (typed reads by guest
+   the split's panel), `nfl2k5/PageFlow` (what the page shows from one
+   moment to the next: the side followed at the line, the hold between
+   screens; pure, played through by the sequence tests), `Pad` (presses), `GameMemory` (typed reads by guest
    virtual address over the core's page table, or over a snapshot),
-   `RamDump` (debug dumps).
+   `RamDump` and `SnapTape` (debug dumps and snapshot tapes).
 4. **`.../ds/nfl2k5/`: the game.** `PlayCall` reads the play-call screens
    and the line from memory; `PlayCallPage` draws the page; `PlayArt`,
    `Framing`, `PageLayout`, `EndZones`, `PreSnap`, `Split` the parts;
@@ -61,6 +63,15 @@ ninja -C build/hle && ctest --test-dir build/hle --output-on-failure
 # default ../ds-test-data/nfl2k5); --disc compares goldens; exit 1 on a
 # failure, with the report's path
 ds/tools/check-nfl2k5.sh --disc /path/to/disc.iso [--only ID,GLOB] [--update ID]
+```
+
+Snapshot tapes (a folder of `NNN.snap` each) play through `PageFlow` in
+`SequencePlaybackTest` (synthetic tapes always; real ones with
+`-Dds.sequences=DIR`, a folder of tape folders):
+
+```sh
+cd android && ./gradlew --no-daemon testDebugUnitTest --tests '*SequencePlaybackTest*' \
+  -Dds.sequences=$PWD/../../ds-test-data/nfl2k5-sequences
 ```
 
 The unit tests run without game data (CI); the regression suite needs the
@@ -97,6 +108,12 @@ Debug switches (`adb shell setprop ...`):
   (physical, 64 MiB) to `files/ramdumps/<name>.bin` in the app's external
   files folder. Raw physical RAM: no page table, so not readable by
   `GameMemory`.
+- `debug.hakux.ds.dumpseq NAME[:COUNT[:FRAMES]]` (a new value each time):
+  a snapshot tape, COUNT snapshots (default 10, at most 120) at least
+  FRAMES game frames apart (default 30), to `files/ramdumps/NAME/NNN.snap`
+  with `index.txt`. HXSNAP2: physical RAM with the page table, readable by
+  guest address on the host (`GameMemory.snapshot`).
+  `NAME:1` takes a single snapshot. About 64 MiB each.
 
 Logs: `adb logcat -s hakuX-ds`. The Duo drops every line below error
 level, so the fork logs at error. Screens: `adb exec-out screencap -d
