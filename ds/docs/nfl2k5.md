@@ -177,6 +177,17 @@ team 0's. Fixtures are memory snapshots kept outside the repository
 (`ds-test-data/nfl2k5/NAME.snap`), all from Practice on the PC harness
 (host) unless marked **device** (the Duo). `unverified` marks what no
 fixture or device check has confirmed yet.
+`ds/tools/snapdiff.py inspect NAME.snap` prints the memory rows below from
+a snapshot, each decoded beside its raw bytes.
+
+Finding a new one (host, `ds/tools/snapdiff.py`, standard library only):
+`diff --on A.snap --off B.snap C.snap [--unchanged|--changed] [--size 4]
+[--range 0xB70000:0xB72000]` gives the addresses that tell the states
+apart (from `flip-*` it finds the flip byte `0xB70B64` and the art's flags
+`0xBDFC10`; from `ytg5` and `ytg10` the yards to go and the line to gain);
+`bits S1 S2 ...` the flags only ever set along a series; `find --utf16
+"Weak Iso" | --u32 | --f32 1828.8 FILE` where a value lives; `test` its
+self-test. It reads HXSNAP1, HXSNAP2 and the Duo's raw `.bin` dumps.
 
 ### The game and its play calling (`PlayCall`)
 
@@ -316,5 +327,6 @@ Tried and dropped, or traps already hit: read before trying them again.
   converted for the PC stops at a file the game had open (its Duo path).
 - **The Duo's RAM dumps** (`debug.hakux.ds.dump`) are physical RAM with no
   page table: `GameMemory` can't read them by guest address. Read them
-  through the 0x80000000 window onto physical RAM, or take snapshots
+  through the 0x80000000 window onto physical RAM (`snapdiff.py` does),
+  or take snapshots
   (`debug.hakux.ds.dumpseq`: HXSNAP2, physical RAM with the page table).

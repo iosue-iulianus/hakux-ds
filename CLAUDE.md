@@ -74,6 +74,17 @@ cd android && ./gradlew --no-daemon testDebugUnitTest --tests '*SequencePlayback
   -Dds.sequences=$PWD/../../ds-test-data/nfl2k5-sequences
 ```
 
+Reverse engineering on snapshots (`ds/tools/snapdiff.py`, Python 3,
+standard library only; reads HXSNAP1, HXSNAP2 and raw `.bin` dumps):
+
+```sh
+python3 ds/tools/snapdiff.py inspect FILE.snap     # the known structs, decoded beside raw bytes
+python3 ds/tools/snapdiff.py diff --on A.snap --off B.snap C.snap [--unchanged] [--range S:E]
+python3 ds/tools/snapdiff.py bits S1.snap S2.snap S3.snap
+python3 ds/tools/snapdiff.py find --utf16 "I Pro" FILE.snap   # or --u8/--u16/--u32/--f32/--ascii
+python3 ds/tools/snapdiff.py test                  # its self-test
+```
+
 The unit tests run without game data (CI); the regression suite needs the
 fixtures and is run by hand before an APK that changes reading, framing or
 layout goes to the Duo. Its cases, fields and goldens:
@@ -112,7 +123,7 @@ Debug switches (`adb shell setprop ...`):
   a snapshot tape, COUNT snapshots (default 10, at most 120) at least
   FRAMES game frames apart (default 30), to `files/ramdumps/NAME/NNN.snap`
   with `index.txt`. HXSNAP2: physical RAM with the page table, readable by
-  guest address on the host (`GameMemory.snapshot`).
+  guest address on the host (`GameMemory.snapshot`, `snapdiff.py`).
   `NAME:1` takes a single snapshot. About 64 MiB each.
 
 Logs: `adb logcat -s hakuX-ds`. The Duo drops every line below error
