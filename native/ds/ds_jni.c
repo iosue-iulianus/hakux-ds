@@ -151,3 +151,26 @@ EXPORT JNIEXPORT jintArray JNICALL Java_com_rfandango_haku_1x_ds_DsNative_native
     }
     return a;
 }
+
+/* The button markers the split left out of the last frame's panel
+ * (ds_split.h hle_ds_marks): button (0 A, 1 B, 2 X, 3 Y, 4 L), x y w h each,
+ * frame pixels, in the order drawn. */
+EXPORT JNIEXPORT jintArray JNICALL Java_com_rfandango_haku_1x_ds_DsNative_nativeMarks(JNIEnv *env, jclass cls)
+{
+    HleDsMark m[HLE_DS_MARKS];
+    const unsigned n = hle_ds_marks(m, HLE_DS_MARKS);
+    const unsigned k = n < HLE_DS_MARKS ? n : HLE_DS_MARKS;
+    jint v[5 * HLE_DS_MARKS];
+    for (unsigned i = 0; i < k; i++) {
+        v[5 * i] = (jint)m[i].button;
+        v[5 * i + 1] = (jint)m[i].at.x;
+        v[5 * i + 2] = (jint)m[i].at.y;
+        v[5 * i + 3] = (jint)m[i].at.w;
+        v[5 * i + 4] = (jint)m[i].at.h;
+    }
+    jintArray a = (*env)->NewIntArray(env, (jsize)(5 * k));
+    if (a && k) {
+        (*env)->SetIntArrayRegion(env, a, 0, (jsize)(5 * k), v);
+    }
+    return a;
+}

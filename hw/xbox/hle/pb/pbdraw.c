@@ -1027,6 +1027,10 @@ static void zwrite_from_colour(uint32_t ds)
  * set (their union when they're apart); an exclusive one isn't done (a
  * scissor can't). False: no clip. */
 static void ds_cell(const int32_t r[4]);     /* hakuX DS: below swap */
+static bool g_ds_run;
+static uint32_t g_ds_run_tex;
+static HleDsMark g_ds_marks[HLE_DS_MARKS];
+static unsigned g_ds_nmarks;
 
 static bool window_clip(uint32_t w, uint32_t h, int32_t r[4])
 {
@@ -1205,8 +1209,9 @@ static void sync_rt(void)
         v->minz = 0.0f;
         v->maxz = 1.0f;
         int32_t r[4];
-        if (window_clip(swz ? w : cx + cw, swz ? h : cy + ch, r)) {
-            ds_cell(r);
+        const bool clipped = window_clip(swz ? w : cx + cw, swz ? h : cy + ch, r);
+        ds_cell(clipped ? r : NULL);
+        if (clipped) {
             v->clip = 1;
             v->cx1 = MAX(r[0] * (int32_t)g_pd.aa_x, (int32_t)v->x);
             v->cy1 = MAX(r[1] * (int32_t)g_pd.aa_y, (int32_t)v->y);
@@ -1412,10 +1417,26 @@ static NcDsFrame g_dsf;
 static HleDsRect g_ds_cells[HLE_DS_CELLS];
 static unsigned g_ds_ncells;
 
-/* A window clip (x1, y1, x2, y2, frame pixels) a draw of the overlay is in. */
+/* The cards' button markers (ds_split.h): the draws after a card's clip
+ * are its players' markers, one sprite each */
+static bool g_ds_card;                      /* the clip in effect is a card's; g_ds_run (past a
+                                               card's clip, in its markers), g_ds_run_tex (their
+                                               sheet), g_ds_marks: declared by window_clip */
+
+/* A window clip (x1, y1, x2, y2, frame pixels; NULL: none) the overlay's
+ * draws are in from now. */
 static void ds_cell(const int32_t r[4])
 {
-    if (!g_dsf.marked || r[0] < 0 || r[1] < 0 || r[2] <= r[0] || r[3] <= r[1]) {
+    const bool card = g_dsf.marked && r && r[2] - r[0] < 620 && r[3] - r[1] < 300;
+    if (!card && g_ds_card) {
+        g_ds_run = true;                    /* a card's clip ended: its markers come */
+        g_ds_run_tex = 0;
+    }
+    if (card) {
+        g_ds_run = false;
+    }
+    g_ds_card = card;
+    if (!r || !g_dsf.marked || r[0] < 0 || r[1] < 0 || r[2] <= r[0] || r[3] <= r[1]) {
         return;
     }
     const HleDsRect c = { (uint32_t)r[0], (uint32_t)r[1], (uint32_t)(r[2] - r[0]), (uint32_t)(r[3] - r[1]) };
@@ -1433,8 +1454,11 @@ static void swap(void)
 {
     if (g_dsf.marked) {
         hle_ds_cells_set(g_ds_cells, g_ds_ncells);
+        hle_ds_marks_set(g_ds_marks, g_ds_nmarks);
     }
     g_ds_ncells = 0;
+    g_ds_nmarks = 0;
+    g_ds_card = g_ds_run = false;
     nc_ds_frame_reset(&g_dsf);              /* the next frame's jumps from here */
     sync_rt();
     if (!g_pd.rt) {
@@ -3662,6 +3686,121 @@ static void draw_arrays(void)
 }
 
 /* The draw gathered since SET_BEGIN_END. */
+/* One attribute of an inline vertex as the program reads it. */
+static void ds_attr(float out[4], uint32_t fmt, const uint8_t *p)
+{
+    const uint32_t type = fmt & 0xF, size = (fmt >> 4) & 0xF;
+    out[0] = out[1] = out[2] = 0.0f;
+    out[3] = 1.0f;
+    for (uint32_t i = 0; i < size && i < 4; i++) {
+        if (type == 2) {
+            memcpy(&out[i], p + 4 * i, 4);
+        } else if (type == 5) {
+            int16_t v;
+            memcpy(&v, p + 2 * i, 2);
+            out[i] = v;
+        } else if (type == 0 && size == 4) {    /* D3DCOLOR: BGRA bytes */
+            static const int k[4] = { 2, 1, 0, 3 };
+            out[i] = p[k[i]] / 255.0f;
+        }
+    }
+}
+
+/* In a card's markers: is this draw a button's sprite (an inline quad of
+ * the sheet, one of its five button cells)? Then where it would land (the
+ * draw's own vertex program run on its four corners) is kept and it isn't
+ * drawn. A draw of another texture ends the markers. */
+static bool ds_marker(void)
+{
+    const uint32_t tex = R(NV097_SET_TEXTURE_OFFSET);
+    if (!g_ds_run_tex) {
+        g_ds_run_tex = tex;
+    }
+    if (tex != g_ds_run_tex) {
+        g_ds_run = false;
+        return false;
+    }
+    if (!g_pd.ninl || g_pd.nimm || (R(NV097_SET_TRANSFORM_EXECUTION_MODE) & 3) != 2 ||
+        g_ds_nmarks >= HLE_DS_MARKS) {
+        return false;
+    }
+    uint32_t off[ATTRS] = { 0 }, vsize = 0;
+    for (unsigned a = 0; a < ATTRS; a++) {
+        const uint32_t fmt = R(NV097_SET_VERTEX_DATA_ARRAY_FORMAT + 4 * a);
+        off[a] = vsize;
+        if ((fmt >> 4) & 0xF) {
+            vsize += (attr_bytes(fmt) + 3) & ~3u;
+        }
+    }
+    const uint32_t f0 = R(NV097_SET_VERTEX_DATA_ARRAY_FORMAT), f9 = R(NV097_SET_VERTEX_DATA_ARRAY_FORMAT + 4 * 9);
+    if (!vsize || g_pd.ninl * 4 != 4 * vsize || (f0 & 0xF) != 2 || (f9 & 0xF) != 2 || ((f9 >> 4) & 0xF) < 2) {
+        return false;
+    }
+    /* its cell of the sheet: a quarter wide, half high */
+    float u0 = 1e9f, v0 = 1e9f, u1 = -1e9f, v1 = -1e9f;
+    for (unsigned i = 0; i < 4; i++) {
+        float uv[2];
+        memcpy(uv, (const uint8_t *)g_pd.inl + i * vsize + off[9], 8);
+        u0 = MIN(u0, uv[0]);
+        v0 = MIN(v0, uv[1]);
+        u1 = MAX(u1, uv[0]);
+        v1 = MAX(v1, uv[1]);
+    }
+    if (fabsf(u1 - u0 - 0.25f) > 0.01f || fabsf(v1 - v0 - 0.5f) > 0.01f) {
+        return false;
+    }
+    const int col = (int)lroundf(u0 * 4.0f), row = (int)lroundf(v0 * 2.0f);
+    const int button = row == 0 && col >= 0 && col < 4 ? col : row == 1 && col == 0 ? HLE_DS_L : -1;
+    if (button < 0) {
+        return false;
+    }
+    /* where: the program on the four corners */
+    const uint32_t start = R(NV097_SET_TRANSFORM_PROGRAM_START);
+    if (start >= HLE_VSH_MAX_SLOTS) {
+        return false;
+    }
+    uint32_t n = 0;
+    while (start + n < HLE_VSH_MAX_SLOTS && !(g_pd.pmem[start + n++][3] & 1)) {
+    }
+    Nv2aVshProgram prog;
+    if (nv2a_vsh_parse_program(&prog, g_pd.pmem[start], n) != NV2AVPR_SUCCESS) {
+        return false;
+    }
+    static Nv2aVshCPUFullExecutionState xs;
+    float x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f;
+    for (unsigned i = 0; i < 4; i++) {
+        Nv2aVshExecutionState st = nv2a_vsh_emu_initialize_full_execution_state(&xs);
+        memcpy(xs.context_regs, g_pd.consts, sizeof(xs.context_regs));
+        const uint8_t *vtx = (const uint8_t *)g_pd.inl + i * vsize;
+        for (unsigned a = 0; a < ATTRS; a++) {
+            const uint32_t fmt = R(NV097_SET_VERTEX_DATA_ARRAY_FORMAT + 4 * a);
+            if ((fmt >> 4) & 0xF) {
+                ds_attr(&xs.input_regs[4 * a], fmt, vtx + off[a]);
+            }
+        }
+        nv2a_vsh_emu_execute(&st, &prog);
+        float x = xs.output_regs[0], y = xs.output_regs[1];
+        const float w = xs.output_regs[3];
+        if (w != 0.0f && w != 1.0f && fabsf(x) <= 2.0f * fabsf(w)) {
+            x /= w;                         /* not divided by the program: clip space */
+            y /= w;
+        }
+        x0 = MIN(x0, x);
+        y0 = MIN(y0, y);
+        x1 = MAX(x1, x);
+        y1 = MAX(y1, y);
+    }
+    nv2a_vsh_program_destroy(&prog);
+    const float ax = MAX(g_pd.aa_x, 1u), ay = MAX(g_pd.aa_y, 1u);
+    if (!(x1 > x0) || !(y1 > y0) || x0 < 0.0f || y0 < 0.0f) {
+        return false;
+    }
+    g_ds_marks[g_ds_nmarks++] = (HleDsMark){ (uint32_t)button,
+        { (uint32_t)lroundf(x0 / ax), (uint32_t)lroundf(y0 / ay), (uint32_t)lroundf((x1 - x0) / ax),
+          (uint32_t)lroundf((y1 - y0) / ay) } };
+    return true;
+}
+
 static void draw(void)
 {
     sync_rt();
@@ -3688,6 +3827,9 @@ static void draw(void)
             hle_log("hakuX-hle-pb", "skipped draw: no vertices (prim %u, methods%s)", g_pd.prim, t);
         }
         return;
+    }
+    if (g_ds_run && ds_marker()) {
+        return;                             /* a button marker: the second screen draws its own */
     }
     rt_first_land(false);
     if (g_pd.nimm) {

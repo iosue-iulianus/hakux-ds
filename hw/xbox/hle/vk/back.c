@@ -1886,6 +1886,8 @@ static struct {
     uint64_t splits, copies, reads;
     HleDsRect cells[HLE_DS_CELLS];
     unsigned ncells;
+    HleDsMark marks[HLE_DS_MARKS];
+    unsigned nmarks;
     /* the render thread's */
     VkImage top;                /* the frame before its overlay, at the display's size */
     VkDeviceMemory top_mem;
@@ -1921,6 +1923,23 @@ unsigned hle_ds_cells(HleDsRect *r, unsigned max)
     hle_mutex_lock(&g_ds.lock);
     const unsigned n = g_ds.ncells;
     memcpy(r, g_ds.cells, MIN(n, max) * sizeof(*r));
+    hle_mutex_unlock(&g_ds.lock);
+    return n;
+}
+
+void hle_ds_marks_set(const HleDsMark *m, unsigned n)
+{
+    hle_mutex_lock(&g_ds.lock);
+    g_ds.nmarks = MIN(n, HLE_DS_MARKS);
+    memcpy(g_ds.marks, m, g_ds.nmarks * sizeof(*m));
+    hle_mutex_unlock(&g_ds.lock);
+}
+
+unsigned hle_ds_marks(HleDsMark *m, unsigned max)
+{
+    hle_mutex_lock(&g_ds.lock);
+    const unsigned n = g_ds.nmarks;
+    memcpy(m, g_ds.marks, MIN(n, max) * sizeof(*m));
     hle_mutex_unlock(&g_ds.lock);
     return n;
 }

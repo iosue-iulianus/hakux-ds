@@ -54,6 +54,21 @@ bool hle_ds_panel(uint8_t *dst, uint32_t stride, uint32_t max_w, uint32_t max_h,
 void hle_ds_cells_set(const HleDsRect *r, unsigned n);
 unsigned hle_ds_cells(HleDsRect *r, unsigned max);
 
+/* The play cards' button markers the split left out of the panel: NFL
+ * 2K5 draws each player's marker after his card's clip, one sprite each
+ * from a 4 x 2 sheet (A B X Y along the top, then L, the line's box, the
+ * defender's X, the formation's ring); while the split is on the decoder
+ * drops the five buttons' and keeps where each would have been (frame
+ * pixels, the sprite's square), for the second screen to draw its own. */
+#define HLE_DS_MARKS 32
+enum { HLE_DS_A, HLE_DS_B, HLE_DS_X, HLE_DS_Y, HLE_DS_L };
+typedef struct HleDsMark {
+    uint32_t button;
+    HleDsRect at;
+} HleDsMark;
+void hle_ds_marks_set(const HleDsMark *m, unsigned n);
+unsigned hle_ds_marks(HleDsMark *m, unsigned max);
+
 /* Counters for the log: frames split, panels copied, panels read. */
 void hle_ds_counts(uint64_t *splits, uint64_t *copies, uint64_t *reads);
 
