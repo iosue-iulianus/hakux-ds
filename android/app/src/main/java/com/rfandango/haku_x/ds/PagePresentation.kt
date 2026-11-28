@@ -53,7 +53,10 @@ class PagePresentation(context: Context, display: Display) : Presentation(contex
 
   /* the play-call split: the game's own panel on this page, off the top screen */
   private var splitOn = false
+  /* the panel read into the back bitmap, shown from the front one once its cards are settled */
   private var panel: Bitmap? = null
+  private var shownPanel: Bitmap? = null
+  private val steady = Split.Steady()
   private var panelAt = 0L
   private var panels = 0
   private var lastCards = -1
@@ -87,7 +90,12 @@ class PagePresentation(context: Context, display: Display) : Presentation(contex
           DsLog.i("split: ${marks.size} button markers $marks")
           lastMarks = marks.size
         }
-        view.showPanel(p, cards, marks)
+        /* only a settled panel: while the game animates it away (a play picked) the last one stays */
+        if (steady.accept(cards)) {
+          panel = shownPanel?.takeIf { it.width == p.width && it.height == p.height }
+          shownPanel = p
+          view.showPanel(p, cards, marks)
+        }
       } else if (now - panelAt > PANEL_STALE) {
         view.showPanel(null)
       }
@@ -113,6 +121,7 @@ class PagePresentation(context: Context, display: Display) : Presentation(contex
     splitLayout = layout
     DsLog.i("split ${if (want) "on" else "off"} (${layout?.name}: panel ${layout?.panel})")
     if (want && !was) {
+      steady.reset()
       panelAt = SystemClock.uptimeMillis()
       handler.removeCallbacks(panelPoll)
       handler.post(panelPoll)

@@ -56,6 +56,30 @@ object Split {
     }
   }
 
+  /**
+   * Whether a panel's cards are settled: the same card rectangles in
+   * [frames] reads in a row. While the game animates its panel (a play
+   * picked: everything slides into the game's view) the cards' clips move
+   * every frame; the page keeps the last settled panel meanwhile.
+   */
+  class Steady(private val frames: Int = 2) {
+    private var last: List<Rect>? = null
+    private var count = 0
+
+    fun accept(cards: List<Rect>): Boolean {
+      if (cards == last) count++ else {
+        last = cards
+        count = 1
+      }
+      return cards.isNotEmpty() && count >= frames
+    }
+
+    fun reset() {
+      last = null
+      count = 0
+    }
+  }
+
   /** The whole picture the Duo shows. */
   val PICTURE = Rect(40, 16, 640, 448)
 

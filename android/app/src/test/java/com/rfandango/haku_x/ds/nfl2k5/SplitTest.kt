@@ -91,4 +91,22 @@ class SplitTest {
     assertEquals(PlayCall.Button.A, m[1].button)
     assertTrue(Split.marksIn(null, panel, 1212, 384).isEmpty())
   }
+
+  @Test
+  fun aPanelIsShownOnceItsCardsHoldStill() {
+    val steady = Split.Steady()
+    val cards = listOf(Split.Rect(36, 100, 384, 230), Split.Rect(428, 100, 384, 230))
+    assertTrue(!steady.accept(cards))           // first seen
+    assertTrue(steady.accept(cards))            // held a frame: shown
+    assertTrue(steady.accept(cards))
+    // a play picked: the game slides its cards away, a new place each frame
+    for (k in 1..5) assertTrue(!steady.accept(cards.map { it.copy(y = it.y + 20 * k) }))
+    // none at all: never
+    assertTrue(!steady.accept(emptyList()))
+    assertTrue(!steady.accept(emptyList()))
+    // a new screen settles in two reads
+    val one = listOf(Split.Rect(36, 62, 1168, 268))
+    assertTrue(!steady.accept(one))
+    assertTrue(steady.accept(one))
+  }
 }
