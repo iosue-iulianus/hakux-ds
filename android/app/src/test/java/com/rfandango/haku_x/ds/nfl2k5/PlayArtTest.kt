@@ -82,9 +82,12 @@ class PlayArtTest {
     val run = art.strokes.single { it.ink == Ink.RED }
     near(run.points.last(), 0f, -3 * FT)
     assertTrue(run.arrow)
-    // on a run, the blocks are T's: grey for the line, white for the fullback
+    // on a run, the line's blocks are grey T's; the fullback leads with a short white arrow
     assertEquals(Ink.GREY, art.strokes.single { it.points[0].first == 304f }.ink)
-    assertTrue(art.strokes.filter { it.bar }.size == 2)
+    assertTrue(art.strokes.single { it.points[0].first == 304f }.bar)
+    val lead = art.strokes.single { it.points[0] == 0f to -502f }
+    assertEquals(Ink.WHITE, lead.ink)
+    assertTrue(lead.arrow && !lead.bar)
   }
 
   @Test
