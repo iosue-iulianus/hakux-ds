@@ -60,6 +60,44 @@ object PreSnap {
 
   fun passBlock(b: PlayCall.Button): List<Step> = holdThen(Pad.RTHUMB, button(b))
 
+  /**
+   * The hot route a drag draws, from a receiver standing at [x] cm: the
+   * drag's direction (pixels, y down) in eight sectors as the game's stick
+   * reads it, "out" away from the middle; null for a tap (shorter than
+   * [min] pixels).
+   */
+  fun routeFor(dx: Float, dy: Float, x: Int, min: Float = 30f): Route? {
+    if (Math.hypot(dx.toDouble(), dy.toDouble()) < min) return null
+    val out = if (x >= 0) dx else -dx
+    val a = Math.toDegrees(Math.atan2((-dy).toDouble(), out.toDouble())) /* 0 out, 90 up */
+    val sector = Math.floorMod(Math.round(a / 45.0).toInt(), 8)
+    return when (sector) {
+      0 -> Route.OUT
+      1 -> Route.CORNER
+      2 -> Route.GO
+      3 -> Route.SLANT
+      4 -> Route.IN
+      5 -> Route.SPEED_UNDER
+      6 -> Route.STOP
+      else -> Route.SPEED_OUT
+    }
+  }
+
+  /** A hot route's shape from (0, 0) as the card draws it (cm, y up the field, x out positive): for the page's own mark. */
+  fun shape(r: Route): List<Pair<Float, Float>> {
+    val yd = 91.44f
+    return when (r) {
+      Route.GO -> listOf(0f to 0f, 0f to 15 * yd)
+      Route.STOP -> listOf(0f to 0f, 0f to 5 * yd, 0f to 4 * yd)
+      Route.OUT -> listOf(0f to 0f, 0f to 5 * yd, 5 * yd to 5 * yd)
+      Route.IN -> listOf(0f to 0f, 0f to 5 * yd, -5 * yd to 5 * yd)
+      Route.CORNER -> listOf(0f to 0f, 0f to 5 * yd, 4 * yd to 9 * yd)
+      Route.SLANT -> listOf(0f to 0f, 0f to 1 * yd, -6 * yd to 7 * yd)
+      Route.SPEED_OUT -> listOf(0f to 0f, 0f to 3 * yd, 5 * yd to 3 * yd)
+      Route.SPEED_UNDER -> listOf(0f to 0f, 0f to 2 * yd, -7 * yd to 3 * yd)
+    }
+  }
+
   /** The audible on slot 0, 1, 2 (X, A, B): the menu, then its button. */
   fun audible(slot: Int): List<Step> = listOf(Step(Pad.Y, down = 3, up = 10), Step(listOf(Pad.X, Pad.A, Pad.B)[slot]))
 

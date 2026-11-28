@@ -79,8 +79,12 @@ version 1 (the USA `default.xbe`); other releases show the test page.
 
 - **NFL-16** Before the snap (the game's phase 2) the page shows the
   called play's card and the game's own adjustments as taps (`PreSnap`,
-  its manual's controls, tested in `PreSnapTest`): on offense a
-  receiver's hot route or pass block, flip the play or its routes; on
+  its manual's controls, tested in `PreSnapTest`): on offense tap a
+  receiver on the card to pick him (ringed in gold), or drag from him to
+  draw his hot route (the drag's direction read as the game's stick reads
+  it: up Go, down Stop, out Out, in In and the diagonals), drawn in gold
+  with its name; the route keys and pass block apply to the one picked;
+  flip the play or its routes; on
   defense the line's, linebackers' and backs' shifts. **Audible** opens the
   three audible plays as cards (each with its own formation, art and key
   player); a card calls its audible (Y, then X, A or B), Back returns.

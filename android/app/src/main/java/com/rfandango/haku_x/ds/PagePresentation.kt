@@ -19,6 +19,7 @@ import com.rfandango.haku_x.NativeCoreActivity
 import com.rfandango.haku_x.ds.nfl2k5.GameArt
 import com.rfandango.haku_x.ds.nfl2k5.PlayCall
 import com.rfandango.haku_x.ds.nfl2k5.PlayCallPage
+import com.rfandango.haku_x.ds.nfl2k5.PreSnap
 
 /**
  * The second screen's window: a Presentation on the page's display.
@@ -200,6 +201,7 @@ private class PageView(
     set(v) {
       if (v?.call != field?.call || v?.defense != field?.defense) {
         playPage.selected = null
+        playPage.hot.clear()
         audibles = false
       }
       if (v != field) {
@@ -208,6 +210,9 @@ private class PageView(
         invalidate()
       }
     }
+
+  /** The receiver a drag on the line card started from. */
+  private var dragFrom: PlayCall.Button? = null
 
   /** The line's audibles shown (the Audible key), until Back, one is called, or the call changes. */
   private var audibles = false
@@ -316,6 +321,11 @@ private class PageView(
       MotionEvent.ACTION_DOWN -> if (call != null) {
         playPage.pressed = playPage.hit(call, e.x, e.y)
         playPage.pressed?.let { onPress(it.name, it.buttons) }
+      } else if (atLine != null && !audibles && playPage.receiverAt(atLine, e.x, e.y) != null) {
+        /* a receiver on the card: a tap picks him, a drag from him draws his hot route */
+        dragFrom = playPage.receiverAt(atLine, e.x, e.y)
+        playPage.selected = dragFrom
+        playPage.drag = listOf(e.x to e.y)
       } else if (atLine != null) {
         val t = if (audibles) playPage.hit(playPage.audibleState(atLine), e.x, e.y) else playPage.hitLine(atLine, e.x, e.y)
         playPage.pressed = t
@@ -334,7 +344,20 @@ private class PageView(
         pressed = buttons.firstOrNull { it.rect.contains(e.x, e.y) }
         pressed?.let { onPress(it.name, it.buttons) }
       }
+      MotionEvent.ACTION_MOVE -> playPage.drag?.let { if (dragFrom != null) playPage.drag = it + (e.x to e.y) }
       MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+        val b = dragFrom
+        val d = playPage.drag
+        if (b != null && d != null && atLine != null && a == MotionEvent.ACTION_UP) {
+          val route = PreSnap.routeFor(e.x - d[0].first, e.y - d[0].second, playPage.receiverX(atLine, b))
+          if (route != null) {
+            val ok = Pad.press(*PreSnap.hotRoute(b, playPage.receiverX(atLine, b), route).toTypedArray())
+            DsLog.i("line: hot route ${route.label} for $b: ${if (ok) "queued" else "queue full"}")
+            playPage.hot[b] = route
+          }
+        }
+        dragFrom = null
+        playPage.drag = null
         pressed = null
         playPage.pressed = null
       }

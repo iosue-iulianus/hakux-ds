@@ -210,7 +210,7 @@ class PlayCallPage(context: Context) {
     val t = ArrayList<Target>()
     val audible = Target("Audible", 0, action = "audible")
     if (!l.defense) {
-      val page = PageLayout.line(w, h, rows = 5, cols = 3, keys = 3)
+      val page = PageLayout.line(w, h, rows = 3, cols = 3, keys = 3)
       lineCard = page.card
       /* the receivers to pick, then the routes and the block for him */
       val receivers = l.spots.orEmpty().filter { it.button != null }.sortedBy { PreSnap.button(it.button!!) }
@@ -222,9 +222,8 @@ class PlayCallPage(context: Context) {
       val routes = PreSnap.Route.values().map { r ->
         Target(r.label, 0, steps = sel?.let { PreSnap.hotRoute(it, x, r) } ?: emptyList())
       }
-      val pick = buttons.map { b -> Target(b.name, 0, select = b) }
-      /* the receivers to pick (A B X / Y L) and his block, then his eight routes */
-      val cells = pick + listOf(Target("Pass block", 0, steps = sel?.let { PreSnap.passBlock(it) } ?: emptyList())) + routes
+      /* the receiver picked on the card (a tap on him; a drag from him draws his route): his block and eight routes */
+      val cells = listOf(Target("Pass block", 0, steps = sel?.let { PreSnap.passBlock(it) } ?: emptyList())) + routes
       cells.take(page.grid.size).forEachIndexed { i, c -> set(c.rect, page.grid[i]); t += c }
       val keys = listOf(audible, Target("Flip play", 0, steps = PreSnap.flipPlay), Target("Flip routes", 0, steps = PreSnap.flipRoutes))
       keys.forEachIndexed { i, k -> set(k.rect, page.keys[i]); t += k }
@@ -243,6 +242,36 @@ class PlayCallPage(context: Context) {
     titleBottom = PageLayout.TITLE * h
     lineTargets = t
   }
+
+  /** The hot routes called this play (the page's own mark, in gold), and the drag in progress. */
+  val hot = HashMap<PlayCall.Button, PreSnap.Route>()
+  var drag: List<Pair<Float, Float>>? = null
+
+  /** Where each receiver is drawn on the line card (as [drawField] places him), by his button. */
+  fun receivers(l: PlayCall.Line): Map<PlayCall.Button, Pair<Float, Float>> {
+    layoutLine(l)
+    val card = lineCard ?: return emptyMap()
+    val r = card.field
+    val f = Framing.of(r.width, r.height, false, l.defense)
+    val seen = f.sprite * 0.5f * 23f / 32f
+    return l.spots.orEmpty().filter { it.button != null }.associate { p ->
+      val x = if (l.flipped) -p.x else p.x
+      p.button!! to ((r.centerX + x * f.sx).coerceIn(r.left + seen, r.right - seen) to
+        (r.top + f.lineFromTop - f.up(p.y.toFloat())).coerceIn(r.top + seen, r.bottom - seen))
+    }
+  }
+
+  /** The receiver under a touch on the line card, if any. */
+  fun receiverAt(l: PlayCall.Line, x: Float, y: Float): PlayCall.Button? {
+    if (l.defense) return null
+    val reach = (lineCard?.field?.width ?: return null) * 0.07f
+    return receivers(l).entries.filter { (_, p) -> Math.hypot((p.first - x).toDouble(), (p.second - y).toDouble()) < reach }
+      .minByOrNull { (_, p) -> Math.hypot((p.first - x).toDouble(), (p.second - y).toDouble()) }?.key
+  }
+
+  /** His spot across as the stick sees it (mirrored with the play). */
+  fun receiverX(l: PlayCall.Line, b: PlayCall.Button): Int =
+    l.spots.orEmpty().firstOrNull { it.button == b }?.let { if (l.flipped) -it.x else it.x } ?: 0
 
   fun hitLine(l: PlayCall.Line, x: Float, y: Float): Target? {
     layoutLine(l)
@@ -263,6 +292,37 @@ class PlayCallPage(context: Context) {
     fill.color = Color.BLACK
     c.drawRect(card.box.left - e, card.box.top - e, card.box.right + e, card.box.bottom + e, fill)
     drawField(c, lineState(l), rect(card.field), 0)
+    /* the hot routes called, and a route being drawn, in the game's gold over the card */
+    val at = receivers(l)
+    val f = Framing.of(card.field.width, card.field.height, false, false)
+    stroke.color = GOLD
+    stroke.strokeWidth = card.field.width * 0.011f
+    for ((b, route) in hot) {
+      val (px, py) = at[b] ?: continue
+      val out = if (receiverX(l, b) >= 0) 1f else -1f
+      val pts = PreSnap.shape(route).map { (x, y) -> px + out * x * f.sx to py - y * f.sy }
+      val path = android.graphics.Path()
+      path.moveTo(pts[0].first, pts[0].second)
+      for (q in pts.drop(1)) path.lineTo(q.first, q.second)
+      c.save()
+      c.clipRect(rect(card.field))
+      c.drawPath(path, stroke)
+      c.restore()
+      text(c, route.label, pts.last().first, pts.last().second - 18f, 0.9f, GOLD, card.field.width * 0.3f)
+    }
+    drag?.takeIf { it.size > 1 }?.let { d ->
+      val path = android.graphics.Path()
+      path.moveTo(d[0].first, d[0].second)
+      for (q in d.drop(1)) path.lineTo(q.first, q.second)
+      c.drawPath(path, stroke)
+    }
+    /* the picked receiver ringed */
+    selected?.let { b -> at[b]?.let { (px, py) ->
+      markWhite.strokeWidth = 4f
+      markWhite.color = GOLD
+      c.drawCircle(px, py, f.sprite * 0.45f, markWhite)
+      markWhite.color = Color.WHITE
+    } }
     run {
       /* the call in effect on the card's bar: maroon for a run, as the game's */
       fill.color = if (!l.defense && l.play?.run == true) MAROON else NAVY

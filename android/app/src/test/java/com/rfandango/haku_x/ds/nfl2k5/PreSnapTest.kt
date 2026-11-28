@@ -48,4 +48,18 @@ class PreSnapTest {
     assertEquals(Pad.RT or Pad.RS_DOWN, db[1].buttons)
     assertTrue(db.all { it.buttons and Pad.RT != 0 })
   }
+
+  @Test
+  fun aDrawnRouteByItsDirection() {
+    // a receiver on the right: up-left is a slant, right is out; on the left the same drags mirror
+    assertEquals(Route.SLANT, PreSnap.routeFor(-60f, -60f, 1371))
+    assertEquals(Route.OUT, PreSnap.routeFor(80f, 0f, 1371))
+    assertEquals(Route.IN, PreSnap.routeFor(80f, 0f, -1371))
+    assertEquals(Route.GO, PreSnap.routeFor(5f, -90f, -822))
+    assertEquals(Route.STOP, PreSnap.routeFor(0f, 60f, 457))
+    assertEquals(Route.CORNER, PreSnap.routeFor(-60f, -60f, -1371))
+    assertEquals(Route.SPEED_OUT, PreSnap.routeFor(60f, 60f, 1371))
+    assertEquals(Route.SPEED_UNDER, PreSnap.routeFor(-60f, 60f, 1371))
+    assertEquals("a tap", null, PreSnap.routeFor(5f, 8f, 1371))
+  }
 }
