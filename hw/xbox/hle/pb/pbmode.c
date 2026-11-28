@@ -846,7 +846,13 @@ static void count_branch(void *opaque, HlePusher *p)
     sub_take();
 }
 
-static const HlePbSink k_count = { NULL, count_method, count_run, count_branch, k_count_runs };
+static void count_jump(void *opaque, uint32_t from, uint32_t to)
+{
+    hle_pbd_jump(from, to);
+}
+
+static const HlePbSink k_count = { NULL, count_method, count_run, count_branch, k_count_runs,
+                                   count_jump };
 
 /* What the GPU's registers say the push buffer is: its DMA object in
  * instance memory (class, limit, frame). False if it isn't set up yet. */

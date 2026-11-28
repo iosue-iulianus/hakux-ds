@@ -62,6 +62,9 @@ void hle_pb_flipped(uint32_t start);
  * target, if drawn since the last swap, is a frame whose flip can come
  * before its FLIP_INCREMENT_WRITE. */
 void hle_pbd_trap(void);
+/* Decode thread: the pusher took a jump from the word at `from` to `to`
+ * (DMA offsets): hakuX DS's split (ds_split.h) finds the frame's overlay. */
+void hle_pbd_jump(uint32_t from, uint32_t to);
 /* Counters for the decoder's log line (swaps: FLIP_INCREMENT_WRITE's and
  * PCRTC_START's presents; rt_uploads: render targets the CPU wrote). */
 void hle_pbd_counts(uint64_t *clears, uint64_t *swaps, unsigned *objects,

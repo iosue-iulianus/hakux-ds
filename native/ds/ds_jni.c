@@ -6,7 +6,9 @@
 
 #include "native/core/vm.h"
 #include "hw/xbox/hle/vk/back.h"
+#include "hw/xbox/hle/ds_split.h"
 
+#include <android/bitmap.h>
 #include <jni.h>
 
 #define EXPORT __attribute__((visibility("default")))
@@ -72,4 +74,47 @@ EXPORT JNIEXPORT jboolean JNICALL Java_com_rfandango_haku_1x_ds_DsNative_nativeP
 EXPORT JNIEXPORT jint JNICALL Java_com_rfandango_haku_1x_ds_DsNative_nativePending(JNIEnv *env, jclass cls)
 {
     return (jint)nc_ds_pending();
+}
+
+/* The play-call split (hw/xbox/hle/ds_split.h): on or off, and the panel's
+ * rectangle in the display's pixels (w or h 0: unchanged). */
+EXPORT JNIEXPORT void JNICALL Java_com_rfandango_haku_1x_ds_DsNative_nativeSplit(JNIEnv *env, jclass cls,
+                                                                              jboolean on, jint x, jint y,
+                                                                              jint w, jint h)
+{
+    hle_ds_split(on, x > 0 ? (uint32_t)x : 0, y > 0 ? (uint32_t)y : 0, w > 0 ? (uint32_t)w : 0,
+                 h > 0 ? (uint32_t)h : 0);
+}
+
+/* The newest panel into bitmap (ARGB_8888), if newer than the last one
+ * given: its number (> 0); 0: nothing newer; -(w << 16 | h): it needs a
+ * bitmap of w x h (null, or another size). One reader: the page's thread. */
+EXPORT JNIEXPORT jlong JNICALL Java_com_rfandango_haku_1x_ds_DsNative_nativePanel(JNIEnv *env, jclass cls,
+                                                                               jobject bitmap)
+{
+    static uint64_t s_serial;
+    AndroidBitmapInfo info = { 0 };
+    void *px = NULL;
+    if (bitmap && (AndroidBitmap_getInfo(env, bitmap, &info) != ANDROID_BITMAP_RESULT_SUCCESS ||
+                   info.format != ANDROID_BITMAP_FORMAT_RGBA_8888)) {
+        bitmap = NULL;
+    }
+    if (bitmap && AndroidBitmap_lockPixels(env, bitmap, &px) != ANDROID_BITMAP_RESULT_SUCCESS) {
+        bitmap = NULL;
+    }
+    uint32_t w = 0, h = 0;
+    uint64_t serial = s_serial;
+    const bool got = hle_ds_panel(px, bitmap ? info.stride : 0, bitmap ? info.width : 0,
+                                  bitmap ? info.height : 0, &w, &h, &serial);
+    if (bitmap) {
+        AndroidBitmap_unlockPixels(env, bitmap);
+    }
+    if (got && w == info.width && h == info.height) {
+        s_serial = serial;
+        return (jlong)serial;
+    }
+    if (w && h && (w != info.width || h != info.height)) {
+        return -(jlong)((uint64_t)w << 16 | h);
+    }
+    return 0;
 }

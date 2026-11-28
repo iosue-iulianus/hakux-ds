@@ -32,6 +32,7 @@ enum HleOp {
     HLE_OP_ZREAD = 23,          /* HleCmdZRead: a depth-stencil surface read as colour */
     HLE_OP_UPLOAD = 25,         /* HleCmdUpload: guest-memory texels into a surface */
     HLE_OP_ZWRITE = 26,         /* HleCmdZWrite: a colour surface's words as depth */
+    HLE_OP_DS_SNAP = 27,        /* HleCmdDsSnap: hakuX DS, the frame before its overlay */
 };
 
 /* Colour surface dst gets depth-stencil surface src (same size) as the
@@ -54,6 +55,16 @@ typedef struct HleCmdZRead {
 typedef struct HleCmdZWrite {
     uint32_t dst, src;          /* object ids */
 } HleCmdZWrite;
+
+/* hakuX DS (ds_split.h): the frame so far, before its 2D overlay: surf's
+ * part shown (as HleCmdSwap's src_w / src_h) kept at the display's size;
+ * the swap of surf then shows it, and the overlay's pixels go to the second
+ * screen. */
+typedef struct HleCmdDsSnap {
+    uint32_t surf;
+    uint32_t src_w, src_h;
+    uint32_t pad;
+} HleCmdDsSnap;
 
 /* The video overlay (UpdateOverlay / EnableOverlay): on = 0 turns it off;
  * else w x h B8G8R8A8 texels at arena_off become the overlay image, its src

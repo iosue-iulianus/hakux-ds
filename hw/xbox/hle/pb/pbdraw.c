@@ -24,6 +24,8 @@
 #include "hw/xbox/hle/mem/guestmem.h"
 #include "hw/xbox/hle/shader/ffhw.h"
 #include "hw/xbox/hle/shader/vsh.h"
+#include "hw/xbox/hle/ds_split.h"
+#include "native/ds/ds_frame.h"
 
 #include "subprojects/nv2a_vsh_cpu/src/nv2a_vsh_emulator.h"
 
@@ -1401,8 +1403,12 @@ static void shown_part(const PbObj *o, uint32_t ax, uint32_t ay, uint32_t *w, ui
  * it, drawn since the swap before, is shown instead. Double-S.T.E.A.L 2
  * binds a 32 x 16 target after its frame, before its Present, and that went
  * on screen, black, for every frame. */
+/* hakuX DS: the frame being decoded, followed by its jumps (ds_split.h) */
+static NcDsFrame g_dsf;
+
 static void swap(void)
 {
+    nc_ds_frame_reset(&g_dsf);              /* the next frame's jumps from here */
     sync_rt();
     if (!g_pd.rt) {
         return;
@@ -1458,6 +1464,25 @@ static void swap(void)
     }
     g_pd.swap_wseq = g_pd.wseq;
     __atomic_store_n(&g_pd.ahead_pa, 0, __ATOMIC_RELEASE);
+}
+
+/* hakuX DS (ds_split.h): a jump the decoder took. At the one that starts
+ * the frame's 2D overlay, the frame so far is kept for the display (the
+ * back end's HLE_OP_DS_SNAP; its swap shows it). */
+void hle_pbd_jump(uint32_t from, uint32_t to)
+{
+    if (!hle_ds_split_on() || !nc_ds_frame_jump(&g_dsf, from, to)) {
+        return;
+    }
+    sync_rt();
+    if (!g_pd.rt) {
+        return;
+    }
+    HleCmdDsSnap *c = begin(HLE_OP_DS_SNAP, sizeof(*c));
+    memset(c, 0, sizeof(*c));
+    c->surf = g_pd.rt;
+    shown_part(g_pd.rt_obj, g_pd.aa_x, g_pd.aa_y, &c->src_w, &c->src_h);
+    hle_fe_commit();
 }
 
 void hle_pbd_trap(void)
