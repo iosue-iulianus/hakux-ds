@@ -54,7 +54,7 @@ android {
         it.maxHeapSize = "2g"
         it.systemProperty("robolectric.graphicsMode", "NATIVE")
         /* the regression suite's switches (ds/tools/check-nfl2k5.sh), passed through when set */
-        for (key in listOf("ds.snapshots", "ds.fixtures", "ds.only", "ds.updateGolden", "ds.report", "ds.cases", "ds.out", "ds.disc",
+        for (key in listOf("ds.snapshots", "ds.fixtures", "ds.sequences", "ds.only", "ds.updateGolden", "ds.report", "ds.cases", "ds.out", "ds.disc",
             "ds.panelImage", "ds.panelCells")) {
           System.getProperty(key)?.let { v -> it.systemProperty(key, v) }
         }

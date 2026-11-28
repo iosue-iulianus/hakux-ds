@@ -19,6 +19,7 @@ import android.view.WindowManager
 import com.rfandango.haku_x.NativeCoreActivity
 import com.rfandango.haku_x.ds.nfl2k5.GameArt
 import com.rfandango.haku_x.ds.nfl2k5.PICK
+import com.rfandango.haku_x.ds.nfl2k5.PageFlow
 import com.rfandango.haku_x.ds.nfl2k5.PlayCall
 import com.rfandango.haku_x.ds.nfl2k5.PlayCallPage
 import com.rfandango.haku_x.ds.nfl2k5.PreSnap
@@ -49,8 +50,8 @@ class PagePresentation(context: Context, display: Display) : Presentation(contex
   /* the game's activity (this Presentation's own context is the display's) */
   private val activity = context
   private var nfl2k5 = false
-  private var lastTeam = 0
-  private var lastDefense = false
+  /* what the page shows from moment to moment: the side followed at the line, the hold between screens */
+  private val flow = PageFlow()
   private var artShown = 0
 
   /* the play-call split: the game's own panel on this page, off the top screen */
@@ -196,21 +197,15 @@ class PagePresentation(context: Context, display: Display) : Presentation(contex
     override fun run() {
       val m = memory
       if (m != null && nfl2k5) {
-        val s = PlayCall.read(m)
+        val seen = flow.watch(m)
+        val s = seen.call
         if (s != view.playCall) {
           DsLog.i("play call: ${s ?: "none"}")
           view.playCall = s
         }
         split(s)
-        /* at the line before the snap: the side that last called a play (the player's, in a game) */
-        if (s != null) {
-          lastTeam = s.team
-          /* the side the player last called for (its formations' spots, else the second caller is the defense) */
-          lastDefense = s.spots?.all { it.y >= 0 } ?: (s.team == 1)
-        }
-        /* at the line: the call in effect on that side (the caller's index alone showed the offense's page on defense) */
-        val line = if (s != null) null else
-          (0..1).mapNotNull { PlayCall.readLine(m, it) }.firstOrNull { it.defense == lastDefense } ?: PlayCall.readLine(m, lastTeam)
+        /* at the line before the snap: the call in effect on the side the player last called for */
+        val line = seen.line
         if (line != view.line) {
           if (line?.call != view.line?.call) DsLog.i("at the line: ${line?.call ?: "none"}")
           view.line = line
@@ -304,7 +299,7 @@ class PagePresentation(context: Context, display: Display) : Presentation(contex
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     window?.addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-    view = PageView(context, display.displayId) { name, buttons ->
+    view = PageView(context, display.displayId, flow) { name, buttons ->
       val ok = Pad.press(buttons)
       DsLog.i("press $name: ${if (ok) "queued" else "queue full"} (game frame ${frame()})")
     }
@@ -330,7 +325,6 @@ class PagePresentation(context: Context, display: Display) : Presentation(contex
 
 private const val PANEL_POLL = 33L /* ms */
 private const val EXPECT = 1500L /* ms the page waits for the game's art before drawing its own */
-private const val HOLD = 1000L /* ms a page is held over once its screen has gone (the next comes within it) */
 private const val PANEL_STALE = 500L /* ms without a new panel: the page's own cards again */
 
 /**
@@ -342,6 +336,7 @@ private const val PANEL_STALE = 500L /* ms without a new panel: the page's own c
 private class PageView(
   context: Context,
   private val displayId: Int,
+  private val flow: PageFlow,
   private val onPress: (String, Int) -> Unit,
 ) : View(context) {
 
@@ -363,7 +358,7 @@ private class PageView(
   /** The line before the snap (no play-call screen up): the page offers the game's adjustments. */
   var line: PlayCall.Line? = null
     set(v) {
-      if (v?.call != field?.call || v?.defense != field?.defense) {
+      if (PageFlow.lineChanged(field, v)) {
         playPage.selected = null
         playPage.asking = false
         playPage.hot.clear()
@@ -469,42 +464,21 @@ private class PageView(
   /** NFL 2K5 is running: the test page never shows; between its screens the last one is held, then black. */
   var nfl2k5 = false
 
-  /* the last page drawn and when it went (the play call to the line, the line to the snap: a few frames apart) */
-  private var heldCall: PlayCall.State? = null
-  private var heldLine: PlayCall.Line? = null
-  private var heldSince = 0L
+  /* a held page goes once its hold has run out (PageFlow: the play call to the line, the line to the snap: a few frames apart) */
   private val unhold = Runnable { invalidate() }
 
   override fun onDraw(canvas: Canvas) {
-    playCall?.let {
-      heldCall = it
-      heldLine = null
-      heldSince = 0L
-      playPage.draw(canvas, it)
-      return
+    val show = flow.show(playCall, line, nfl2k5, SystemClock.uptimeMillis())
+    if (flow.holdBegan) {
+      removeCallbacks(unhold)
+      postDelayed(unhold, PageFlow.HOLD + 20)
     }
-    line?.let {
-      heldLine = it
-      heldCall = null
-      heldSince = 0L
-      if (audibles) playPage.draw(canvas, playPage.audibleState(it)) else playPage.drawLine(canvas, it)
-      return
-    }
-    if (nfl2k5) {
-      val now = SystemClock.uptimeMillis()
-      if (heldSince == 0L) {
-        heldSince = now
-        removeCallbacks(unhold)
-        postDelayed(unhold, HOLD + 20)
-      }
-      val call = heldCall
-      val ln = heldLine
-      when {
-        now - heldSince <= HOLD && call != null -> playPage.draw(canvas, call)
-        now - heldSince <= HOLD && ln != null -> playPage.drawLine(canvas, ln)
-        else -> canvas.drawColor(Color.BLACK) /* the owner: plain black between screens */
-      }
-      return
+    when (show) {
+      is PageFlow.Show.Call -> return playPage.draw(canvas, show.state)
+      is PageFlow.Show.Line -> return if (!show.held && audibles) playPage.draw(canvas, playPage.audibleState(show.line))
+        else playPage.drawLine(canvas, show.line)
+      PageFlow.Show.Black -> return canvas.drawColor(Color.BLACK) /* the owner: plain black between screens */
+      PageFlow.Show.Test -> {}
     }
     canvas.drawColor(Color.rgb(0x10, 0x10, 0x14))
     val cx = width / 2f
