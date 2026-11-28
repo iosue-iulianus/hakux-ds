@@ -86,7 +86,7 @@ class PagePresentation(context: Context, display: Display) : Presentation(contex
 
   private fun split(s: PlayCall.State?) {
     val want = s != null && Props.get("debug.hakux.ds.split") != "off"
-    val layout = if (s != null) Split.of(s.field) else splitLayout
+    val layout = if (s != null) Split.of(s) else splitLayout
     if (want == splitOn && layout == splitLayout) return
     try {
       DsNative.nativeSplit(want, layout?.ints())

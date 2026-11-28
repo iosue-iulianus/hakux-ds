@@ -43,15 +43,38 @@ object Split {
   /* the panel spans about (10, 56) to (612, 245) of the picture on the PC's frames; two pixels kept round it */
   val PRACTICE = Layout("practice", panel = Rect(48, 70, 606, 193))
 
-  /* measured on the Duo's top screen (1920 x 1080 for the picture: 3 x 2.41 a frame pixel) */
+  /*
+   * Measured on the Duo's top screen: the presenter shows the picture at
+   * 1440 x 1008 from (240, 36) of its 1920 x 1080, 2.25 screen pixels a frame
+   * pixel (the pause menu's frame edges, Nov 28, 2026). The offense's play
+   * calling: the 3D window at the top right (about 16:9), the panel along
+   * the bottom, the score bar along the top.
+   */
   val GAME = Layout(
-    "game",
-    panel = Rect(122, 262, 458, 181),
-    window = Rect(327, 92, 248, 176),
-    to = PICTURE,
-    keep = listOf(Rect(122, 47, 458, 37)),
+    "game offense",
+    panel = Rect(45, 264, 606, 192),
+    window = Rect(316, 81, 331, 189),
+    to = Rect(40, 57, 640, 366),
+    keep = listOf(Rect(45, 34, 606, 38)),
   )
 
-  /** Practice plays on its own field (stadium 32: `s32ad.iff`); a game on a club's. */
-  fun of(field: EndZones.Field?): Layout = if (field?.stadium?.startsWith("s32") == true) PRACTICE else GAME
+  /* the defense's: the panel at the top (where Practice has it), the 3D window at the bottom left beside the offense's personnel */
+  val GAME_DEFENSE = Layout(
+    "game defense",
+    panel = Rect(47, 69, 603, 191),
+    window = Rect(66, 267, 331, 189),
+    to = Rect(40, 57, 640, 366),
+    keep = listOf(Rect(45, 34, 606, 38)),
+  )
+
+  /**
+   * Practice plays on its own field (stadium 32: `s32ad.iff`); a game on a
+   * club's, laid out by the side calling: the defense's screens show its
+   * formations (every spot at or past the line), else the second caller.
+   */
+  fun of(s: PlayCall.State): Layout = when {
+    s.field?.stadium?.startsWith("s32") == true -> PRACTICE
+    s.spots?.all { it.y >= 0 } ?: (s.team == 1) -> GAME_DEFENSE
+    else -> GAME
+  }
 }
