@@ -7,6 +7,7 @@
 #include "native/hle/hle_native.h"
 #include "native/core/mmio.h"
 #include "native/core/mods.h"
+#include "native/core/ram.h"
 #include "native/net/net.h"
 #include "native/state/save.h"
 
@@ -23,6 +24,7 @@ static bool g_relaunch;
 static bool g_dashboard;        /* boot the dashboard (nc_core_set_dashboard) */
 static char g_loadstate[512];   /* boot into this savestate (nc_core_set_loadstate) */
 static bool g_loaded;
+static char g_ram[8];           /* the console's memory, "64" or "128" (nc_core_set_ram) */
 
 void nc_core_set_relaunch(bool on)
 {
@@ -37,6 +39,11 @@ void nc_core_set_dashboard(bool on)
 void nc_core_set_loadstate(const char *path)
 {
     snprintf(g_loadstate, sizeof(g_loadstate), "%s", path ? path : "");
+}
+
+void nc_core_set_ram(const char *mb)
+{
+    snprintf(g_ram, sizeof(g_ram), "%s", mb ? mb : "");
 }
 static bool core_hook_query(void *opaque, uint32_t eip);
 
@@ -103,9 +110,14 @@ bool nc_core_boot(NcCore *c, int disc_fd)
 {
     memset(c, 0, sizeof(*c));
     c->disc.fd = -1;
-    /* NC_RAM_MB=128 (debug kit size): a dev switch for memory investigations. */
-    const char *mb = getenv("NC_RAM_MB");
-    const uint32_t ram = mb && atoi(mb) == 128 ? 128u << 20 : NC_RAM_RETAIL;
+    /* The console's memory: the front end's ram= (else the NC_RAM_MB dev
+     * switch), a savestate's own size when booting one (ram.h). */
+    NcStateInfo state_info;
+    const uint32_t state_ram = g_loadstate[0] && nc_state_read_info(g_loadstate, &state_info) ? state_info.ram_size : 0;
+    const uint32_t ram = nc_ram_size(g_ram[0] ? g_ram : getenv("NC_RAM_MB"), state_ram);
+    if (ram != NC_RAM_RETAIL) {
+        nc_log("hakuX-native-frontier", "console memory %u MiB", ram >> 20);
+    }
     /* a savestate's kernel objects are where its boot made them (KERN v3
      * moved the pool's first range) */
     nc_kernel_pool_for(g_loadstate[0] ? nc_kern_state_kprocess(g_loadstate) : 0);

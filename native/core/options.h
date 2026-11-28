@@ -7,6 +7,8 @@
  *   relaunch         a title's reboot into another of its XBEs
  *   loadstate=FILE   boot into a savestate (native/state)
  *   mods=FILE        the run's mods and cheats (native/core/mods.h)
+ *   ram=64|128       the console's memory in MiB (128: a debug kit's; a
+ *                    savestate boots at its own)
  *   version=NAME     the core's version, recorded in savestates
  *   scale=N          the render scale
  *   asyncpipe=0|1    asynchronous shader compilation (on when absent)

@@ -30,6 +30,9 @@ bool nc_core_boot(NcCore *c, int disc_fd);
 /* The next boot goes into the savestate at path (native/state): the XBE it
  * was running boots, then the state replaces what the boot made. */
 void nc_core_set_loadstate(const char *path);
+/* The next boot's console memory in MiB: "128" a debug kit's, else the
+ * retail 64 (a savestate boots at its own size; native/core/ram.h). */
+void nc_core_set_ram(const char *mb);
 /* The next boot is a relaunch: it boots the XBE the saved launch data page
  * names (nc_kernel_relaunch_file) instead of default.xbe. */
 void nc_core_set_relaunch(bool on);

@@ -38,6 +38,8 @@ bool nc_option(NcOptions *o, const char *arg)
     } else if ((v = value(arg, "loadstate="))) {
         nc_core_set_loadstate(v);
         nc_log("hakuX-app", "savestate %s", v);
+    } else if ((v = value(arg, "ram="))) {
+        nc_core_set_ram(v);                     /* 64 or 128 MiB (native/core/ram.h) */
     } else if ((v = value(arg, "mods="))) {
         nc_mods_set_manifest(v);                /* read as the disc opens */
     } else if ((v = value(arg, "version="))) {
