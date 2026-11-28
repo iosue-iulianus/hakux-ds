@@ -23,6 +23,12 @@ version 1 (the USA `default.xbe`); other releases show the test page.
   formation's name over its plays, FAVORITES; PAGE n with a pip a page.
 - **NFL-5** A play's name bar: maroon for a run, navy for a pass.
 - **NFL-6** Every formation card the same size, with or without arrows.
+- **NFL-13** The page's layout (`PageLayout`, tested in `PageLayoutTest`):
+  three cards across filling the height between the title and the keys,
+  each the key player strip (the game's slate band; the play's key player
+  in it, to come), the field in the game's play cells' shape and a tall
+  name bar; the formation card the same height; the keys one row along the
+  bottom, in the same place on every screen.
 
 ## The field
 
@@ -47,7 +53,8 @@ version 1 (the USA `default.xbe`); other releases show the test page.
 - **NFL-10** Markers: on formation cards rings (offense and defense; their
   jersey numbers inside, to come), linemen as white squares; on plays the
   offense's receivers as the button the quarterback throws to them with
-  (A, B, X, Y, L, the game's own orbs), the defense as x's (their coverage
+  (A, B, X, Y, L, the game's own orbs; which receiver gets which: the
+  formation record's own list, `FormationButtonsTest`), the defense as x's (their coverage
   drawn from them, to come).
 
 ## The look
@@ -61,6 +68,6 @@ version 1 (the USA `default.xbe`); other releases show the test page.
 
 ## Not yet
 
-Jersey numbers (NFL-10), the key player strip over each play card,
+Jersey numbers (NFL-10), the key player in the strip over each play card,
 routes (offense; defense with its coverage and the line's own calls),
 hot routes, audibles and the pre-snap pages.

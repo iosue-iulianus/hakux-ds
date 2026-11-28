@@ -31,8 +31,9 @@ import com.rfandango.haku_x.ds.Pad
 class PlayCallPage(context: Context) {
 
   /** A card is a formation or a play; a key moves around the screen. */
-  class Target(val name: String, val buttons: Int, val card: Boolean = false) {
+  class Target(val name: String, val buttons: Int, val parts: PageLayout.Card? = null) {
     val rect = RectF()
+    val card: Boolean get() = parts != null
   }
 
   private companion object {
@@ -47,7 +48,6 @@ class PlayCallPage(context: Context) {
     const val YARD = 91.44f /* cm */
     const val GRASS_BAND = 128f /* the grass asset: four bands of this height, each drawn as 5 yards */
     const val HASH = 282f /* cm either side of the ball */
-    const val PLAY_BAR = 130f /* a play card's name bar */
   }
 
   private val grass: Bitmap? = asset(context, "ds/grass.jpg")
@@ -105,42 +105,33 @@ class PlayCallPage(context: Context) {
   private fun layout(s: PlayCall.State) {
     if (s == shown) return
     shown = s
+    val formation = s.screen == PlayCall.Screen.FORMATIONS
+    /* where everything goes: [PageLayout] (tested in PageLayoutTest) */
+    val page = PageLayout.of(w, h, cards = if (formation) 1 else 3, arrows = formation && s.subs > 1, keys = 3)
     val t = ArrayList<Target>()
-    val top = h * 0.15f
-    val cardsBottom = h * 0.76f
-    val keysTop = h * 0.80f
-    val keysBottom = h * 0.97f
-    val gap = 20f
-    if (s.screen == PlayCall.Screen.FORMATIONS) {
-      /* the arrows' room kept with one formation too: every formation card the same size */
-      val side = 130f
-      if (s.subs > 1) {
-        t += Target("<", Pad.LEFT).also { it.rect.set(gap, top, side, cardsBottom) }
-        t += Target(">", Pad.RIGHT).also { it.rect.set(w - side, top, w - gap, cardsBottom) }
-      }
-      t += Target(s.items[0], Pad.A, card = true).also { it.rect.set(gap + side, top, w - gap - side, cardsBottom) }
-    } else {
-      /* three cards with fields in the game's shape ([Framing.PLAY_FIELD_ASPECT]), centred above the keys */
-      val cw = (w - gap * 4) / 3
-      val cardH = cw / Framing.PLAY_FIELD_ASPECT + 5f + PLAY_BAR
-      val cardTop = top + (cardsBottom - top - cardH) / 2f
-      listOf(Pad.X, Pad.A, Pad.B).forEachIndexed { i, b ->
-        if (i < s.items.size) {
-          val l = gap + i * (cw + gap)
-          t += Target(s.items[i], b, card = true).also { it.rect.set(l, cardTop, l + cw, cardTop + cardH) }
-        }
+    if (page.arrows.size == 2) {
+      t += Target("<", Pad.LEFT).also { set(it.rect, page.arrows[0]) }
+      t += Target(">", Pad.RIGHT).also { set(it.rect, page.arrows[1]) }
+    }
+    listOf(Pad.X, Pad.A, Pad.B).take(if (formation) 1 else 3).forEachIndexed { i, b ->
+      if (i < s.items.size) {
+        val card = page.cards[i]
+        t += Target(s.items[i], if (formation) Pad.A else b, card).also { set(it.rect, card.box) }
       }
     }
-    val keys = if (s.depth == 0 && s.screen == PlayCall.Screen.FORMATIONS)
+    val keys = if (s.depth == 0 && formation)
       listOf(Target("Page up", Pad.UP), Target("Pick", Pad.A), Target("Page down", Pad.DOWN))
     else listOf(Target("Page up", Pad.UP), Target("Back", Pad.Y), Target("Page down", Pad.DOWN))
-    val kw = (w - gap * (keys.size + 1)) / keys.size
-    keys.forEachIndexed { i, k ->
-      val l = gap + i * (kw + gap)
-      k.rect.set(l, keysTop, l + kw, keysBottom)
-    }
+    keys.forEachIndexed { i, k -> set(k.rect, page.keys[i]) }
+    titleBottom = page.title.bottom
     targets = t + keys
   }
+
+  private var titleBottom = 0f
+
+  private fun set(r: RectF, b: PageLayout.Box) = r.set(b.left, b.top, b.right, b.bottom)
+
+  private fun rect(b: PageLayout.Box) = RectF(b.left, b.top, b.right, b.bottom)
 
   fun hit(s: PlayCall.State, x: Float, y: Float): Target? {
     layout(s)
@@ -152,19 +143,20 @@ class PlayCallPage(context: Context) {
     c.drawColor(PAGE)
     /* the title band */
     fill.color = NAVY
-    c.drawRect(0f, 0f, w, h * 0.12f, fill)
+    c.drawRect(0f, 0f, w, titleBottom, fill)
     fill.color = Color.BLACK
-    c.drawRect(0f, h * 0.12f, w, h * 0.12f + 5f, fill)
+    c.drawRect(0f, titleBottom, w, titleBottom + PageLayout.EDGE, fill)
     val title = when (s.screen) {
       PlayCall.Screen.PACKAGES -> "PACKAGE"
       PlayCall.Screen.FORMATIONS -> if (s.favorites) "FAVORITES" else "FORMATION"
       PlayCall.Screen.PLAYS -> if (s.favorites) "FAVORITES" else (s.formation ?: "PLAYS").uppercase()
     }
-    text(c, title, w / 2f, h * 0.06f, 2.0f, Color.WHITE, w * 0.4f)
+    val titleY = titleBottom / 2f
+    text(c, title, w / 2f, titleY, 2.0f, Color.WHITE, w * 0.4f)
     /* the page, as the game shows it: PAGE n and a pip a page */
     val pageText = "PAGE %d".format(s.page + 1)
-    text(c, pageText, 40f + width(pageText, 1.1f) / 2f, h * 0.06f, 1.1f, Color.WHITE, w * 0.2f)
-    if (s.pages > 1) pips(c, s.page, s.pages, w - 30f, h * 0.06f, minOf(22f, w * 0.26f / (s.pages * 1.45f)), alignRight = true)
+    text(c, pageText, 40f + width(pageText, 1.1f) / 2f, titleY, 1.1f, Color.WHITE, w * 0.2f)
+    if (s.pages > 1) pips(c, s.page, s.pages, w - 30f, titleY, minOf(22f, w * 0.26f / (s.pages * 1.45f)), alignRight = true)
 
     for (t in targets) {
       val down = t === pressed
@@ -174,10 +166,17 @@ class PlayCallPage(context: Context) {
 
   private fun drawCard(c: Canvas, s: PlayCall.State, t: Target, down: Boolean) {
     val r = t.rect
+    val parts = t.parts ?: return
+    val e = PageLayout.EDGE
+    /* black round the card and between its parts, as the game's */
     fill.color = Color.BLACK
-    c.drawRect(r.left - 5f, r.top - 5f, r.right + 5f, r.bottom + 5f, fill)
-    val bar = if (s.screen == PlayCall.Screen.FORMATIONS) 120f else PLAY_BAR
-    val field = RectF(r.left, r.top, r.right, r.bottom - bar - 5f)
+    c.drawRect(r.left - e, r.top - e, r.right + e, r.bottom + e, fill)
+    /* the key player strip: the game's slate band (the play's key player in it: to come) */
+    parts.strip?.let {
+      fill.color = SLATE
+      c.drawRect(rect(it), fill)
+    }
+    val field = rect(parts.field)
     drawField(c, s, field)
     /* a package's personnel, as the game shows it: TE, RB and WR with their counts */
     s.personnel?.getOrNull(targets.filter { it.card }.indexOf(t))?.let { n ->
@@ -189,7 +188,7 @@ class PlayCallPage(context: Context) {
         text(c, n[i].toString(), cx, field.top + field.height() * 0.62f, 2.6f, Color.WHITE, colW)
       }
     }
-    val label = RectF(r.left, r.bottom - bar, r.right, r.bottom)
+    val label = rect(parts.bar)
     /* the game's bars: maroon for a run, navy for a pass (and for formations, packages, the defense's calls) */
     val run = s.runs?.getOrNull(targets.filter { it.card }.indexOf(t)) == true
     fill.color = if (down) PRESSED else if (run) MAROON else NAVY
@@ -200,7 +199,7 @@ class PlayCallPage(context: Context) {
       /* the formations of this page, a pip each, as the game's pips */
       if (s.subs > 1) pips(c, s.sub, s.subs, label.centerX(), label.bottom - 28f, 26f, alignRight = false)
     } else {
-      val orb = 78f
+      val orb = minOf(label.height() * 0.5f, 104f)
       val icon = GameArt.icons?.get(
         when (t.buttons) {
           Pad.X -> GameArt.Icon.X
@@ -209,7 +208,7 @@ class PlayCallPage(context: Context) {
           else -> GameArt.Icon.Y
         }
       )
-      val ob = RectF(label.left + 10f, label.centerY() - orb / 2f, label.left + 10f + orb, label.centerY() + orb / 2f)
+      val ob = RectF(label.left + 12f, label.centerY() - orb / 2f, label.left + 12f + orb, label.centerY() + orb / 2f)
       if (icon != null) c.drawBitmap(icon, null, ob, image) else {
         fill.color = when (t.buttons) {
           Pad.X -> Color.rgb(0x20, 0x5C, 0xD8)
@@ -219,7 +218,7 @@ class PlayCallPage(context: Context) {
         c.drawCircle(ob.centerX(), ob.centerY(), orb / 2f - 6f, fill)
       }
       val area = RectF(ob.right + 6f, label.top, label.right - 8f, label.bottom)
-      wrapped(c, t.name, area, 1.15f, Color.WHITE)
+      wrapped(c, t.name, area, 1.6f, Color.WHITE)
     }
   }
 
@@ -292,7 +291,7 @@ class PlayCallPage(context: Context) {
     fill.color = if (down) PRESSED else SLATE
     c.drawRect(t.rect, fill)
     c.drawRect(t.rect, outline)
-    val scale = if (t.name.length <= 1) 2.2f else 1.35f
+    val scale = if (t.name.length <= 1) 2.2f else 1.7f
     text(c, t.name, t.rect.centerX(), t.rect.centerY(), scale, Color.WHITE, t.rect.width() - 20f)
   }
 

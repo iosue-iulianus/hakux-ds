@@ -1,0 +1,77 @@
+package com.rfandango.haku_x.ds.nfl2k5
+
+/**
+ * Where the play-call page puts things on the second screen: the title band,
+ * the cards and the keys under them. Pure arithmetic on the screen's size,
+ * tested on its own (`PageLayoutTest`), as [Framing] is for the field.
+ *
+ * - Three cards across (packages and plays), as the game's: each, top to
+ *   bottom, the key player strip (the game's slate band, the play's key
+ *   player in it: "Dillon 28"; empty until that is read), the field in the
+ *   game's play cells' shape ([Framing.PLAY_FIELD_ASPECT]) and the name bar.
+ *   The cards fill the height between the title and the keys: what the
+ *   field's shape leaves goes to the strip and a tall name bar.
+ * - The formation card (one at a time): the same height, arrows either side
+ *   (their room kept with one formation too, rule NFL-6).
+ * - The keys: one row along the bottom, in the same place on every screen.
+ */
+object PageLayout {
+  /** A rectangle in pixels (Android's RectF has no use in a JVM test). */
+  data class Box(val left: Float, val top: Float, val right: Float, val bottom: Float) {
+    val width: Float get() = right - left
+    val height: Float get() = bottom - top
+    val centerX: Float get() = (left + right) / 2f
+    val centerY: Float get() = (top + bottom) / 2f
+  }
+
+  /** A card's parts: the whole (what a tap hits), the strip (three-card screens only), the field and the name bar. */
+  data class Card(val box: Box, val strip: Box?, val field: Box, val bar: Box)
+
+  data class Layout(val title: Box, val cards: List<Card>, val arrows: List<Box>, val keys: List<Box>)
+
+  const val GAP = 20f
+  /** The black edge between a card's parts and round it, as the game's. */
+  const val EDGE = 5f
+  const val TITLE = 0.12f /* of the height */
+  const val KEYS = 0.22f /* of the height */
+  const val ARROW = 110f /* a formation arrow's width */
+  const val FORMATION_BAR = 120f
+  /** The strip's share of what the field's shape leaves of a three-card card's height (the rest the name bar's). */
+  const val STRIP_SHARE = 0.3f
+
+  /** The page for [cards] cards (3, or 1 for the formation card; [arrows] with it) and [keys] keys. */
+  fun of(w: Float, h: Float, cards: Int, arrows: Boolean, keys: Int): Layout {
+    val title = Box(0f, 0f, w, h * TITLE)
+    val top = title.bottom + EDGE + GAP
+    val keysBottom = h - GAP
+    val keysTop = keysBottom - h * KEYS
+    val bottom = keysTop - GAP * 2f
+    val kw = (w - GAP * (keys + 1)) / keys
+    val keyBoxes = (0 until keys).map { i -> Box(GAP + i * (kw + GAP), keysTop, GAP + i * (kw + GAP) + kw, keysBottom) }
+    if (cards == 1) {
+      val l = GAP + ARROW
+      val r = w - GAP - ARROW
+      val box = Box(l, top, r, bottom)
+      val bar = Box(l, bottom - FORMATION_BAR, r, bottom)
+      val field = Box(l, top, r, bar.top - EDGE)
+      val arrowBoxes = if (arrows) listOf(Box(GAP, top, l - GAP, bottom), Box(r + GAP, top, w - GAP, bottom)) else emptyList()
+      return Layout(title, listOf(Card(box, null, field, bar)), arrowBoxes, keyBoxes)
+    }
+    val cw = (w - GAP * (cards + 1)) / cards
+    val height = bottom - top
+    /* the field in the game's shape; strip and bar share the rest (the field shrinks only on a screen too short for both) */
+    val minRest = 120f
+    val fieldH = minOf(cw / Framing.PLAY_FIELD_ASPECT, height - 2f * EDGE - minRest)
+    val rest = height - 2f * EDGE - fieldH
+    val stripH = rest * STRIP_SHARE
+    val cardBoxes = (0 until cards).map { i ->
+      val l = GAP + i * (cw + GAP)
+      val r = l + cw
+      val strip = Box(l, top, r, top + stripH)
+      val field = Box(l, strip.bottom + EDGE, r, strip.bottom + EDGE + fieldH)
+      val bar = Box(l, field.bottom + EDGE, r, bottom)
+      Card(Box(l, top, r, bottom), strip, field, bar)
+    }
+    return Layout(title, cardBoxes, emptyList(), keyBoxes)
+  }
+}
