@@ -53,7 +53,10 @@ object PlayCall {
    * (negative behind it). Slot 0 is the quarterback (or the defense's first),
    * 1 to 5 the offensive line.
    */
-  data class Spot(val slot: Int, val x: Int, val y: Int)
+  data class Spot(val slot: Int, val x: Int, val y: Int, val button: Button? = null)
+
+  /** The buttons a quarterback throws with, in the order a formation record lists its receivers. */
+  enum class Button { A, B, X, Y, L }
 
   data class State(
     val team: Int,
@@ -182,17 +185,24 @@ object PlayCall {
     return 0
   }
 
-  /** A formation record's eleven players: from +0x1A, 14 bytes each (0, slot id, 3 x, 3 y; the first variant is the one drawn). */
+  /**
+   * A formation record's eleven players: from +0x1A, 14 bytes each (0, slot
+   * id, 3 x, 3 y; the first variant is the one drawn). Its +8..+0xC list the
+   * receivers' slots in button order, A, B, X, Y, L (0xFF on defense):
+   * checked on I Pro against the game's play art (A the halfback, X the
+   * fullback, Y the tight end).
+   */
   private fun spots(m: GameMemory, rec: Int): List<Spot>? {
     if (rec == 0 || m.phys(rec) < 0) return null
     val b = ByteArray(FORMATION)
     if (!m.read(rec, b)) return null
     fun s16(o: Int) = ((b[o].toInt() and 0xFF) or (b[o + 1].toInt() shl 8)).toShort().toInt()
+    val buttons = (0 until 5).associateBy { b[8 + it].toInt() and 0xFF }
     return (0 until 11).map { i ->
       val o = 0x1A + 14 * i
       val slot = (b[o + 1].toInt() and 0xFF) shr 4
       if (slot > 10) return null
-      Spot(slot, -s16(o + 2), s16(o + 8))
+      Spot(slot, -s16(o + 2), s16(o + 8), buttons[slot]?.let { Button.values()[it] })
     }
   }
 

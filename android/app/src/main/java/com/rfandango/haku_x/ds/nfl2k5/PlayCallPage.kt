@@ -233,6 +233,57 @@ class PlayCallPage(context: Context) {
     }
   }
 
+  private fun buttonIcon(b: PlayCall.Button): Bitmap? = GameArt.icons?.get(
+    when (b) {
+      PlayCall.Button.A -> GameArt.Icon.A
+      PlayCall.Button.B -> GameArt.Icon.B
+      PlayCall.Button.X -> GameArt.Icon.X
+      PlayCall.Button.Y -> GameArt.Icon.Y
+      PlayCall.Button.L -> GameArt.Icon.L
+    }
+  )
+
+  /* the players, drawn as the game's markers are, crisp at any size */
+
+  private val markEdge = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    color = Color.BLACK
+    style = Paint.Style.STROKE
+    strokeCap = Paint.Cap.ROUND
+  }
+  private val markWhite = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    color = Color.WHITE
+    style = Paint.Style.STROKE
+    strokeCap = Paint.Cap.ROUND
+  }
+  private val ringInside = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(0xA0, 0x10, 0x18, 0x08) }
+
+  /** A back, a receiver, the quarterback: a white ring, a see-through dark inside (room for his number). */
+  private fun drawRing(c: Canvas, x: Float, y: Float, r: Float) {
+    c.drawCircle(x, y, r, ringInside)
+    markEdge.strokeWidth = r * 0.42f
+    c.drawCircle(x, y, r * 0.86f, markEdge)
+    markWhite.strokeWidth = r * 0.22f
+    c.drawCircle(x, y, r * 0.86f, markWhite)
+  }
+
+  /** An offensive lineman: a white square with a black edge. */
+  private fun drawBlock(c: Canvas, x: Float, y: Float, half: Float) {
+    fill.color = Color.WHITE
+    val r = RectF(x - half, y - half, x + half, y + half)
+    c.drawRoundRect(r, half * 0.2f, half * 0.2f, fill)
+    markEdge.strokeWidth = half * 0.28f
+    c.drawRoundRect(r, half * 0.2f, half * 0.2f, markEdge)
+  }
+
+  /** A defender: a bold white x with a black edge. */
+  private fun drawCross(c: Canvas, x: Float, y: Float, half: Float) {
+    for ((paint, w) in listOf(markEdge to half * 0.75f, markWhite to half * 0.42f)) {
+      paint.strokeWidth = w
+      c.drawLine(x - half, y - half, x + half, y + half, paint)
+      c.drawLine(x - half, y + half, x + half, y - half, paint)
+    }
+  }
+
   private fun drawKey(c: Canvas, t: Target, down: Boolean) {
     fill.color = if (down) PRESSED else SLATE
     c.drawRect(t.rect, fill)
@@ -295,25 +346,21 @@ class PlayCallPage(context: Context) {
     c.drawLine(r.left, oy, r.right, oy, scrimmage)
     if (spots != null) {
       val size = if (s.screen == PlayCall.Screen.FORMATIONS) 46f else 32f
-      val icons = GameArt.icons
       for (p in spots) {
-        /* players on the line touch it from their side: the offense behind it, the defense ahead
-         * (the ring's and the doubled square's visible halves are both about 0.45 of size) */
+        /* players on the line touch it from their side: the offense behind it, the defense ahead */
         val onLine = if (defense) -size * 0.45f else size * 0.45f
         val px = (ox + p.x * sx).coerceIn(r.left + size / 2f, r.right - size / 2f)
         val py = (oy - p.y * sy + onLine).coerceIn(r.top + size / 2f, r.bottom - size / 2f)
-        val icon = when {
-          defense -> GameArt.Icon.CROSS
-          p.slot in 1..5 -> GameArt.Icon.SQUARE
-          else -> GameArt.Icon.RING
-        }
-        /* the square fills less of its sprite than the ring and the x do */
-        val half = if (icon == GameArt.Icon.SQUARE) size else size / 2f
-        val dst = RectF(px - half, py - half, px + half, py + half)
-        val bmp = icons?.get(icon)
-        if (bmp != null) c.drawBitmap(bmp, null, dst, image) else {
-          fill.color = Color.WHITE
-          if (icon == GameArt.Icon.SQUARE) c.drawRect(dst, fill) else c.drawCircle(px, py, size / 3f, fill)
+        val orb = if (s.screen == PlayCall.Screen.PLAYS) p.button?.let { buttonIcon(it) } else null
+        when {
+          orb != null -> {
+            /* a receiver on the play art: the button the quarterback throws to him with */
+            val h = size * 0.62f
+            c.drawBitmap(orb, null, RectF(px - h, py - h, px + h, py + h), image)
+          }
+          defense -> drawCross(c, px, py, size * 0.36f)
+          p.slot in 1..5 -> drawBlock(c, px, py, size * 0.36f)
+          else -> drawRing(c, px, py, size * 0.45f)
         }
       }
     }
