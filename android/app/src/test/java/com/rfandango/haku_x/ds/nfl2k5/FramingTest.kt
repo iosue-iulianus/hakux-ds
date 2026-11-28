@@ -75,6 +75,14 @@ class FramingTest {
   }
 
   @Test
+  fun playFieldsAsTallAsTheGamesCells() {
+    // the owner: our play boxes smaller than the game's (its cells about 430 x 300 on the Duo)
+    assertEquals(1.43f, Framing.PLAY_FIELD_ASPECT, 0.05f)
+    val f = Framing.of(playW, playH, formationCard = false, defense = true)
+    assertTrue("the defenders' x's about 6.5 % of the card", f.crossHalf * 2f / playW in 0.055f..0.075f)
+  }
+
+  @Test
   fun theFormationCardKeepsTheGamesProportion() {
     val f = Framing.of(formW, formH, formationCard = true, defense = false)
     assertEquals(0.6f, f.sy / (formW / 2400f), 0.01f)
