@@ -770,11 +770,11 @@ static void *vblank_thread(void *arg)
     return NULL;
 }
 
-void nc_dev_nv2a_init(void)
+void nc_dev_nv2a_init(uint32_t ram_size)
 {
     g_regs = calloc(1, NV2A_SIZE); /* pages are touched only where the guest writes */
     nc_wr32(g_regs + NV_PMC_BOOT_0, 0x02A000A1u);
-    nc_wr32(g_regs + NV_PFB_CSTATUS, 64u << 20);
+    nc_wr32(g_regs + NV_PFB_CSTATUS, ram_size); /* 64 or 128 MiB, as the kernel manages */
     char v[PROP_VALUE_MAX] = "";
     hle_prop_get("debug.hakux.nvcensus", v);
     const char *e = getenv("NC_NV2A_CENSUS");

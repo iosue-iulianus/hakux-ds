@@ -128,7 +128,7 @@ bool nc_core_boot(NcCore *c, int disc_fd)
         /* the last title's kept memory (D3D's saved display), where it was */
         nc_kernel_av_saved_set(nc_mm_keep_restore(&c->kernel));
     }
-    nc_dev_nv2a_init();
+    nc_dev_nv2a_init(ram);
     nc_dev_apu_init(&c->vm); /* before the catch-all, which would claim its window */
     nc_dev_ohci_init(&c->vm);
     nc_dev_aci_init(&c->vm);

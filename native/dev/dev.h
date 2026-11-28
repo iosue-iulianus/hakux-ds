@@ -10,8 +10,9 @@
 extern "C" {
 #endif
 
-/* NV2A register space at 0xFD000000 and its vblank clock. */
-void nc_dev_nv2a_init(void);
+/* NV2A register space at 0xFD000000 and its vblank clock; ram_size, the
+ * console's memory, as PFB_CSTATUS reports it. */
+void nc_dev_nv2a_init(uint32_t ram_size);
 uint64_t nc_dev_nv2a_vblanks(void);
 /* The video mode's refresh rate (50 or 60 Hz): the vblank clock's. */
 void nc_dev_nv2a_refresh(unsigned hz);
