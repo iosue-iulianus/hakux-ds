@@ -52,6 +52,14 @@ class FramingTest {
   }
 
   @Test
+  fun theTurfCloserThanThePlayers() {
+    // the game's turf: 5-yard lines 39.5 % of a card's height apart, its hash marks 53 % of its width apart
+    assertEquals(0.395f, 5f * Framing.YARD * offense.turfY / playH, 0.002f)
+    assertEquals(0.53f, Framing.HASH_APART * offense.turfX / playW, 0.002f)
+    assertTrue("the turf closer than the players", offense.turfY > offense.sy && offense.turfX > offense.sx)
+  }
+
+  @Test
   fun aPlayCardInTheGamesShape() {
     // the owner: our play boxes smaller than the game's; its cells 430 x 300 on the Duo
     assertEquals(1.45f, Framing.PLAY_FIELD_ASPECT, 0.05f)

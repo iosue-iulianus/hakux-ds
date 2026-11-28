@@ -41,9 +41,11 @@ version 1 (the USA `default.xbe`); other releases show the test page.
   width; fields in the game's cells' shape (about 1.45 wide to 1 high).
   The formation card (wide): depth at the game's 0.6 proportion, the
   window centred.
-- **NFL-8** The grass's mowing bands change on the 5-yard lines, a band
-  edge on the line of scrimmage; yard lines every 5 yards, hash marks
-  every yard.
+- **NFL-8** The turf as the game's under its play art: the stadium's
+  field close up (5-yard lines 39.5 % of a card's height apart, the hash
+  marks 53 % of its width apart), mowing bands 5 yards deep in the game's
+  two greens, the light one centred on the line of scrimmage, grey yard
+  lines (one on the line) and hash marks every yard.
 - **NFL-9** Players where the game's formation record puts them (its first
   variant, across turned as the game draws it), players on the line
   touching it from their side.
@@ -68,12 +70,13 @@ version 1 (the USA `default.xbe`); other releases show the test page.
 
 - **NFL-11** The game's own flat look by default: its colours (name bars
   #212157 and #572121, slate #39404A, black between cards), its font8 and
-  sprites read from the player's disc; the owner's grass. Nothing of the
-  game's in the APK. The owner's generated set may become an option.
+  sprites read from the player's disc; its turf's greens and lines.
+  Nothing of the game's in the APK. The owner's generated set may become an option.
 - **NFL-12** No highlight on a card: the game marks none for the
   controller.
 
 ## Not yet
 
-The stadium's own turf behind the play art, hot routes, audibles and the
-pre-snap pages.
+The turf's yard numbers and its place on the field (the ball's spot and
+hash: the PC's Practice always snaps from the same spot), hot routes,
+audibles and the pre-snap pages.

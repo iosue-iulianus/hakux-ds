@@ -19,14 +19,19 @@ package com.rfandango.haku_x.ds.nfl2k5
  *   12 % of it, as the game's);
  * - the defense's depth at 0.9 of its across scale (its linebackers, its
  *   zones and the deep thirds off the card's top as the game's);
- * - the turf behind is the stadium's own, at a scale of its own (the yard
- *   lines are not the players' scale).
+ * - the turf behind is the stadium's own, much closer than the players: about
+ *   12 yards each way, its 5-yard lines [TURF_FIVE] of the card's height
+ *   apart, its hash marks (564 cm apart) [TURF_HASHES] of its width.
  *
  * The formation card (wide): depth at 0.6 of the across scale of about
  * 12 m either side, the offense from just ahead of the line to its
  * backfield, the defense the line low; the window centred in the card.
  */
-data class Framing(val sx: Float, val sy: Float, val lineFromTop: Float, val sprite: Float, val perspective: Float = 0f) {
+data class Framing(
+  val sx: Float, val sy: Float, val lineFromTop: Float, val sprite: Float, val perspective: Float = 0f,
+  /** The turf's own scales, pixels a centimetre across and in depth (the stadium's field, closer than the players). */
+  val turfX: Float = sx, val turfY: Float = sy,
+) {
   /**
    * Pixels up the card from the line for a depth of d cm (up the card:
    * downfield on offense, deep on defense): the game's play art draws in
@@ -51,6 +56,11 @@ data class Framing(val sx: Float, val sy: Float, val lineFromTop: Float, val spr
     /** The line of scrimmage from a play card's field top, as a share of its height. */
     const val OFFENSE_LINE = 0.595f
     const val DEFENSE_LINE = 0.68f
+    /** The turf on a play card: 5 yards this share of its height; the hash marks this share of its width apart. */
+    const val TURF_FIVE = 0.395f
+    const val TURF_HASHES = 0.53f
+    const val HASH_APART = 564f /* cm, the hash marks' two columns */
+
     /** The defense's depth, to its across scale (its deep thirds then off the card's top, as the game's). */
     const val DEFENSE_DEPTH = 0.9f
 
@@ -67,7 +77,10 @@ data class Framing(val sx: Float, val sy: Float, val lineFromTop: Float, val spr
     fun of(width: Float, height: Float, formationCard: Boolean, defense: Boolean): Framing {
       if (!formationCard) {
         val s = width / GAME_ACROSS
-        return Framing(s, if (defense) s * DEFENSE_DEPTH else s, height * if (defense) DEFENSE_LINE else OFFENSE_LINE, width * SPRITE)
+        return Framing(
+          s, if (defense) s * DEFENSE_DEPTH else s, height * if (defense) DEFENSE_LINE else OFFENSE_LINE, width * SPRITE,
+          turfX = width * TURF_HASHES / HASH_APART, turfY = height * TURF_FIVE / (5f * YARD),
+        )
       }
       val (ahead, behind) = window(defense)
       val sx = width / ACROSS

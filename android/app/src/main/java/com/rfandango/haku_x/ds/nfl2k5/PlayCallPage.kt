@@ -2,15 +2,10 @@ package com.rfandango.haku_x.ds.nfl2k5
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.RectF
-import android.graphics.Shader
-import com.rfandango.haku_x.ds.DsLog
 import com.rfandango.haku_x.ds.Pad
 
 /**
@@ -24,9 +19,9 @@ import com.rfandango.haku_x.ds.Pad
  *
  * In the game's own look: its flat colours (sampled from its play-call
  * screen), its lettering and sprites read from the player's disc
- * ([GameArt]; Android's own until they have loaded), the owner's grass
- * (assets/ds/). Each card draws its formation as the game's play art does;
- * routes still to come.
+ * ([GameArt]; Android's own until they have loaded). Inside each card the
+ * game's play art: its turf, players, routes, blocks, runs and zones
+ * ([Framing], [PlayArt]); around them the page's own layout ([PageLayout]).
  */
 class PlayCallPage(context: Context) {
 
@@ -43,9 +38,12 @@ class PlayCallPage(context: Context) {
     val MAROON = Color.rgb(0x57, 0x21, 0x21)
     val SLATE = Color.rgb(0x39, 0x40, 0x4A)
     val PRESSED = Color.rgb(0x60, 0x6C, 0x88)
-    val LINE = Color.argb(0x90, 0xD8, 0xD8, 0xC8)
     val BOX = Color.rgb(87, 87, 87) /* the play art's linemen and quarterback */
     val GOLD = Color.rgb(0xD7, 0xBF, 0x4F) /* the key player strip's lettering */
+    /* the stadium's turf under the play art: its two greens and its grey lines, sampled from the game's cards */
+    val TURF_LIGHT = Color.rgb(54, 76, 30)
+    val TURF_DARK = Color.rgb(39, 59, 14)
+    val TURF_LINE = Color.rgb(128, 128, 128)
     /* the play art's lines: the key player's route or run, the line's blocks, the zones, the shadow under them */
     val ROUTE_RED = Color.rgb(150, 0, 0)
     val BLOCK_GREY = Color.rgb(170, 170, 170)
@@ -54,24 +52,12 @@ class PlayCallPage(context: Context) {
     val SHADOW = Color.argb(0xB0, 0, 0, 0)
 
     const val YARD = 91.44f /* cm */
-    const val GRASS_BAND = 128f /* the grass asset: four bands of this height, each drawn as 5 yards */
-    const val HASH = 282f /* cm either side of the ball */
 
     /* the sprites' content within their 32-pixel cells of playcall_icons */
     val RING_BOX = android.graphics.Rect(1, 1, 31, 31)
   }
 
-  private val grass: Bitmap? = asset(context, "ds/grass.jpg")
-  private val grassShader = grass?.let { BitmapShader(it, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT) }
-  private val grassPaint = Paint(Paint.FILTER_BITMAP_FLAG).apply { shader = grassShader }
-  private val grassMatrix = Matrix()
 
-  private fun asset(context: Context, name: String): Bitmap? = try {
-    context.assets.open(name).use { BitmapFactory.decodeStream(it) }
-  } catch (e: java.io.IOException) {
-    DsLog.i("page art $name: $e")
-    null
-  }
 
   private var w = 0f
   private var h = 0f
@@ -90,14 +76,6 @@ class PlayCallPage(context: Context) {
   private val pipEdge = Paint(Paint.ANTI_ALIAS_FLAG).apply {
     color = Color.BLACK
     style = Paint.Style.STROKE
-    strokeWidth = 3f
-  }
-  private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-    color = LINE
-    strokeWidth = 2f
-  }
-  private val scrimmage = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-    color = Color.argb(0xE0, 0xF0, 0xF0, 0xE8)
     strokeWidth = 3f
   }
   /* Android's own lettering until the game's is read */
@@ -335,32 +313,9 @@ class PlayCallPage(context: Context) {
     val defense = spots != null && spots.all { it.y >= 0 }
     /* the window of yards and the scales: [Framing] (rule NFL-7) */
     val f = Framing.of(r.width(), r.height(), s.screen == PlayCall.Screen.FORMATIONS, defense)
-    val sx = f.sx
-    val sy = f.sy
     val ox = r.centerX()
     val oy = r.top + f.lineFromTop
-    /* the grass, its mowing bands on the 5-yard lines (a band edge on the line of scrimmage) */
-    if (grassShader != null) {
-      val k = 5f * YARD * sy / GRASS_BAND
-      grassMatrix.setScale(k, k)
-      grassMatrix.postTranslate(r.left, oy)
-      grassShader.setLocalMatrix(grassMatrix)
-      c.drawRect(r, grassPaint)
-    } else {
-      fill.color = Color.rgb(0x2A, 0x3F, 0x12)
-      c.drawRect(r, fill)
-    }
-    /* yard lines every 5 yards and hash marks every yard, over the whole card */
-    val yardPx = YARD * sy
-    var yd = -Math.ceil(((r.bottom - oy) / yardPx).toDouble()).toInt()
-    val top = Math.ceil(((oy - r.top) / yardPx).toDouble()).toInt()
-    while (yd <= top) {
-      val y = oy - yd * yardPx
-      if (yd % 5 == 0 && yd != 0) c.drawLine(r.left, y, r.right, y, line)
-      for (hx in floatArrayOf(-HASH, HASH)) c.drawLine(ox + hx * sx - 6f, y, ox + hx * sx + 6f, y, line)
-      yd++
-    }
-    c.drawLine(r.left, oy, r.right, oy, scrimmage)
+    drawTurf(c, r, f, ox, oy)
     if (spots != null) {
       val play = if (s.screen == PlayCall.Screen.PLAYS) s.plays?.getOrNull(card) else null
       if (play != null) drawArt(c, r, f, PlayArt.of(spots, play, defense), ox, oy)
@@ -368,6 +323,43 @@ class PlayCallPage(context: Context) {
     }
     c.restore()
   }
+
+  /**
+   * The stadium's turf as the game shows it under its play art, at the
+   * turf's own scale ([Framing]): mowing bands 5 yards deep in its two
+   * greens, the light one centred on the line of scrimmage; grey yard lines
+   * every 5 yards (one on the line); grey hash marks every yard.
+   */
+  private fun drawTurf(c: Canvas, r: RectF, f: Framing, ox: Float, oy: Float) {
+    val five = 5f * YARD * f.turfY
+    val firstBand = Math.floor(((r.top - (oy - 2.5f * YARD * f.turfY)) / five).toDouble()).toInt() - 1
+    var i = firstBand
+    while (true) {
+      val bottom = oy + 2.5f * YARD * f.turfY - i * five
+      val top = bottom - five
+      if (bottom < r.top) break
+      fill.color = if (Math.floorMod(i, 2) == 0) TURF_LIGHT else TURF_DARK
+      c.drawRect(r.left, maxOf(top, r.top), r.right, minOf(bottom, r.bottom), fill)
+      i++
+      if (i > firstBand + 40) break
+    }
+    turfLine.strokeWidth = maxOf(1.5f, r.width() * 0.005f)
+    val yard = YARD * f.turfY
+    var yd = -Math.ceil(((r.bottom - oy) / yard).toDouble()).toInt()
+    val last = Math.ceil(((oy - r.top) / yard).toDouble()).toInt()
+    val tick = r.width() * 0.012f
+    while (yd <= last) {
+      val y = oy - yd * yard
+      if (yd % 5 == 0) c.drawLine(r.left, y, r.right, y, turfLine)
+      for (hx in floatArrayOf(-0.5f, 0.5f)) {
+        val x = ox + hx * Framing.HASH_APART * f.turfX
+        c.drawLine(x - tick, y, x + tick, y, turfLine)
+      }
+      yd++
+    }
+  }
+
+  private val turfLine = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = TURF_LINE }
 
   private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
     style = Paint.Style.STROKE
