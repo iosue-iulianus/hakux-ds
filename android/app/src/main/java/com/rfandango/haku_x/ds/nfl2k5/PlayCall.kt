@@ -96,12 +96,15 @@ object PlayCall {
     val personnel: List<IntArray>? = null,
     /** plays: which are runs (the game's maroon bars; passes navy) */
     val runs: List<Boolean>? = null,
+    /** plays: each card's play with its instructions, for its art ([PlayArt]) */
+    val plays: List<PlayArt.Play?>? = null,
   ) {
     override fun equals(other: Any?): Boolean =
       other is State && team == other.team && screen == other.screen && depth == other.depth && page == other.page &&
         pages == other.pages && sub == other.sub && subs == other.subs && formation == other.formation &&
         items == other.items && spots == other.spots &&
-        personnel?.map { it.toList() } == other.personnel?.map { it.toList() } && runs == other.runs
+        personnel?.map { it.toList() } == other.personnel?.map { it.toList() } && runs == other.runs &&
+        plays == other.plays
 
     override fun hashCode(): Int = items.hashCode() * 31 + page
 
@@ -152,6 +155,7 @@ object PlayCall {
       val rec = m.u32(ITEMS + o + ITEM * k)
       rec != 0 && m.phys(rec + 5) >= 0 && m.u8(rec + 5) and 0x80 != 0
     } else null
+    val plays = if (screen == Screen.PLAYS) (0 until count).map { k -> play(m, m.u32(ITEMS + o + ITEM * k)) } else null
     val personnel = if (screen == Screen.PACKAGES) (0 until 3).map { personnel(m, m.u32(ITEMS + o + ITEM * it)) } else null
     return State(
       team = team,
@@ -166,8 +170,35 @@ object PlayCall {
       spots = spots(m, record),
       personnel = personnel,
       runs = runs,
+      plays = plays,
     )
   }
+
+  /**
+   * A play record: its name, its flags (+4), and from +8 eleven (code,
+   * pointer) pairs by place, each pointer a chain of 8-byte instructions
+   * ending at the one with bit 1 of its flags set ([PlayArt]).
+   */
+  private fun play(m: GameMemory, rec: Int): PlayArt.Play? {
+    if (rec == 0 || m.phys(rec) < 0) return null
+    val chains = (0 until 11).map { k ->
+      val p = m.u32(rec + 12 + 8 * k)
+      val nodes = ArrayList<PlayArt.Node>()
+      if (p != 0 && m.phys(p) >= 0) {
+        for (i in 0 until MAX_NODES) {
+          val a = p + 8 * i
+          if (m.phys(a) < 0) break
+          val flags = m.u8(a + 1)
+          nodes += PlayArt.Node(m.u8(a), flags, m.u32(a + 4))
+          if (flags and 2 != 0) break
+        }
+      }
+      nodes
+    }
+    return PlayArt.Play(name(m, rec) ?: "", m.u32(rec + 4), chains)
+  }
+
+  private const val MAX_NODES = 40
 
   /**
    * A personnel package's counts (tight ends, running backs, wide receivers)

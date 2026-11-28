@@ -45,14 +45,18 @@ class PlayCallPage(context: Context) {
     val PRESSED = Color.rgb(0x60, 0x6C, 0x88)
     val LINE = Color.argb(0x90, 0xD8, 0xD8, 0xC8)
     val BOX = Color.rgb(87, 87, 87) /* the play art's linemen and quarterback */
+    /* the play art's lines: the key player's route or run, the line's blocks, the zones, the shadow under them */
+    val ROUTE_RED = Color.rgb(150, 0, 0)
+    val BLOCK_GREY = Color.rgb(170, 170, 170)
+    val ZONE = Color.argb(0xA0, 0x7A, 0x1E, 0x14)
+    val ZONE_EDGE = Color.rgb(0xA8, 0x10, 0x10)
+    val SHADOW = Color.argb(0xB0, 0, 0, 0)
 
     const val YARD = 91.44f /* cm */
     const val GRASS_BAND = 128f /* the grass asset: four bands of this height, each drawn as 5 yards */
     const val HASH = 282f /* cm either side of the ball */
 
     /* the sprites' content within their 32-pixel cells of playcall_icons */
-    val SQUARE_BOX = android.graphics.Rect(12, 12, 22, 22)
-    val CROSS_BOX = android.graphics.Rect(11, 12, 23, 23)
     val RING_BOX = android.graphics.Rect(1, 1, 31, 31)
   }
 
@@ -183,7 +187,7 @@ class PlayCallPage(context: Context) {
       c.drawRect(rect(it), fill)
     }
     val field = rect(parts.field)
-    drawField(c, s, field)
+    drawField(c, s, field, targets.filter { it.card }.indexOf(t))
     /* a package's personnel, as the game shows it: TE, RB and WR with their counts */
     s.personnel?.getOrNull(targets.filter { it.card }.indexOf(t))?.let { n ->
       val labels = listOf("TE", "RB", "WR")
@@ -318,7 +322,7 @@ class PlayCallPage(context: Context) {
    * depth drawn closer than width; players past the card's sides drawn at its
    * edge, as the game does.
    */
-  private fun drawField(c: Canvas, s: PlayCall.State, r: RectF) {
+  private fun drawField(c: Canvas, s: PlayCall.State, r: RectF, card: Int) {
     c.save()
     c.clipRect(r)
     val spots = s.spots
@@ -352,48 +356,136 @@ class PlayCallPage(context: Context) {
     }
     c.drawLine(r.left, oy, r.right, oy, scrimmage)
     if (spots != null) {
-      /* markers in the game's proportions ([Framing]) */
-      val squareHalf = f.squareHalf
-      val ringR = f.ringRadius
-      val crossHalf = f.crossHalf
-      val orbHalf = f.orbHalf
-      val plays = s.screen == PlayCall.Screen.PLAYS
-      val boxHalf = f.unit * 0.5f
-      for (p in spots) {
-        val orb = if (plays) p.button?.let { buttonIcon(it) } else null
-        /* the game's play art: the offense's line and quarterback as grey boxes, touching; the
-         * formation screen: everyone a ring (the jersey number inside, to come) */
-        val box = plays && !defense && orb == null && (p.slot in 1..5 || p.slot == 0)
-        val half = when {
-          orb != null -> orbHalf
-          box -> boxHalf
-          defense && plays -> crossHalf
-          plays -> squareHalf
-          else -> ringR
+      val play = if (s.screen == PlayCall.Screen.PLAYS) s.plays?.getOrNull(card) else null
+      if (play != null) drawArt(c, r, f, PlayArt.of(spots, play, defense), ox, oy)
+      drawPlayers(c, s, r, f, spots, defense, ox, oy, card)
+    }
+    c.restore()
+  }
+
+  private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    style = Paint.Style.STROKE
+    strokeCap = Paint.Cap.ROUND
+    strokeJoin = Paint.Join.ROUND
+  }
+  private val head = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+  private val zoneFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ZONE }
+  private val zoneEdge = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    color = ZONE_EDGE
+    style = Paint.Style.STROKE
+  }
+
+  /** A play's art ([PlayArt]) under its players: zones, then lines with their arrows and bars, each with the game's dark shadow. */
+  private fun drawArt(c: Canvas, r: RectF, f: Framing, art: PlayArt.Art, ox: Float, oy: Float) {
+    fun px(x: Float) = ox + x * f.sx
+    fun py(y: Float) = oy - f.up(y)
+    val w = r.width() * 0.009f
+    zoneEdge.strokeWidth = w * 0.8f
+    for (z in art.zones) {
+      /* the game's zones: ovals 0.72 as tall as wide */
+      val cy = py(z.y)
+      val k = z.rx * f.sx * 0.72f
+      val o = RectF(px(z.x) - z.rx * f.sx, cy - k, px(z.x) + z.rx * f.sx, cy + k)
+      c.drawOval(o, zoneFill)
+      c.drawOval(o, zoneEdge)
+    }
+    for (pass in 0 until 2) for (st in art.strokes) {
+      val pts = st.points.map { (x, y) -> px(x) to py(y) }
+      if (pts.size < 2) continue
+      val shadow = pass == 0
+      val d = if (shadow) w * 0.6f else 0f
+      val colour = if (shadow) SHADOW else when (st.ink) {
+        PlayArt.Ink.WHITE -> Color.WHITE
+        PlayArt.Ink.RED -> ROUTE_RED
+        PlayArt.Ink.GREY -> BLOCK_GREY
+      }
+      stroke.color = colour
+      stroke.strokeWidth = w
+      val path = android.graphics.Path()
+      path.moveTo(pts[0].first + d, pts[0].second + d)
+      for (i in 1 until pts.size) path.lineTo(pts[i].first + d, pts[i].second + d)
+      c.drawPath(path, stroke)
+      val (ex, ey) = pts.last()
+      val (bx, by) = pts[pts.size - 2]
+      val len = Math.hypot((ex - bx).toDouble(), (ey - by).toDouble()).toFloat()
+      if (len < 0.5f) continue
+      val ux = (ex - bx) / len
+      val uy = (ey - by) / len
+      if (st.arrow) {
+        val a = w * 2.6f
+        val hw = w * 1.6f
+        head.color = colour
+        val tri = android.graphics.Path()
+        tri.moveTo(ex + ux * a * 0.6f + d, ey + uy * a * 0.6f + d)
+        tri.lineTo(ex - ux * a * 0.4f - uy * hw + d, ey - uy * a * 0.4f + ux * hw + d)
+        tri.lineTo(ex - ux * a * 0.4f + uy * hw + d, ey - uy * a * 0.4f - ux * hw + d)
+        tri.close()
+        c.drawPath(tri, head)
+      }
+      if (st.bar) {
+        val hw = w * 2.2f
+        c.drawLine(ex - uy * hw + d, ey + ux * hw + d, ex + uy * hw + d, ey - ux * hw + d, stroke)
+      }
+    }
+  }
+
+  /**
+   * The players as the game's art draws them ([Framing]): on plays, the
+   * receivers as their buttons' orbs, the defense as x's, others as white
+   * squares, each sprite its whole playcall_icons cell at the game's size,
+   * and the offense's line and quarterback as grey boxes at the players'
+   * scale; on the formation card, everyone a ring (the number inside, to
+   * come). Players past the card's sides at its edge, as the game's.
+   */
+  private fun drawPlayers(
+    c: Canvas, s: PlayCall.State, r: RectF, f: Framing, spots: List<PlayCall.Spot>, defense: Boolean, ox: Float, oy: Float, card: Int,
+  ) {
+    val plays = s.screen == PlayCall.Screen.PLAYS
+    val icons = GameArt.icons
+    val boxHalf = f.unit * 0.5f
+    val cellHalf = f.sprite * 0.5f
+    /* a run's card has no buttons: its players white squares, as the game's */
+    val run = plays && s.runs?.getOrNull(card) == true
+    for (p in spots) {
+      val orb = if (plays && !run) p.button?.let { buttonIcon(it) } else null
+      val box = plays && !defense && orb == null && (p.slot in 1..5 || p.slot == 0)
+      val icon = when {
+        box -> null
+        orb != null -> null
+        plays && defense -> GameArt.Icon.CROSS
+        plays -> GameArt.Icon.SQUARE
+        else -> GameArt.Icon.RING
+      }
+      /* how far the marker shows round its centre (a sprite's cell is mostly clear) */
+      val seen = when {
+        box -> boxHalf
+        orb != null -> cellHalf * 23f / 32f
+        icon == GameArt.Icon.CROSS -> cellHalf * 12f / 32f
+        icon == GameArt.Icon.SQUARE -> cellHalf * 10f / 32f
+        plays -> cellHalf
+        else -> f.ringRadius
+      }
+      /* on plays the players on the line are centred on it, as the game's; on the formation card they touch it from their side */
+      val onLine = if (plays) 0f else (if (defense) -seen else seen)
+      val px = (ox + p.x * f.sx).coerceIn(r.left + seen, r.right - seen)
+      /* the quarterback under center: his box right under the center's, as the game draws it (not in the gun) */
+      val y = if (box && p.slot == 0 && p.y > -300) oy + 2f * boxHalf else oy - f.up(p.y.toFloat()) + onLine
+      val py = y.coerceIn(r.top + seen, r.bottom - seen)
+      when {
+        box -> drawGreyBox(c, RectF(px - boxHalf, py - boxHalf, px + boxHalf, py + boxHalf))
+        orb != null -> c.drawBitmap(orb, null, RectF(px - cellHalf, py - cellHalf, px + cellHalf, py + cellHalf), image)
+        plays -> {
+          val bmp = icons?.get(icon!!)
+          if (bmp != null) c.drawBitmap(bmp, null, RectF(px - cellHalf, py - cellHalf, px + cellHalf, py + cellHalf), image)
+          else if (defense) drawCross(c, px, py, seen) else drawBlock(c, px, py, seen)
         }
-        /* players on the line touch it from their side: the offense behind it, the defense ahead */
-        val onLine = if (defense) -half else half
-        val px = (ox + p.x * sx).coerceIn(r.left + half, r.right - half)
-        /* the quarterback under center: his box right under the center's, as the game draws it (not in the gun) */
-        val y = if (box && p.slot == 0 && p.y > -300) oy + 3f * half else oy - p.y * sy + onLine
-        val py = y.coerceIn(r.top + half, r.bottom - half)
-        val dst = RectF(px - half, py - half, px + half, py + half)
-        /* the game's own sprites ([GameArt]), from their content boxes; ours until they are read */
-        val icons = GameArt.icons
-        when {
-          orb != null -> c.drawBitmap(orb, null, dst, image)
-          box -> drawGreyBox(c, dst)
-          defense && plays ->
-            icons?.get(GameArt.Icon.CROSS)?.let { c.drawBitmap(it, CROSS_BOX, dst, image) } ?: drawCross(c, px, py, half)
-          plays -> icons?.get(GameArt.Icon.SQUARE)?.let { c.drawBitmap(it, SQUARE_BOX, dst, image) } ?: drawBlock(c, px, py, half)
-          else -> {
-            c.drawCircle(px, py, half * 0.9f, ringInside)
-            icons?.get(GameArt.Icon.RING)?.let { c.drawBitmap(it, RING_BOX, dst, image) } ?: drawRing(c, px, py, half)
-          }
+        else -> {
+          c.drawCircle(px, py, seen * 0.9f, ringInside)
+          icons?.get(GameArt.Icon.RING)?.let { c.drawBitmap(it, RING_BOX, RectF(px - seen, py - seen, px + seen, py + seen), image) }
+            ?: drawRing(c, px, py, seen)
         }
       }
     }
-    c.restore()
   }
 
   /* lettering: the game's font8 at scale (1: its own pixels), else Android's at the same size */
