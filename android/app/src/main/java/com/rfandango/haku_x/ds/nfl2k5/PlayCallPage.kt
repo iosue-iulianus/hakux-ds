@@ -318,7 +318,8 @@ class PlayCallPage(context: Context) {
       else -> 10f
     }
     val behind = if (defense) 2f else 9f
-    val sx = r.width() / (if (formationCard) 2400f else 2000f)
+    /* about 17 m either side of the ball: the wideouts (13.7 m out) inside the edge, the slots apart from them */
+    val sx = r.width() / 3400f
     val sy = minOf(sx * 0.6f, r.height() / ((ahead + behind) * YARD))
     val ox = r.centerX()
     val oy = r.top + (r.height() - (ahead + behind) * YARD * sy) / 2f + ahead * YARD * sy
@@ -358,7 +359,9 @@ class PlayCallPage(context: Context) {
             val h = size * 0.62f
             c.drawBitmap(orb, null, RectF(px - h, py - h, px + h, py + h), image)
           }
-          defense -> drawCross(c, px, py, size * 0.36f)
+          /* a defender: an x on the play art, as the game's; a ring on the formation card (room for his number) */
+          defense && s.screen == PlayCall.Screen.PLAYS -> drawCross(c, px, py, size * 0.36f)
+          defense -> drawRing(c, px, py, size * 0.45f)
           p.slot in 1..5 -> drawBlock(c, px, py, size * 0.36f)
           else -> drawRing(c, px, py, size * 0.45f)
         }
