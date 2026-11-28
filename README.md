@@ -1,146 +1,99 @@
 # hakuX DS
 
-**Original Xbox games with a second screen, on dual-screen Android handhelds.**
+**An unofficial dual-screen fork of [hakuX](https://github.com/rfandango/hakuX), the original Xbox emulator for Android.**
 
-hakuX DS is a fork of [hakuX](https://github.com/rfandango/hakuX), the
-original Xbox emulator for Android. The game runs on the top screen as
-hakuX runs it; the bottom screen, a touch screen, gets what the game would
-have put on a second screen if it had one, in the game's own art.
+The game runs on the top screen as hakuX runs it. The bottom touch screen shows what the game would have put on a second screen if it had one, drawn live from your disc and the running game.
 
-The first game is **NFL 2K5** (USA): the game on the top screen, its play
-calling on the bottom one.
+Currently, **ESPN NFL 2K5 (USA)** is the only game with second-screen support. Other Xbox games run normally on one screen just as in standard hakuX.
 
-Built for and tested on the **Retroid Pocket Duo**. Other dual-screen
-Android handhelds should work but haven't been tried (see
-[Devices](#devices)).
+Built for and tested on the **Retroid Pocket Duo**. Other dual-screen Android handhelds should work but haven't been tried yet (see [Devices](#devices)).
+
+<p align="center">
+  <img src="https://github.com/iosue-iulianus/hakux-ds/releases/download/dev-1/defense-formation.jpg" width="32%" alt="Defense: the 4-3 formation drawn on the stadium's own turf, the offense's package under the title">
+  <img src="https://github.com/iosue-iulianus/hakux-ds/releases/download/dev-1/defense-plays.jpg" width="32%" alt="Defense: the game's play art for three coverages, the offense's package under the title">
+  <img src="https://github.com/iosue-iulianus/hakux-ds/releases/download/dev-1/defense-adjustments.jpg" width="32%" alt="Defense at the line: the called play and the line, linebacker and secondary shifts">
+  <br><sub>Defense: formation, plays, adjustments at the line</sub>
+</p>
+<p align="center">
+  <img src="https://github.com/iosue-iulianus/hakux-ds/releases/download/dev-1/offense-formation.jpg" width="32%" alt="Offense: the Triple formation on the stadium's turf, on the ball's hash">
+  <img src="https://github.com/iosue-iulianus/hakux-ds/releases/download/dev-1/offense-plays.jpg" width="32%" alt="Offense: the game's play art for three plays, each with its key player">
+  <img src="https://github.com/iosue-iulianus/hakux-ds/releases/download/dev-1/offense-hot-routes.jpg" width="32%" alt="Offense at the line: a hot route drawn in yellow on the called play's art">
+  <br><sub>Offense: formation, plays, a hot route at the line</sub>
+</p>
 
 ## NFL 2K5
 
-**The top screen stays the game.** While you call a play, the play-call
-panel is taken off it completely: the 3D view of the field is enlarged to
-fill the screen and the score bar is kept.
+**The top screen stays clean.** While you call a play, the play-call panel is stripped off the top screen completely: the 3D field view fills the screen and the score bar stays put.
 
-**The bottom screen is the play calling,** drawn from the game's own art
-and memory as you play:
+**The bottom screen is your live playbook and pre-snap sheet,** built from the game's own art and memory as you play:
 
-- **Formations and packages** drawn large on the field of the stadium
-  you're playing in (its turf, yard numbers, midfield logo and end zones),
-  on the hash the ball is on, every player in the game's own spot with
-  their jersey number.
-- **Plays** in the game's own play art, cut out of the game's frame card
-  by card, with the game's routes, blocks, zones and blitzes, and the key
-  player of each play.
-- **On defense,** the offense's personnel package (its name and its TE,
-  RB and WR counts) under the title, so you never call blind.
-- **At the line,** the called play stays on the bottom screen. On offense,
-  tap a receiver and then a route, or drag from a receiver the way the
-  route should go, for a hot route (drawn in yellow, the game's route style);
-  flip the play or its routes; tap **Audible** for your three audibles as
-  cards. On defense, the line's, linebackers' and backs' adjustments.
-- **Tap to call.** A tap is turned into the game's own button presses, the
-  same ones you'd press on the pad, so the game behaves exactly as it does
-  with a controller. hakuX DS reads the game's memory; it never writes to
-  it. The pad keeps working as usual.
+- **Formations and packages** drawn large on the current stadium's turf (yard numbers, midfield logo, and end zones), aligned to the ball's hash, with every player on the field shown in place with their jersey number.
+- **Play cards** using the game's own play art cut straight from its frame, with routes, blocks, zones, blitzes, and each play's key player.
+- **Offensive personnel on defense:** shows the offense's package name and TE / RB / WR counts under the title so you never call a defense blind.
+- **Pre-snap at the line:** your called play stays on the bottom screen. On offense, tap a receiver and pick a route (or drag from the receiver in the direction you want) to draw a hot route in yellow, flip the play or its routes, or tap **Audible** to see your three audibles as cards. On defense, tap to shift the D-line, linebackers, or secondary.
+- **Controller-only inputs:** every tap is translated into normal Xbox button presses. hakuX DS reads guest memory but never writes to it, and your physical controls keep working as usual.
 
-Nothing of the game's is in the app: the art, the font and the field
-textures are read from your own disc image when the game runs.
+No game assets are included in the app: all play art, fonts, button sprites, and stadium field textures are read from your own disc image at runtime.
 
 ## Devices
 
 | Device | Screens | Status |
 |---|---|---|
 | Retroid Pocket Duo | top 1920x1080, bottom 1280x960 | Tested |
-| AYN Thor | top 1920x1080, bottom 1240x1080 | Not tried; the page lays itself out for the screen and has been checked at this size on a PC |
-| Other dual-screen Android devices | | Not tried |
+| AYN Thor | top 1920x1080, bottom 1240x1080 | Not tested on hardware (layout verified at this size on PC) |
+| Other dual-screen Android handhelds | | Not tested |
 
-The game goes on the screen hakuX opens on; the play calling goes on the
-other display Android offers. With one screen, hakuX DS plays like hakuX.
+The game runs on the main display and the second screen opens automatically on the secondary display. On single-screen devices, hakuX DS behaves like standard hakuX.
 
 ## Getting it
 
-hakuX DS is built by GitHub Actions on every change to the `ds` branch:
-open the [latest successful run](https://github.com/iosue-iulianus/hakux-ds/actions/workflows/ds-android.yml?query=branch%3Ads+is%3Asuccess)
-and download its APK under **Artifacts** (a GitHub account is needed to
-download, and each run's APK is kept for 14 days).
+Download the APK from the [latest dev release](https://github.com/iosue-iulianus/hakux-ds/releases). Dev releases are test builds: expect rough edges, and please report what you find.
 
-It installs **beside** hakuX, as its own app ("hakuX DS Debug"), with its
-own settings and saves: your hakuX install isn't touched. You need:
+Newer builds between releases come from GitHub Actions on every push to the `ds` branch: open the [latest successful run](https://github.com/iosue-iulianus/hakux-ds/actions/workflows/ds-android.yml?query=branch%3Ads+is%3Asuccess) and download the APK under **Artifacts** (GitHub requires a login to download Actions artifacts, and each run's APK is kept for 14 days).
 
-- An arm64 Android device with Vulkan, as for hakuX.
-- Your own image (ISO or XISO) of **NFL 2K5 (USA)**, dumped from a disc you
-  own.
+It installs **beside** the release version of hakuX as a separate app ("hakuX DS Debug"), with its own settings and saves, so your existing hakuX install is untouched.
 
-No BIOS, MCPX ROM or hard disk image is needed. hakuX DS doesn't include any
-copyrighted Xbox software or game data.
+You need:
+
+- An arm64 Android device with Vulkan (same requirements as hakuX).
+- Your own image (ISO or XISO) of **ESPN NFL 2K5 (USA)**, dumped from a disc you own.
+
+No BIOS, MCPX ROM, or hard disk image is needed. hakuX DS does not include any copyrighted Xbox software or game data.
 
 ## How it works
 
-- **The second screen from the GPU.** The game builds each frame in its own
-  buffers of GPU commands, with its 2D overlay (the play-call panel) last.
-  hakuX DS finds where the overlay starts, keeps the frame from just before
-  it for the top screen, and copies the panel, each play card and each
-  player's marker for the bottom one.
-- **The game's memory, read only.** Which screen is up, the formations, the
-  plays, the ball's spot and the players come from the game's memory, read
-  every frame, never written.
-- **The game's art from your disc.** The play-call art, the font, the
-  button sprites and the stadium's field textures are decoded from the
-  game's own files on your disc image when it runs.
+- **Split straight from the GPU:** NFL 2K5 builds each frame in GPU command buffers with its 2D play-call panel drawn last. hakuX DS detects where that overlay starts, keeps the clean 3D frame from just before it for the top screen, and copies the panel, play cards, and player markers for the bottom screen.
+- **Read-only memory:** the active screen, formations, plays, ball position, and on-field players are read from guest RAM every frame and never written.
+- **Live disc art:** fonts, button sprites, and stadium textures (turf, yard numbers, midfield logo, end zones) are decoded directly from your disc image.
 
-The rules for what the second screen shows, the game's measured memory
-layout and the approaches tried and dropped are in
-[ds/docs/nfl2k5.md](ds/docs/nfl2k5.md).
+The second screen's rules, measured memory layout, and retired approaches are documented in [ds/docs/nfl2k5.md](ds/docs/nfl2k5.md).
 
-### A fix along the way
+### Upstream fix along the way
 
-NFL 2K5 asks for one block of all the Xbox's free memory when it boots.
-hakuX could leave one page pinned in the middle of it, so on some devices
-(the Duo included) the game hung for about 10 seconds at start and crashed
-loading a match. hakuX DS moves such a page out of the way before pinning
-it; the fix has been offered to hakuX as
-[hakuX#50](https://github.com/rfandango/hakuX/pull/50).
+NFL 2K5 requests one contiguous block of all free Xbox memory at boot. hakuX could leave a pinned page in the middle of that region, causing the game to hang for ~10 seconds at boot and crash when loading a match on devices like the Duo. hakuX DS moves the page out of the way before pinning it; the fix has been submitted upstream as [hakuX#50](https://github.com/rfandango/hakuX/pull/50).
 
 ## Thanks
 
-- [rfandango](https://github.com/rfandango) for
-  [hakuX](https://github.com/rfandango/hakuX), which does all the heavy
-  lifting, and the [xemu](https://github.com/xemu-project/xemu) and
-  [FEX](https://github.com/FEX-Emu/FEX) teams whose work it builds on.
-- [cruuz](https://github.com/cruuz)'s
-  [2K Football Mod Tools](https://github.com/cruuz/2k-football-mod-tools)
-  (MIT), whose notes on the game's file and texture formats guided hakuX
-  DS's own readers, and its widescreen patch.
-- [BAD-AL](https://github.com/BAD-AL)'s
-  [NFL2K5Tool](https://github.com/BAD-AL/NFL2K5Tool), read as documentation
-  of the game's data.
-- [portare-ch](https://github.com/portare-ch)'s
-  [hakuX-lr](https://github.com/portare-ch/hakuX-lr), on which the game's
-  memory was studied on a PC.
+- [rfandango](https://github.com/rfandango) for [hakuX](https://github.com/rfandango/hakuX), which does all the heavy lifting, and the [xemu](https://github.com/xemu-project/xemu) and [FEX](https://github.com/FEX-Emu/FEX) teams whose work it builds on.
+- [cruuz](https://github.com/cruuz)'s [2K Football Mod Tools](https://github.com/cruuz/2k-football-mod-tools) (MIT), whose documentation on the game's file and texture formats guided hakuX DS's readers, along with its widescreen patch.
+- [BAD-AL](https://github.com/BAD-AL)'s [NFL2K5Tool](https://github.com/BAD-AL/NFL2K5Tool), used as reference documentation for the game's data structures.
+- [portare-ch](https://github.com/portare-ch)'s [hakuX-lr](https://github.com/portare-ch/hakuX-lr), used to inspect the game's memory on PC.
 
 ## hakuX is free, and so is hakuX DS
 
-hakuX DS is free, and always will be. If you paid for it in any way, you
-were scammed: ask for a refund wherever you paid.
+hakuX DS is free, and always will be. If you paid for it in any way, you were scammed: ask for a refund wherever you paid.
 
-hakuX itself is free too. Its only official download is
-[hakuX's GitHub releases](https://github.com/rfandango/hakuX/releases).
+hakuX itself is free too. Its only official download is [hakuX's GitHub releases](https://github.com/rfandango/hakuX/releases).
 
 ## Building
 
-The app: [android/README.md](android/README.md). The fork's layers, its
-tests and its device loop: [CLAUDE.md](CLAUDE.md).
+- App and core build: [android/README.md](android/README.md)
+- Dual-screen architecture, tests, and device loop: [CLAUDE.md](CLAUDE.md)
 
 ## License
 
-hakuX DS, like hakuX, is free software under the GNU General Public License,
-version 3 or later ([COPYING](COPYING)): anyone who distributes it, or a work
-based on it, must make the complete source available under the same license.
-The code ported from xemu (the MCPX APU) and the third-party components keep
-their own licenses, listed in [LICENSE](LICENSE) and
-[licenses/](licenses/).
+hakuX DS, like hakuX, is free software under the GNU General Public License, version 3 or later ([COPYING](COPYING)): anyone who distributes it, or a work based on it, must make the complete source available under the same license. Code ported from xemu (the MCPX APU) and third-party components keep their own licenses, listed in [LICENSE](LICENSE) and [licenses/](licenses/).
 
 ## Notes
 
-hakuX DS is not affiliated with Microsoft, 2K, Visual Concepts, ESPN, the
-NFL or rfandango's hakuX. NFL 2K5 is a trademark of its owners; it is named
-here only to say which game hakuX DS supports.
+hakuX DS is not affiliated with Microsoft, 2K, Visual Concepts, ESPN, the NFL, or rfandango's hakuX. ESPN NFL 2K5 is a trademark of its respective owners and is named here solely to identify compatibility.
