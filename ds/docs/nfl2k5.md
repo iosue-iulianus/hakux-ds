@@ -324,6 +324,12 @@ Tried and dropped, or traps already hit: read before trying them again.
   page's own defense art at the line then also showed only the line
   call's rushes: the coverage's play record didn't read (`unverified`
   why: next to look at).
+- **The offense's package by caller index.** While the defense calls, the
+  calls' first entry (+0x14) held the defense's own 4-3 group and the
+  second the offense's Kings (1 TE, 1 RB, 3 WR), though the defense's
+  play-call screen is caller 1 (device, Nov 28, 2026): the calls' order is
+  not the callers'. The page takes whichever entry has offensive players
+  (`e6b0b29`).
 - **A first-down line on the cards.** The game's play-call cards draw no
   first-down line and no blue line of scrimmage: those are the 3D view's.
 - **The pause menu.** The shown flag stays 1 under Start's menu; without
