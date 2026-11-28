@@ -8,6 +8,9 @@ import android.graphics.Paint
 import android.graphics.RectF
 import com.rfandango.haku_x.ds.Pad
 
+/** A line page key's action: nobody picked yet, so it asks for a receiver. */
+const val PICK = "pick a receiver"
+
 /**
  * The play-call page on the second screen: what the game's play-call screen
  * offers now, each a tap that presses the game's own button for it.
@@ -221,11 +224,13 @@ class PlayCallPage(context: Context) {
       val spot = receivers.firstOrNull { it.button == sel }
       /* the stick's left and right as the game sees them: mirrored with the play */
       val x = spot?.let { if (l.flipped) -it.x else it.x } ?: 0
+      /* with nobody picked a key presses nothing: it asks for a receiver instead (PICK) */
+      val ask = if (sel == null) PICK else null
       val routes = PreSnap.Route.values().map { r ->
-        Target(r.label, 0, steps = sel?.let { PreSnap.hotRoute(it, x, r) } ?: emptyList())
+        Target(r.label, 0, steps = sel?.let { PreSnap.hotRoute(it, x, r) } ?: emptyList(), action = ask)
       }
       /* the receiver picked on the card (a tap on him; a drag from him draws his route): his block and eight routes */
-      val cells = listOf(Target("Pass block", 0, steps = sel?.let { PreSnap.passBlock(it) } ?: emptyList())) + routes
+      val cells = listOf(Target("Pass block", 0, steps = sel?.let { PreSnap.passBlock(it) } ?: emptyList(), action = ask)) + routes
       cells.take(page.grid.size).forEachIndexed { i, c -> set(c.rect, page.grid[i]); t += c }
       val keys = listOf(audible, Target("Flip play", 0, steps = PreSnap.flipPlay), Target("Flip routes", 0, steps = PreSnap.flipRoutes))
       keys.forEachIndexed { i, k -> set(k.rect, page.keys[i]); t += k }
@@ -244,6 +249,9 @@ class PlayCallPage(context: Context) {
     titleBottom = PageLayout.TITLE * h
     lineTargets = t
   }
+
+  /** A route key tapped with no receiver picked: the title asks for one and every receiver is ringed, until one is. */
+  var asking = false
 
   /** The hot routes called this play (the page's own mark, in gold), and the drag in progress. */
   val hot = HashMap<PlayCall.Button, PreSnap.Route>()
@@ -287,7 +295,7 @@ class PlayCallPage(context: Context) {
     c.drawRect(0f, 0f, w, titleBottom, fill)
     fill.color = Color.BLACK
     c.drawRect(0f, titleBottom, w, titleBottom + PageLayout.EDGE, fill)
-    val title = if (l.defense) "DEFENSIVE ADJUSTMENTS" else "HOT ROUTES"
+    val title = if (l.defense) "DEFENSIVE ADJUSTMENTS" else if (asking && selected == null) "TAP A RECEIVER" else "HOT ROUTES"
     text(c, title, w / 2f, titleBottom / 2f, 1.8f, Color.WHITE, w * 0.6f)
     val card = lineCard ?: return
     val e = PageLayout.EDGE
@@ -318,13 +326,14 @@ class PlayCallPage(context: Context) {
       for (q in d.drop(1)) path.lineTo(q.first, q.second)
       c.drawPath(path, stroke)
     }
-    /* the picked receiver ringed */
-    selected?.let { b -> at[b]?.let { (px, py) ->
+    /* the picked receiver ringed; asked for one, all of them */
+    val ringed = selected?.let { listOf(it) } ?: if (asking && !l.defense) at.keys.toList() else emptyList()
+    for (b in ringed) at[b]?.let { (px, py) ->
       markWhite.strokeWidth = 4f
       markWhite.color = GOLD
       c.drawCircle(px, py, f.sprite * 0.45f, markWhite)
       markWhite.color = Color.WHITE
-    } }
+    }
     run {
       /* the call in effect on the card's bar: maroon for a run, as the game's */
       fill.color = if (!l.defense && l.play?.run == true) MAROON else NAVY

@@ -17,6 +17,7 @@ import android.view.View
 import android.view.WindowManager
 import com.rfandango.haku_x.NativeCoreActivity
 import com.rfandango.haku_x.ds.nfl2k5.GameArt
+import com.rfandango.haku_x.ds.nfl2k5.PICK
 import com.rfandango.haku_x.ds.nfl2k5.PlayCall
 import com.rfandango.haku_x.ds.nfl2k5.PlayCallPage
 import com.rfandango.haku_x.ds.nfl2k5.PreSnap
@@ -201,6 +202,7 @@ private class PageView(
     set(v) {
       if (v?.call != field?.call || v?.defense != field?.defense) {
         playPage.selected = null
+        playPage.asking = false
         playPage.hot.clear()
         audibles = false
       }
@@ -325,6 +327,7 @@ private class PageView(
         /* a receiver on the card: a tap picks him, a drag from him draws his hot route */
         dragFrom = playPage.receiverAt(atLine, e.x, e.y)
         playPage.selected = dragFrom
+        playPage.asking = false
         playPage.drag = listOf(e.x to e.y)
       } else if (atLine != null) {
         val t = if (audibles) playPage.hit(playPage.audibleState(atLine), e.x, e.y) else playPage.hitLine(atLine, e.x, e.y)
@@ -333,6 +336,10 @@ private class PageView(
           t == null -> {}
           t.action == "audible" -> audibles = true
           t.action == "close" -> audibles = false
+          t.action == PICK -> {
+            playPage.asking = true
+            DsLog.i("line: ${t.name} with no receiver picked: asking for one")
+          }
           t.select != null -> playPage.selected = t.select
           !t.steps.isNullOrEmpty() -> {
             val ok = Pad.press(*t.steps.toTypedArray())
