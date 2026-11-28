@@ -9,11 +9,13 @@ import org.robolectric.RuntimeEnvironment
 /**
  * The play-call page drawn on the host (Robolectric's native graphics: the
  * page's own Canvas drawing, as on the Duo), at the Duo's bottom screen's
- * size. For the screenshot tests and the PC harness's check.
+ * size (or another bottom screen's: -Dds.size=WxH, e.g. 1240x1080 for the
+ * AYN Thor). For the screenshot tests and the PC harness's check.
  */
 object PageRender {
-  const val W = 1280
-  const val H = 960
+  private val size = System.getProperty("ds.size")?.split("x")?.mapNotNull { it.trim().toIntOrNull() }?.takeIf { it.size == 2 }
+  val W = size?.get(0) ?: 1280
+  val H = size?.get(1) ?: 960
 
   /** The game's art from the disc image named by -Dds.disc, once (renders without it use the page's own lettering). */
   fun gameArt(): Boolean {
