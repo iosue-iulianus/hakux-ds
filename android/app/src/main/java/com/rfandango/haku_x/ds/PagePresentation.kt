@@ -49,6 +49,7 @@ class PagePresentation(context: Context, display: Display) : Presentation(contex
   private val activity = context
   private var nfl2k5 = false
   private var lastTeam = 0
+  private var lastDefense = false
   private var artShown = 0
 
   /* the play-call split: the game's own panel on this page, off the top screen */
@@ -201,8 +202,14 @@ class PagePresentation(context: Context, display: Display) : Presentation(contex
         }
         split(s)
         /* at the line before the snap: the side that last called a play (the player's, in a game) */
-        if (s != null) lastTeam = s.team
-        val line = if (s == null) PlayCall.readLine(m, lastTeam) else null
+        if (s != null) {
+          lastTeam = s.team
+          /* the side the player last called for (its formations' spots, else the second caller is the defense) */
+          lastDefense = s.spots?.all { it.y >= 0 } ?: (s.team == 1)
+        }
+        /* at the line: the call in effect on that side (the caller's index alone showed the offense's page on defense) */
+        val line = if (s != null) null else
+          (0..1).mapNotNull { PlayCall.readLine(m, it) }.firstOrNull { it.defense == lastDefense } ?: PlayCall.readLine(m, lastTeam)
         if (line != view.line) {
           if (line?.call != view.line?.call) DsLog.i("at the line: ${line?.call ?: "none"}")
           view.line = line
