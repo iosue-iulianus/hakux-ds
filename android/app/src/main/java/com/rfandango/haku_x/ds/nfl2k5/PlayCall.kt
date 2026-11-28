@@ -100,13 +100,15 @@ object PlayCall {
     val plays: List<PlayArt.Play?>? = null,
     /** the players on the field for the side shown, by place (jersey numbers, the key player's strip); null if unread */
     val players: List<Player?>? = null,
+    /** the play flipped (the game's FLIP, Black): its art drawn mirrored */
+    val flipped: Boolean = false,
   ) {
     override fun equals(other: Any?): Boolean =
       other is State && team == other.team && screen == other.screen && depth == other.depth && page == other.page &&
         pages == other.pages && sub == other.sub && subs == other.subs && formation == other.formation &&
         items == other.items && spots == other.spots &&
         personnel?.map { it.toList() } == other.personnel?.map { it.toList() } && runs == other.runs &&
-        plays == other.plays && players == other.players
+        plays == other.plays && players == other.players && flipped == other.flipped
 
     override fun hashCode(): Int = items.hashCode() * 31 + page
 
@@ -177,6 +179,72 @@ object PlayCall {
       runs = runs,
       plays = plays,
       players = players(m, record),
+      flipped = m.u8(caller + FLIPPED) != 0,
+    )
+  }
+
+  /* the caller's +0x18: 1 while its play is flipped (found on the PC, Nov 28, 2026: Black on a plays page) */
+  private const val FLIPPED = 0x18
+  /* the game's phase: 1 play calling, 2 at the line before the snap */
+  private const val PHASE = 0xB65C20
+  /*
+   * The calls in effect, per team (CALLS_TEAM apart): +0x18 the formation,
+   * +0x1C the play (the defense's line call), +0x20 the defense's coverage,
+   * from +0x84 the audibles X, A, B (12 bytes each: the play first).
+   */
+  private const val CALLS = 0xAABCD0
+  private const val CALLS_TEAM = 0xD0
+
+  /** At the line before the snap: a team's call, for the pre-snap page. */
+  data class Line(
+    val team: Int,
+    val defense: Boolean,
+    val formation: String?,
+    /** the play called (the defense's coverage) */
+    val call: String?,
+    /** its art's instructions: the offense's play, the defense's coverage with its line call's rushes */
+    val play: PlayArt.Play?,
+    val spots: List<Spot>?,
+    /** the audibles on X, A, B */
+    val audibles: List<String>,
+    val players: List<Player?>?,
+    val flipped: Boolean,
+  )
+
+  /** Team [team]'s call at the line, or null (not at the line, paused, or not NFL 2K5's memory). */
+  fun readLine(m: GameMemory, team: Int): Line? = try {
+    if (m.phys(PHASE) < 0 || m.u32(PAUSED) != 0 || m.u32(PHASE) != 2) null else line(m, team)
+  } catch (e: IllegalArgumentException) {
+    null
+  }
+
+  private fun line(m: GameMemory, team: Int): Line? {
+    val b = CALLS + CALLS_TEAM * team
+    val form = m.u32(b + 0x18)
+    if (form == 0 || m.phys(form) < 0) return null
+    val rec = ByteArray(FORMATION)
+    if (!m.read(form, rec)) return null
+    val spots = formationSpots(rec) ?: return null
+    val defense = spots.all { it.y >= 0 }
+    val first = play(m, m.u32(b + 0x1C))
+    val play = if (!defense) first else {
+      /* the coverage's instructions, the line call's rushes where the coverage has none */
+      val cover = play(m, m.u32(b + 0x20))
+      if (cover == null || first == null) cover ?: first
+      else cover.copy(chains = cover.chains.mapIndexed { i, c ->
+        if (c.any { it.op == 0x0B || it.op == 0x0D || it.op == 0x0E }) c else first.chains[i]
+      })
+    }
+    return Line(
+      team = team,
+      defense = defense,
+      formation = name(m, form),
+      call = name(m, m.u32(b + if (defense) 0x20 else 0x1C)),
+      play = play,
+      spots = spots,
+      audibles = (0 until 3).map { name(m, m.u32(b + 0x84 + 12 * it)) ?: "" },
+      players = players(m, form),
+      flipped = (CALLER + TEAM * team + FLIPPED).let { m.phys(it) >= 0 && m.u8(it) != 0 },
     )
   }
 

@@ -31,6 +31,15 @@ object PageRender {
     return bmp
   }
 
+  fun renderLine(l: PlayCall.Line, selected: PlayCall.Button? = PlayCall.Button.B): Bitmap {
+    val page = PlayCallPage(RuntimeEnvironment.getApplication())
+    val bmp = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888)
+    page.size(W, H)
+    page.selected = if (l.defense) null else selected
+    page.drawLine(Canvas(bmp), l)
+    return bmp
+  }
+
   fun save(b: Bitmap, file: File) {
     file.parentFile?.mkdirs()
     FileOutputStream(file).use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }

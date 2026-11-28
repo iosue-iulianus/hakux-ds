@@ -31,6 +31,10 @@ class HarnessCheckTest {
       val s = PlayCall.read(m)
       File(dir, "$name-state.txt").writeText((s?.toString() ?: "no play-call screen") + "\n" + Probe.of(m, s))
       if (s != null) PageRender.save(PageRender.render(s), File(dir, "$name-page.png"))
+      /* at the line: both sides' pages */
+      if (s == null) for (team in 0..1) PlayCall.readLine(m, team)?.let { l ->
+        PageRender.save(PageRender.renderLine(l), File(dir, "$name-line$team.png"))
+      }
     }
   }
 }

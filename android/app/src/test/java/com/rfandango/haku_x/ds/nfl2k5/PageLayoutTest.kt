@@ -119,6 +119,28 @@ class PageLayoutTest {
   }
 
   @Test
+  fun flipInTheTitleBandsRight() {
+    val f = plays.flip
+    assertTrue(f.top >= plays.title.top && f.bottom <= plays.title.bottom)
+    assertEquals(w - PageLayout.GAP, f.right, 0.01f)
+    assertEquals(plays.flip, formation.flip)
+  }
+
+  @Test
+  fun theLinePageCardGridAndKeysApart() {
+    val l = PageLayout.line(w, h, rows = 5, cols = 3, keys = 2)
+    assertEquals(15, l.grid.size)
+    assertEquals(Framing.PLAY_FIELD_ASPECT, l.card.field.width / l.card.field.height, 0.01f)
+    val boxes = listOf(l.card.box) + l.grid + l.keys
+    for (b in boxes) assertTrue(b.left >= 0f && b.top > l.title.bottom && b.right <= w && b.bottom <= h)
+    for (i in boxes.indices) for (j in i + 1 until boxes.size) {
+      val a = boxes[i]
+      val b = boxes[j]
+      assertTrue("$a overlaps $b", a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top)
+    }
+  }
+
+  @Test
   fun aShortScreenShrinksTheFieldNotTheBar() {
     val l = PageLayout.of(1280f, 600f, cards = 3, arrows = false, keys = 3)
     val card = l.cards[0]

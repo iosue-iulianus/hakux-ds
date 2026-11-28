@@ -27,7 +27,39 @@ object PageLayout {
   /** A card's parts: the whole (what a tap hits), the strip (three-card screens only), the field and the name bar. */
   data class Card(val box: Box, val strip: Box?, val field: Box, val bar: Box)
 
-  data class Layout(val title: Box, val cards: List<Card>, val arrows: List<Box>, val keys: List<Box>)
+  data class Layout(val title: Box, val cards: List<Card>, val arrows: List<Box>, val keys: List<Box>, val flip: Box)
+
+  /**
+   * The line page (before the snap): the play's card on the left (its field
+   * in the play cards' shape, its name bar), the actions on the right in a
+   * grid ([rows] rows of [cols]), the keys along the bottom.
+   */
+  data class LineLayout(val title: Box, val card: Card, val grid: List<Box>, val keys: List<Box>)
+
+  fun line(w: Float, h: Float, rows: Int, cols: Int, keys: Int): LineLayout {
+    val title = Box(0f, 0f, w, h * TITLE)
+    val top = title.bottom + EDGE + GAP
+    val keysBottom = h - GAP
+    val keysTop = keysBottom - h * KEYS * 0.7f
+    val bottom = keysTop - GAP * 2f
+    val cardW = w * 0.56f
+    val bar = 80f
+    val fieldH = minOf(cardW / Framing.PLAY_FIELD_ASPECT, bottom - top - bar - EDGE)
+    val field = Box(GAP, top, GAP + cardW, top + fieldH)
+    val barBox = Box(GAP, field.bottom + EDGE, GAP + cardW, field.bottom + EDGE + bar)
+    val card = Card(Box(GAP, top, GAP + cardW, barBox.bottom), null, field, barBox)
+    val gl = card.box.right + GAP * 1.5f
+    val cw = (w - GAP - gl - GAP * (cols - 1)) / cols
+    val rh = (bottom - top - GAP * (rows - 1)) / rows
+    val grid = (0 until rows * cols).map { i ->
+      val r = i / cols
+      val k = i % cols
+      Box(gl + k * (cw + GAP), top + r * (rh + GAP), gl + k * (cw + GAP) + cw, top + r * (rh + GAP) + rh)
+    }
+    val kw = (w - GAP * (keys + 1)) / keys
+    val keyBoxes = (0 until keys).map { i -> Box(GAP + i * (kw + GAP), keysTop, GAP + i * (kw + GAP) + kw, keysBottom) }
+    return LineLayout(title, card, grid, keyBoxes)
+  }
 
   const val GAP = 20f
   /** The black edge between a card's parts and round it, as the game's. */
@@ -42,6 +74,8 @@ object PageLayout {
   /** The page for [cards] cards (3, or 1 for the formation card; [arrows] with it) and [keys] keys. */
   fun of(w: Float, h: Float, cards: Int, arrows: Boolean, keys: Int): Layout {
     val title = Box(0f, 0f, w, h * TITLE)
+    /* FLIP at the title band's right, where the game shows its own */
+    val flip = Box(w - GAP - 190f, title.top + 20f, w - GAP, title.bottom - 20f)
     val top = title.bottom + EDGE + GAP
     val keysBottom = h - GAP
     val keysTop = keysBottom - h * KEYS
@@ -55,7 +89,7 @@ object PageLayout {
       val bar = Box(l, bottom - FORMATION_BAR, r, bottom)
       val field = Box(l, top, r, bar.top - EDGE)
       val arrowBoxes = if (arrows) listOf(Box(GAP, top, l - GAP, bottom), Box(r + GAP, top, w - GAP, bottom)) else emptyList()
-      return Layout(title, listOf(Card(box, null, field, bar)), arrowBoxes, keyBoxes)
+      return Layout(title, listOf(Card(box, null, field, bar)), arrowBoxes, keyBoxes, flip)
     }
     val cw = (w - GAP * (cards + 1)) / cards
     val height = bottom - top
@@ -72,6 +106,6 @@ object PageLayout {
       val bar = Box(l, field.bottom + EDGE, r, bottom)
       Card(Box(l, top, r, bottom), strip, field, bar)
     }
-    return Layout(title, cardBoxes, emptyList(), keyBoxes)
+    return Layout(title, cardBoxes, emptyList(), keyBoxes, flip)
   }
 }

@@ -61,6 +61,7 @@ EXPORT JNIEXPORT jboolean JNICALL Java_com_rfandango_haku_1x_ds_DsNative_nativeP
     for (jsize i = 0; i < n; i++) {
         st[i].buttons = (uint16_t)v[2 * i];
         st[i].analog = (uint8_t)(v[2 * i] >> 16);
+        st[i].sticks = (uint8_t)((uint32_t)v[2 * i] >> 24);
         st[i].down = (uint8_t)v[2 * i + 1];
         st[i].up = (uint8_t)(v[2 * i + 1] >> 8);
     }

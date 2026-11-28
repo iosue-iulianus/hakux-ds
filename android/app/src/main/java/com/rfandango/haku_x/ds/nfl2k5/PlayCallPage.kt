@@ -26,7 +26,15 @@ import com.rfandango.haku_x.ds.Pad
 class PlayCallPage(context: Context) {
 
   /** A card is a formation or a play; a key moves around the screen. */
-  class Target(val name: String, val buttons: Int, val parts: PageLayout.Card? = null) {
+  class Target(
+    val name: String,
+    val buttons: Int,
+    val parts: PageLayout.Card? = null,
+    /** presses in sequence instead of [buttons] (the line page's actions) */
+    val steps: List<Pad.Step>? = null,
+    /** the line page: a receiver to pick for a hot route or a block (no press) */
+    val select: PlayCall.Button? = null,
+  ) {
     val rect = RectF()
     val card: Boolean get() = parts != null
   }
@@ -40,6 +48,7 @@ class PlayCallPage(context: Context) {
     val PRESSED = Color.rgb(0x60, 0x6C, 0x88)
     val BOX = Color.rgb(87, 87, 87) /* the play art's linemen and quarterback */
     val GOLD = Color.rgb(0xD7, 0xBF, 0x4F) /* the key player strip's lettering */
+    val SLATE_TEXT = Color.rgb(0x80, 0x88, 0x94) /* a key with nothing to do yet */
     /* the stadium's turf under the play art: its two greens and its grey lines, sampled from the game's cards */
     val TURF_LIGHT = Color.rgb(54, 76, 30)
     val TURF_DARK = Color.rgb(39, 59, 14)
@@ -112,6 +121,8 @@ class PlayCallPage(context: Context) {
       listOf(Target("Page up", Pad.UP), Target("Pick", Pad.A), Target("Page down", Pad.DOWN))
     else listOf(Target("Page up", Pad.UP), Target("Back", Pad.Y), Target("Page down", Pad.DOWN))
     keys.forEachIndexed { i, k -> set(k.rect, page.keys[i]) }
+    /* FLIP (Black), as the game's play-call screen offers it */
+    if (s.screen != PlayCall.Screen.PACKAGES) t += Target("FLIP", Pad.BLACK).also { set(it.rect, page.flip) }
     titleBottom = page.title.bottom
     targets = t + keys
   }
@@ -145,11 +156,121 @@ class PlayCallPage(context: Context) {
     /* the page, as the game shows it: PAGE n and a pip a page */
     val pageText = "PAGE %d".format(s.page + 1)
     text(c, pageText, 40f + width(pageText, 1.1f) / 2f, titleY, 1.1f, Color.WHITE, w * 0.2f)
-    if (s.pages > 1) pips(c, s.page, s.pages, w - 30f, titleY, minOf(22f, w * 0.26f / (s.pages * 1.45f)), alignRight = true)
+    /* the pips beside it (FLIP takes the band's right) */
+    if (s.pages > 1) {
+      val size = minOf(22f, w * 0.2f / (s.pages * 1.45f))
+      val total = s.pages * size + (s.pages - 1) * size * 0.45f
+      pips(c, s.page, s.pages, 40f + width(pageText, 1.1f) + 30f + total / 2f, titleY, size, alignRight = false)
+    }
 
     for (t in targets) {
       val down = t === pressed
       if (t.card) drawCard(c, s, t, down) else drawKey(c, t, down)
+    }
+  }
+
+  /* ---- the line page: before the snap, the game's own adjustments as taps ([PreSnap]) ---- */
+
+  /** The receiver picked for a hot route or a block (the line page, offense). */
+  var selected: PlayCall.Button? = null
+  private var lineShown: PlayCall.Line? = null
+  private var lineSelected: PlayCall.Button? = null
+  private var lineTargets: List<Target> = emptyList()
+  private var lineCard: PageLayout.Card? = null
+
+  /** The line's state as a plays card, to draw its field with the cards' own code. */
+  private fun lineState(l: PlayCall.Line) = PlayCall.State(
+    team = l.team, screen = PlayCall.Screen.PLAYS, page = 0, pages = 1, depth = 1, sub = 0, subs = 1,
+    formation = l.formation, items = listOf(l.call ?: ""), spots = l.spots,
+    runs = listOf(l.play?.run == true), plays = listOf(l.play), players = l.players, flipped = l.flipped,
+  )
+
+  private fun layoutLine(l: PlayCall.Line) {
+    if (l == lineShown && selected == lineSelected) return
+    lineShown = l
+    lineSelected = selected
+    val t = ArrayList<Target>()
+    val audibles = (0 until 3).map { i ->
+      val name = l.audibles.getOrNull(i)?.takeIf { it.isNotEmpty() } ?: "Audible"
+      Target(name, 0, steps = PreSnap.audible(i))
+    }
+    if (!l.defense) {
+      val page = PageLayout.line(w, h, rows = 5, cols = 3, keys = 2)
+      lineCard = page.card
+      /* the receivers to pick, then the routes and the block for him */
+      val receivers = l.spots.orEmpty().filter { it.button != null }.sortedBy { PreSnap.button(it.button!!) }
+      val buttons = listOf(PlayCall.Button.A, PlayCall.Button.B, PlayCall.Button.X, PlayCall.Button.Y, PlayCall.Button.L)
+      val sel = selected
+      val spot = receivers.firstOrNull { it.button == sel }
+      /* the stick's left and right as the game sees them: mirrored with the play */
+      val x = spot?.let { if (l.flipped) -it.x else it.x } ?: 0
+      val routes = PreSnap.Route.values().map { r ->
+        Target(r.label, 0, steps = sel?.let { PreSnap.hotRoute(it, x, r) } ?: emptyList())
+      }
+      val pick = buttons.map { b -> Target(b.name, 0, select = b) }
+      /* the receivers to pick (A B X / Y L) and his block, then his eight routes */
+      val cells = pick + listOf(Target("Pass block", 0, steps = sel?.let { PreSnap.passBlock(it) } ?: emptyList())) + routes
+      cells.take(page.grid.size).forEachIndexed { i, c -> set(c.rect, page.grid[i]); t += c }
+      val keys = listOf(Target("Flip play", 0, steps = PreSnap.flipPlay), Target("Flip routes", 0, steps = PreSnap.flipRoutes))
+      keys.forEachIndexed { i, k -> set(k.rect, page.keys[i]); t += k }
+      /* the audibles on the card's bar, three across */
+      val bar = page.card.bar
+      val aw = bar.width / 3f
+      audibles.forEachIndexed { i, a -> a.rect.set(bar.left + i * aw, bar.top, bar.left + (i + 1) * aw - 6f, bar.bottom); t += a }
+    } else {
+      val page = PageLayout.line(w, h, rows = 3, cols = 4, keys = 3)
+      lineCard = page.card
+      val rows = listOf(
+        PreSnap.Shift.values().map { s -> Target("Line " + s.label, 0, steps = PreSnap.line(s)) },
+        PreSnap.Shift.values().map { s -> Target("LB " + (if (s == PreSnap.Shift.PINCH) "In" else s.label), 0, steps = PreSnap.linebackers(s)) },
+        PreSnap.Cover.values().map { c -> Target("DB " + c.label, 0, steps = PreSnap.backs(c)) },
+      ).flatten()
+      rows.forEachIndexed { i, c -> set(c.rect, page.grid[i]); t += c }
+      audibles.forEachIndexed { i, a -> set(a.rect, page.keys[i]); t += a }
+    }
+    titleBottom = PageLayout.TITLE * h
+    lineTargets = t
+  }
+
+  fun hitLine(l: PlayCall.Line, x: Float, y: Float): Target? {
+    layoutLine(l)
+    return lineTargets.firstOrNull { it.rect.contains(x, y) }
+  }
+
+  fun drawLine(c: Canvas, l: PlayCall.Line) {
+    layoutLine(l)
+    c.drawColor(PAGE)
+    fill.color = NAVY
+    c.drawRect(0f, 0f, w, titleBottom, fill)
+    fill.color = Color.BLACK
+    c.drawRect(0f, titleBottom, w, titleBottom + PageLayout.EDGE, fill)
+    val title = if (l.defense) "DEFENSIVE ADJUSTMENTS" else "HOT ROUTES"
+    text(c, title, w / 2f, titleBottom / 2f, 1.8f, Color.WHITE, w * 0.6f)
+    val card = lineCard ?: return
+    val e = PageLayout.EDGE
+    fill.color = Color.BLACK
+    c.drawRect(card.box.left - e, card.box.top - e, card.box.right + e, card.box.bottom + e, fill)
+    drawField(c, lineState(l), rect(card.field), 0)
+    if (l.defense) {
+      /* the call in effect on the card's bar (the offense's bar holds its audibles) */
+      fill.color = NAVY
+      c.drawRect(rect(card.bar), fill)
+      text(c, l.call ?: "", card.bar.centerX, card.bar.centerY, 1.4f, Color.WHITE, card.bar.width - 30f)
+    }
+    for (t in lineTargets) {
+      val down = t === pressed
+      val picked = t.select != null && t.select == selected
+      fill.color = if (down || picked) PRESSED else if (t.select != null) NAVY else SLATE
+      c.drawRect(t.rect, fill)
+      c.drawRect(t.rect, outline)
+      val icon = t.select?.let { buttonIcon(it) }
+      if (icon != null) {
+        val k = minOf(t.rect.height(), t.rect.width()) * 0.8f
+        c.drawBitmap(icon, null, RectF(t.rect.centerX() - k / 2f, t.rect.centerY() - k / 2f, t.rect.centerX() + k / 2f, t.rect.centerY() + k / 2f), image)
+      } else {
+        val dim = t.steps?.isEmpty() == true /* a route with no receiver picked */
+        wrapped(c, t.name, t.rect, 1.15f, if (dim) SLATE_TEXT else Color.WHITE)
+      }
     }
   }
 
@@ -318,8 +439,10 @@ class PlayCallPage(context: Context) {
     drawTurf(c, r, f, ox, oy)
     if (spots != null) {
       val play = if (s.screen == PlayCall.Screen.PLAYS) s.plays?.getOrNull(card) else null
-      if (play != null) drawArt(c, r, f, PlayArt.of(spots, play, defense), ox, oy)
-      drawPlayers(c, s, r, f, spots, defense, ox, oy, card)
+      /* a flipped play: its art and its players mirrored across, as the game draws it */
+      val art = play?.let { PlayArt.of(spots, it, defense) }?.let { if (s.flipped) it.mirrored() else it }
+      if (art != null) drawArt(c, r, f, art, ox, oy)
+      drawPlayers(c, s, r, f, if (s.flipped) spots.map { it.copy(x = -it.x) } else spots, defense, ox, oy, card)
     }
     c.restore()
   }

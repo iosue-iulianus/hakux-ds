@@ -44,6 +44,7 @@ class PagePresentation(context: Context, display: Display) : Presentation(contex
   /* the game's activity (this Presentation's own context is the display's) */
   private val activity = context
   private var nfl2k5 = false
+  private var lastTeam = 0
   private var artShown = false
 
   /** NFL 2K5's play-call screen, looked at 10 times a second (a few reads). */
@@ -55,6 +56,13 @@ class PagePresentation(context: Context, display: Display) : Presentation(contex
         if (s != view.playCall) {
           DsLog.i("play call: ${s ?: "none"}")
           view.playCall = s
+        }
+        /* at the line before the snap: the side that last called a play (the player's, in a game) */
+        if (s != null) lastTeam = s.team
+        val line = if (s == null) PlayCall.readLine(m, lastTeam) else null
+        if (line != view.line) {
+          if (line?.call != view.line?.call) DsLog.i("at the line: ${line?.call ?: "none"}")
+          view.line = line
         }
         /* the game's lettering and sprites arrive from the disc once: redraw with them */
         if (!artShown && GameArt.font != null && GameArt.icons != null) {
@@ -187,6 +195,17 @@ private class PageView(
       }
     }
 
+  /** The line before the snap (no play-call screen up): the page offers the game's adjustments. */
+  var line: PlayCall.Line? = null
+    set(v) {
+      if (v?.call != field?.call || v?.defense != field?.defense) playPage.selected = null
+      if (v != field) {
+        field = v
+        playPage.pressed = null
+        invalidate()
+      }
+    }
+
   /** The game's play-call screen when one is up: the page shows it instead of the tests. */
   var playCall: PlayCall.State? = null
     set(v) {
@@ -255,6 +274,10 @@ private class PageView(
       if (touchX >= 0f) canvas.drawCircle(touchX, touchY, 48f, ring)
       return
     }
+    line?.let {
+      playPage.drawLine(canvas, it)
+      return
+    }
     canvas.drawColor(Color.rgb(0x10, 0x10, 0x14))
     val cx = width / 2f
     canvas.drawText("hakuX DS", cx, height * 0.25f, title)
@@ -282,10 +305,22 @@ private class PageView(
       )
     }
     val call = playCall
+    val atLine = line
     when (a) {
       MotionEvent.ACTION_DOWN -> if (call != null) {
         playPage.pressed = playPage.hit(call, e.x, e.y)
         playPage.pressed?.let { onPress(it.name, it.buttons) }
+      } else if (atLine != null) {
+        val t = playPage.hitLine(atLine, e.x, e.y)
+        playPage.pressed = t
+        when {
+          t == null -> {}
+          t.select != null -> playPage.selected = t.select
+          !t.steps.isNullOrEmpty() -> {
+            val ok = Pad.press(*t.steps.toTypedArray())
+            DsLog.i("line: ${t.name}: ${if (ok) "queued" else "queue full"}")
+          }
+        }
       } else {
         pressed = buttons.firstOrNull { it.rect.contains(e.x, e.y) }
         pressed?.let { onPress(it.name, it.buttons) }

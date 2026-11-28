@@ -108,6 +108,37 @@ class PlayCallReadTest {
   }
 
   @Test
+  fun aFlippedPlay() {
+    val ram = guest(screen = 1, items = listOf(records, records + 0x60, records + 0xC0))
+    for (k in 0 until 3) play(ram, records + 0x60 * k, "Play $k", run = false)
+    ram.u32(0xB70B4C + 0x30, formation(ram, book + 0x134 + 0xB4 * 10, "I Pro"))
+    assertEquals(false, PlayCall.read(ram.memory())!!.flipped)
+    ram.u8(0xB70B4C + 0x18, 1)
+    assertEquals(true, PlayCall.read(ram.memory())!!.flipped)
+  }
+
+  @Test
+  fun theCallAtTheLine() {
+    // the game at the line (phase 2): team 0's formation, play and audibles in its calls block
+    val ram = GuestRam()
+    ram.u32(0xA8BE00, 0)
+    ram.u32(0xB65C20, 2)
+    val form = formation(ram, book + 0x134, "I Pro")
+    val calls = 0xAABCD0
+    ram.u32(calls + 0x18, form)
+    ram.u32(calls + 0x1C, play(ram, records, "Weak Iso", run = true))
+    listOf("90 Double Out", "Weak Iso", "50 X/Z Verticals").forEachIndexed { k, n -> ram.u32(calls + 0x84 + 12 * k, play(ram, records + 0x60 * (k + 1), n, run = false)) }
+    val l = PlayCall.readLine(ram.memory(), 0)!!
+    assertEquals("I Pro", l.formation)
+    assertEquals("Weak Iso", l.call)
+    assertEquals(false, l.defense)
+    assertEquals(listOf("90 Double Out", "Weak Iso", "50 X/Z Verticals"), l.audibles)
+    assertEquals(true, l.play!!.run)
+    ram.u32(0xB65C20, 1)
+    assertNull("not at the line", PlayCall.readLine(ram.memory(), 0))
+  }
+
+  @Test
   fun aFormationAlone() {
     val rec = book + 0x134
     val ram = guest(screen = 0, items = listOf(rec))

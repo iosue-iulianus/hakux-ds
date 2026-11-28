@@ -64,7 +64,14 @@ object PlayArt {
   /** A zone: its centre and half sizes, and the defender's place it belongs to. */
   data class Zone(val x: Float, val y: Float, val rx: Float, val ry: Float, val place: Int)
 
-  data class Art(val strokes: List<Stroke>, val zones: List<Zone>, val key: Int?)
+  data class Art(val strokes: List<Stroke>, val zones: List<Zone>, val key: Int?) {
+    /** The art of the flipped play: mirrored across. */
+    fun mirrored(): Art = Art(
+      strokes.map { st -> st.copy(points = st.points.map { (x, y) -> -x to y }) },
+      zones.map { it.copy(x = -it.x) },
+      key,
+    )
+  }
 
   /** The key player's place: the pass's target (op 0x06), else the carrier of the handoff (op 0x13). */
   fun key(play: Play): Int? {

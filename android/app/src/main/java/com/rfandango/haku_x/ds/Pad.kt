@@ -26,6 +26,16 @@ object Pad {
   const val LT = 1 shl 22
   const val RT = 1 shl 23
 
+  /* the sticks, held fully with a step's buttons (NcDsStep.sticks): the right stick's x and y, then the left's */
+  const val RS_RIGHT = 1 shl 24
+  const val RS_LEFT = 2 shl 24
+  const val RS_UP = 1 shl 26
+  const val RS_DOWN = 2 shl 26
+  const val LS_RIGHT = 1 shl 28
+  const val LS_LEFT = 2 shl 28
+  const val LS_UP = 1 shl 30
+  const val LS_DOWN = 2 shl 30
+
   /** Frames a press is held and let go by default: about 50 ms each at 60 fps. */
   const val DOWN_FRAMES = 3
   const val UP_FRAMES = 3

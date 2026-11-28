@@ -108,6 +108,11 @@ void nc_ds_pad(unsigned player, NcPadState *p)
                         p->analog[b] = 0xff;
                     }
                 }
+                int16_t *axes[4] = {&p->rx, &p->ry, &p->lx, &p->ly};
+                for (unsigned a = 0; a < 4; a++) {
+                    const unsigned v = (st->sticks >> (2 * a)) & 3u;
+                    *axes[a] = v == 1 ? 32767 : v == 2 ? -32767 : 0;
+                }
             }
         } else {
             g_started = false;

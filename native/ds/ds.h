@@ -30,6 +30,10 @@ typedef struct NcDsStep {
     uint16_t buttons;
     uint8_t analog;
     uint8_t down, up;
+    /* the sticks, held fully while the step's buttons are: two bits each,
+     * 1 positive, 2 negative (XInput's: x right, y up), from bit 0 the
+     * right stick's x and y, then the left stick's */
+    uint8_t sticks;
 } NcDsStep;
 
 #define NC_DS_QUEUE 64
