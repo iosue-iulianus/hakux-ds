@@ -3,10 +3,13 @@ package com.rfandango.haku_x.ds.nfl2k5
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.RectF
+import android.graphics.Shader
 import com.rfandango.haku_x.ds.DsLog
 import com.rfandango.haku_x.ds.Pad
 
@@ -14,16 +17,18 @@ import com.rfandango.haku_x.ds.Pad
  * The play-call page on the second screen: what the game's play-call screen
  * offers now, each a tap that presses the game's own button for it.
  *
- * - formations: the formation on show (tap: A, pick it), arrows for the
- *   page (up, down) and the formation within it (left, right)
- * - plays (and the defense's coverage): the three plays, X, A and B, a tap
- *   each; keys for the page, Back (Y) to the formations
+ * - packages and plays (the defense's line call and coverage too): three
+ *   cards, X, A and B, a tap each; keys for the page, Back (Y) a level up
+ * - a formation: the one on show (tap: A, pick it), pips and arrows for the
+ *   formation within the page (left, right), keys for the page
  *
  * In the game's own look: its flat colours (sampled from its play-call
  * screen), its lettering and sprites read from the player's disc
- * ([GameArt]; Android's own until they have loaded), the owner's grass and
- * tap glow (assets/ds/). Each card draws its formation as the game's play
- * art does; routes still to come.
+ * ([GameArt]; Android's own until they have loaded), the owner's grass
+ * (assets/ds/; its glow.png waits for the game's cursor, to mark the card A
+ * would pick: a tap acts at once, too soon for a glow to be seen). Each
+ * card draws its formation as the game's play art does; routes still to
+ * come.
  */
 class PlayCallPage(context: Context) {
 
@@ -38,15 +43,17 @@ class PlayCallPage(context: Context) {
     val NAVY = Color.rgb(0x21, 0x21, 0x57)
     val MAROON = Color.rgb(0x57, 0x21, 0x21)
     val SLATE = Color.rgb(0x39, 0x40, 0x4A)
-    val YELLOW = Color.rgb(0xE8, 0xC8, 0x48)
     val LINE = Color.argb(0x90, 0xD8, 0xD8, 0xC8)
 
     const val YARD = 91.44f /* cm */
+    const val GRASS_BAND = 128f /* the grass asset: four bands of this height, each drawn as 5 yards */
     const val HASH = 282f /* cm either side of the ball */
   }
 
   private val grass: Bitmap? = asset(context, "ds/grass.jpg")
-  private val glow: Bitmap? = asset(context, "ds/glow.png")
+  private val grassShader = grass?.let { BitmapShader(it, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT) }
+  private val grassPaint = Paint(Paint.FILTER_BITMAP_FLAG).apply { shader = grassShader }
+  private val grassMatrix = Matrix()
 
   private fun asset(context: Context, name: String): Bitmap? = try {
     context.assets.open(name).use { BitmapFactory.decodeStream(it) }
@@ -68,6 +75,11 @@ class PlayCallPage(context: Context) {
     color = Color.BLACK
     style = Paint.Style.STROKE
     strokeWidth = 6f
+  }
+  private val pipEdge = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    color = Color.BLACK
+    style = Paint.Style.STROKE
+    strokeWidth = 3f
   }
   private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
     color = LINE
@@ -115,7 +127,7 @@ class PlayCallPage(context: Context) {
         }
       }
     }
-    val keys = if (s.screen == PlayCall.Screen.FORMATIONS)
+    val keys = if (s.depth == 0 && s.screen == PlayCall.Screen.FORMATIONS)
       listOf(Target("Page up", Pad.UP), Target("Pick", Pad.A), Target("Page down", Pad.DOWN))
     else listOf(Target("Page up", Pad.UP), Target("Back", Pad.Y), Target("Page down", Pad.DOWN))
     val kw = (w - gap * (keys.size + 1)) / keys.size
@@ -140,22 +152,19 @@ class PlayCallPage(context: Context) {
     fill.color = Color.BLACK
     c.drawRect(0f, h * 0.12f, w, h * 0.12f + 5f, fill)
     val title = when (s.screen) {
+      PlayCall.Screen.PACKAGES -> "PACKAGE"
       PlayCall.Screen.FORMATIONS -> "FORMATION"
       PlayCall.Screen.PLAYS -> (s.formation ?: "PLAYS").uppercase()
-      PlayCall.Screen.COVERAGE -> (s.formation ?: "").uppercase() + " COVERAGE"
     }
-    text(c, title, w / 2f, h * 0.06f, 2.0f, Color.WHITE, w * 0.62f)
-    val pageText = "PAGE %d / %d".format(s.page + 1, s.pages)
-    text(c, pageText, w - 40f - width(pageText, 1.1f) / 2f, h * 0.06f, 1.1f, Color.WHITE, w * 0.2f)
+    text(c, title, w / 2f, h * 0.06f, 2.0f, Color.WHITE, w * 0.4f)
+    /* the page, as the game shows it: PAGE n and a pip a page */
+    val pageText = "PAGE %d".format(s.page + 1)
+    text(c, pageText, 40f + width(pageText, 1.1f) / 2f, h * 0.06f, 1.1f, Color.WHITE, w * 0.2f)
+    if (s.pages > 1) pips(c, s.page, s.pages, w - 30f, h * 0.06f, minOf(22f, w * 0.26f / (s.pages * 1.45f)), alignRight = true)
 
     for (t in targets) {
       val down = t === pressed
       if (t.card) drawCard(c, s, t, down) else drawKey(c, t, down)
-      if (down) glow?.let { g ->
-        val r = RectF(t.rect)
-        r.inset(-26f, -26f)
-        c.drawBitmap(g, null, r, image)
-      }
     }
   }
 
@@ -163,17 +172,16 @@ class PlayCallPage(context: Context) {
     val r = t.rect
     fill.color = Color.BLACK
     c.drawRect(r.left - 5f, r.top - 5f, r.right + 5f, r.bottom + 5f, fill)
-    val bar = if (s.screen == PlayCall.Screen.FORMATIONS) 110f else 130f
+    val bar = if (s.screen == PlayCall.Screen.FORMATIONS) 120f else 130f
     drawField(c, s, RectF(r.left, r.top, r.right, r.bottom - bar - 5f))
     val label = RectF(r.left, r.bottom - bar, r.right, r.bottom)
     fill.color = if (down) MAROON else NAVY
     c.drawRect(label, fill)
     if (s.screen == PlayCall.Screen.FORMATIONS) {
-      text(c, t.name, label.centerX(), label.centerY() - 4f, 1.6f, Color.WHITE, label.width() - 40f)
-      if (s.subs > 1) {
-        val n = "%d of %d".format(s.sub + 1, s.subs)
-        text(c, n, label.right - 30f - width(n, 0.8f) / 2f, label.bottom - 20f, 0.8f, YELLOW, 200f)
-      }
+      val nameY = if (s.subs > 1) label.top + 44f else label.centerY() - 4f
+      text(c, t.name, label.centerX(), nameY, 1.6f, Color.WHITE, label.width() - 40f)
+      /* the formations of this page, a pip each, as the game's pips */
+      if (s.subs > 1) pips(c, s.sub, s.subs, label.centerX(), label.bottom - 28f, 26f, alignRight = false)
     } else {
       val orb = 78f
       val icon = GameArt.icons?.get(
@@ -198,6 +206,20 @@ class PlayCallPage(context: Context) {
     }
   }
 
+  /** n pips, the current one lit; centred on cx (or ending at cx), on the line cy. */
+  private fun pips(c: Canvas, current: Int, n: Int, cx: Float, cy: Float, size: Float, alignRight: Boolean) {
+    val gap = size * 0.45f
+    val total = n * size + (n - 1) * gap
+    var x = if (alignRight) cx - total else cx - total / 2f
+    for (i in 0 until n) {
+      val r = RectF(x, cy - size / 2f, x + size, cy + size / 2f)
+      fill.color = if (i == current) Color.WHITE else SLATE
+      c.drawRect(r, fill)
+      c.drawRect(r, pipEdge)
+      x += size + gap
+    }
+  }
+
   private fun drawKey(c: Canvas, t: Target, down: Boolean) {
     fill.color = if (down) NAVY else SLATE
     c.drawRect(t.rect, fill)
@@ -216,18 +238,30 @@ class PlayCallPage(context: Context) {
   private fun drawField(c: Canvas, s: PlayCall.State, r: RectF) {
     c.save()
     c.clipRect(r)
-    grass?.let { c.drawBitmap(it, null, r, image) } ?: run {
-      fill.color = Color.rgb(0x2A, 0x3F, 0x12)
-      c.drawRect(r, fill)
-    }
     val spots = s.spots
     val defense = spots != null && spots.all { it.y >= 0 }
-    val ahead = if (defense) 16f else 10f
+    /* the offense's formation card as the game's: the line near the top, the backfield below */
+    val ahead = when {
+      defense -> 16f
+      s.screen == PlayCall.Screen.FORMATIONS -> 2.5f
+      else -> 10f
+    }
     val behind = if (defense) 3f else 9f
     val sy = r.height() / ((ahead + behind) * YARD)
     val sx = minOf(sy / 0.6f, r.width() / 2400f)
     val ox = r.centerX()
     val oy = r.top + ahead * YARD * sy
+    /* the grass, its mowing bands on the 5-yard lines (a band edge on the line of scrimmage) */
+    if (grassShader != null) {
+      val k = 5f * YARD * sy / GRASS_BAND
+      grassMatrix.setScale(k, k)
+      grassMatrix.postTranslate(r.left, oy)
+      grassShader.setLocalMatrix(grassMatrix)
+      c.drawRect(r, grassPaint)
+    } else {
+      fill.color = Color.rgb(0x2A, 0x3F, 0x12)
+      c.drawRect(r, fill)
+    }
     var yd = -behind.toInt()
     while (yd <= ahead) {
       val y = oy - yd * YARD * sy
@@ -237,7 +271,7 @@ class PlayCallPage(context: Context) {
     }
     c.drawLine(r.left, oy, r.right, oy, scrimmage)
     if (spots != null) {
-      val size = if (s.screen == PlayCall.Screen.FORMATIONS) 34f else 24f
+      val size = if (s.screen == PlayCall.Screen.FORMATIONS) 46f else 32f
       val icons = GameArt.icons
       for (p in spots) {
         val px = (ox + p.x * sx).coerceIn(r.left + size / 2f, r.right - size / 2f)
@@ -247,7 +281,9 @@ class PlayCallPage(context: Context) {
           p.slot in 1..5 -> GameArt.Icon.SQUARE
           else -> GameArt.Icon.RING
         }
-        val dst = RectF(px - size / 2f, py - size / 2f, px + size / 2f, py + size / 2f)
+        /* the square fills less of its sprite than the ring and the x do */
+        val half = if (icon == GameArt.Icon.SQUARE) size else size / 2f
+        val dst = RectF(px - half, py - half, px + half, py + half)
         val bmp = icons?.get(icon)
         if (bmp != null) c.drawBitmap(bmp, null, dst, image) else {
           fill.color = Color.WHITE

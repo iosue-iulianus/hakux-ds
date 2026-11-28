@@ -11,11 +11,17 @@ import com.rfandango.haku_x.ds.GameMemory
  * two play-callers, one per team, [TEAM] bytes apart; each shows its
  * screens to its own controller.
  *
- * - formations: one formation at a time; up and down change the page, left
- *   and right the formation within it (a page can hold several), A picks it
+ * The screens stack: the game's screen number (+0 of [SCREEN]) is how deep
+ * the player is, which depends on the way in (Practice opens on the
+ * formations; a game's offense on its personnel packages first). What a
+ * screen holds tells it apart:
+ *
+ * - packages: three a page (X, A, B), at the top of the offense's stack
+ * - a formation: one at a time; up and down change the page, left and right
+ *   the formation within it (a page can hold several), A picks it
  * - plays: three a page, on X, A and B (one press each); up and down change
- *   the page, Y goes back to the formations
- * - the defense calls in two steps: a line call (plays), then its coverage
+ *   the page, Y goes back a level. The defense calls in two steps: a line
+ *   call, then its coverage; both are plays here
  */
 object PlayCall {
   const val TITLE_ID = 0x53450030
@@ -39,7 +45,7 @@ object PlayCall {
   private const val FORMATION = 0xB4
   private const val MAX_FORMATIONS = 64
 
-  enum class Screen { FORMATIONS, PLAYS, COVERAGE }
+  enum class Screen { PACKAGES, FORMATIONS, PLAYS }
 
   /**
    * A player's place in the formation, in the game's centimetres: x across
@@ -55,6 +61,8 @@ object PlayCall {
     /** 0-based, of [pages] */
     val page: Int,
     val pages: Int,
+    /** how deep in the game's stack of screens (0 the first) */
+    val depth: Int,
     /** the formation within the page (formations screen), 0-based, of [subs] */
     val sub: Int,
     val subs: Int,
@@ -79,25 +87,30 @@ object PlayCall {
     val caller = CALLER + o
     val book = m.u32(caller)
     if (book == 0 || m.phys(book + 0xC) < 0 || m.u32(book + 0xC) != PLAYBOOK_TAG) return null
-    val screen = when (m.u32(SCREEN + o)) {
-      0 -> Screen.FORMATIONS
-      1 -> Screen.PLAYS
-      2 -> Screen.COVERAGE
-      else -> return null
-    }
+    val depth = m.u32(SCREEN + o)
+    if (depth !in 0..3) return null
     val count = m.u32(COUNT + o)
-    if (count !in 1..3) return null
+    if (count != 1 && count != 3) return null
+    val screen = when {
+      count == 1 -> Screen.FORMATIONS
+      depth == 0 -> Screen.PACKAGES
+      else -> Screen.PLAYS
+    }
     val items = (0 until count).map { name(m, m.u32(ITEMS + o + ITEM * it)) ?: return null }
-    val record = if (screen == Screen.FORMATIONS) formationRecord(m, book, m.u32(ITEMS + o), items[0])
-    else m.u32(caller + 0x30)
+    val record = when (screen) {
+      Screen.FORMATIONS -> formationRecord(m, book, m.u32(ITEMS + o), items[0])
+      Screen.PLAYS -> m.u32(caller + 0x30)
+      Screen.PACKAGES -> 0
+    }
     return State(
       team = team,
       screen = screen,
+      depth = depth,
       page = m.u8(caller + 0x10),
       pages = m.u8(caller + 0x11) + 1,
       sub = if (screen == Screen.FORMATIONS) m.u8(caller + 0x12) else 0,
       subs = if (screen == Screen.FORMATIONS) m.u8(caller + 0x13) + 1 else 1,
-      formation = if (screen == Screen.FORMATIONS) null else name(m, m.u32(caller + 0x30)),
+      formation = if (screen == Screen.PLAYS) name(m, m.u32(caller + 0x30)) else null,
       items = items,
       spots = spots(m, record),
     )
