@@ -315,8 +315,15 @@ class PlayCallPage(context: Context) {
       PlayCall.Screen.FORMATIONS -> if (s.favorites) "FAVORITES" else "FORMATION"
       PlayCall.Screen.PLAYS -> if (s.favorites) "FAVORITES" else (s.formation ?: "PLAYS").uppercase()
     }
-    val titleY = titleBottom / 2f
-    text(c, title, w / 2f, titleY, 2.0f, Color.WHITE, w * 0.4f)
+    /* on defense, the offense's package under the title (the game's OFFENSE CHOSE box, NFL-19) */
+    val opp = s.opponent
+    val titleY = if (opp != null) titleBottom * 0.38f else titleBottom / 2f
+    text(c, title, w / 2f, titleY, if (opp != null) 1.5f else 2.0f, Color.WHITE, w * 0.4f)
+    if (opp != null) {
+      val (name, n) = opp
+      val line = "vs %s   %d TE  %d RB  %d WR".format(name.uppercase(), n[0], n[1], n[2])
+      text(c, line, w / 2f, titleBottom * 0.78f, 1.1f, GOLD, w * 0.55f)
+    }
     /* the page, as the game shows it: PAGE n and a pip a page */
     val pageText = "PAGE %d".format(s.page + 1)
     if (!s.audible) text(c, pageText, 40f + width(pageText, 1.1f) / 2f, titleY, 1.1f, Color.WHITE, w * 0.2f)

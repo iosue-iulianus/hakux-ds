@@ -113,6 +113,8 @@ object PlayCall {
     val direction: Int = -1,
     /** the ball's spot across the field, cm from its middle (a hash: about 282 either way): where the turf's middle is */
     val ballX: Float? = null,
+    /** on defense: the package the offense chose (the game's OFFENSE CHOSE box): its name, then TE, RB, WR */
+    val opponent: Pair<String, IntArray>? = null,
     /** the stadium and the teams' packs the game loaded: its end zones' art ([EndZones]) */
     val field: EndZones.Field? = null,
   ) {
@@ -122,6 +124,7 @@ object PlayCall {
         items == other.items && spots == other.spots &&
         personnel?.map { it.toList() } == other.personnel?.map { it.toList() } && runs == other.runs &&
         plays == other.plays && players == other.players && flipped == other.flipped &&
+        opponent?.first == other.opponent?.first && opponent?.second?.toList() == other.opponent?.second?.toList() &&
         cardSpots == other.cardSpots && cardFormations == other.cardFormations && audible == other.audible && ballZ == other.ballZ && direction == other.direction && ballX == other.ballX &&
         field == other.field
 
@@ -198,6 +201,7 @@ object PlayCall {
       ballZ = ball(m),
       ballX = ballAcross(m),
       direction = direction(m),
+      opponent = if (team == 1) chosen(m, 0) else null,
       field = field(m),
     )
   }
@@ -377,6 +381,21 @@ object PlayCall {
   }
 
   private const val MAX_NODES = 40
+
+  /**
+   * The personnel package caller [team] chose (its calls' +0x14, as at the
+   * line: on defense the offense's, shown by the game in its OFFENSE CHOSE
+   * box), its name and counts; null before it chose. `unverified` during
+   * play calling (seen at the line on the PC): logged on the Duo.
+   */
+  private fun chosen(m: GameMemory, team: Int): Pair<String, IntArray>? {
+    val at = CALLS + CALLS_TEAM * team + 0x14
+    if (m.phys(at) < 0) return null
+    val rec = m.u32(at)
+    if (rec == 0 || m.phys(rec) < 0) return null
+    val name = name(m, rec) ?: return null
+    return name to personnel(m, rec)
+  }
 
   /**
    * A personnel package's counts (tight ends, running backs, wide receivers)

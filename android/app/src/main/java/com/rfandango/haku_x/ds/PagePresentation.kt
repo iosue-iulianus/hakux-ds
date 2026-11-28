@@ -200,6 +200,9 @@ class PagePresentation(context: Context, display: Display) : Presentation(contex
         val seen = flow.watch(m)
         val s = seen.call
         if (s != view.playCall) {
+          if (s?.opponent?.first != view.playCall?.opponent?.first && s?.opponent != null) {
+            DsLog.i("offense chose: ${s.opponent.first} ${s.opponent.second.toList()}")
+          }
           DsLog.i("play call: ${s ?: "none"}")
           view.playCall = s
         }

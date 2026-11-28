@@ -150,4 +150,31 @@ class PlayCallPageRenderTest {
     }
     assertTrue("the 40's digits at the card's sides ($greys)", greys > 10)
   }
+
+  @Test
+  fun onDefenseTheOffensesPackageUnderTheTitle() {
+    val s = PlayCall.State(
+      team = 1, screen = PlayCall.Screen.PLAYS, page = 0, pages = 5, depth = 1, sub = 0, subs = 1,
+      formation = "4-3", items = listOf("Spear 3", "2 Hard", "Force Fire 0"), spots = null,
+      opponent = "Queens" to intArrayOf(0, 2, 3),
+    )
+    val b = PageRender.render(s)
+    PageRender.save(b, PageRender.out().resolve("defense-offense-chose.png"))
+    val band = PageLayout.of(PageRender.W.toFloat(), PageRender.H.toFloat(), cards = 3, arrows = false, keys = 3).title
+    // the gold line in the band's lower part
+    var gold = 0
+    for (y in (band.bottom * 0.65f).toInt() until (band.bottom * 0.92f).toInt()) for (x in 300 until 980) {
+      val p = b.getPixel(x, y)
+      if (Color.red(p) > 180 && Color.green(p) > 150 && Color.blue(p) < 140) gold++
+    }
+    assertTrue("the offense's package in gold ($gold)", gold > 200)
+    // without one, none
+    val plain = PageRender.render(s.copy(opponent = null))
+    var none = 0
+    for (y in (band.bottom * 0.65f).toInt() until (band.bottom * 0.92f).toInt()) for (x in 300 until 980) {
+      val p = plain.getPixel(x, y)
+      if (Color.red(p) > 180 && Color.green(p) > 150 && Color.blue(p) < 140) none++
+    }
+    assertEquals(0, none)
+  }
 }

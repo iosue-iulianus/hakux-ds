@@ -100,6 +100,9 @@ version 1 (the USA `default.xbe`); other releases show the test page.
   right; a flipped play drawn mirrored.
 - **NFL-18** No touch marker: the page draws nothing where a finger
   lands (the red ring was a test aid); a key or card shows itself pressed.
+- **NFL-19** On defense the play-call pages show the offense's package
+  under the title (the game's OFFENSE CHOSE box, which the split takes
+  off the top screen): its name and its TE, RB and WR counts, in gold.
 
 ## Not yet
 
