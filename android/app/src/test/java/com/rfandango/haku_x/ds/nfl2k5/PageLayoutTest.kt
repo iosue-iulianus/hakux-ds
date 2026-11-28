@@ -147,4 +147,48 @@ class PageLayoutTest {
     assertTrue(card.field.height > 0f)
     assertTrue(card.strip!!.height + card.bar.height >= 119f)
   }
+
+  /* the play-call split: the game's own panel (about 3.1 : 1) across the top */
+  private val panelPlays = PageLayout.panel(w, h, aspect = 606f / 193f, cards = 3, arrows = false, keys = 3)
+  private val panelFormation = PageLayout.panel(w, h, aspect = 606f / 193f, cards = 1, arrows = true, keys = 3)
+
+  @Test
+  fun theGamesPanelAcrossTheTopItsColumnsTheCards() {
+    val cards = panelPlays.cards
+    assertEquals(3, cards.size)
+    assertEquals(PageLayout.GAP, cards[0].box.left, 0.01f)
+    assertEquals(w - PageLayout.GAP, cards[2].box.right, 0.01f)
+    assertEquals(PageLayout.GAP, cards[0].box.top, 0.01f)
+    // the panel keeps its shape, the columns meet edge to edge
+    assertEquals((w - 2 * PageLayout.GAP) / (606f / 193f), cards[0].box.height, 0.5f)
+    for (i in 0 until 2) assertEquals(cards[i].box.right, cards[i + 1].box.left, 0.01f)
+    assertEquals(1, panelFormation.cards.size)
+    assertEquals(cards[0].box.left, panelFormation.cards[0].box.left, 0.01f)
+    assertEquals(cards[2].box.right, panelFormation.cards[0].box.right, 0.01f)
+  }
+
+  @Test
+  fun underThePanelArrowsAndFlipThenTheKeysWhereTheyAlwaysAre() {
+    val panelBottom = panelFormation.cards[0].box.bottom
+    assertEquals(2, panelFormation.arrows.size)
+    for (b in panelFormation.arrows + panelFormation.flip) {
+      assertTrue(b.top >= panelBottom + PageLayout.GAP - 0.01f)
+      assertTrue(b.bottom <= panelFormation.keys[0].top - PageLayout.GAP + 0.01f)
+      assertTrue(b.height >= PageLayout.ROW)
+    }
+    assertTrue(panelFormation.arrows[0].right < panelFormation.flip.left)
+    assertTrue(panelFormation.flip.right < panelFormation.arrows[1].left)
+    assertEquals(plays.keys, panelPlays.keys)
+    assertTrue(panelPlays.arrows.isEmpty())
+  }
+
+  @Test
+  fun aWidePanelOnAShortScreenIsCappedAndCentred() {
+    val l = PageLayout.panel(1280f, 600f, aspect = 2f, cards = 3, arrows = false, keys = 3)
+    val box = PageLayout.Box(l.cards[0].box.left, l.cards[0].box.top, l.cards[2].box.right, l.cards[0].box.bottom)
+    assertEquals(2f, box.width / box.height, 0.01f)
+    assertEquals(1280f / 2f, box.centerX, 0.5f)
+    assertTrue(l.flip.top >= box.bottom + PageLayout.GAP - 0.01f)
+    assertTrue(l.flip.height >= PageLayout.ROW - 0.01f)
+  }
 }

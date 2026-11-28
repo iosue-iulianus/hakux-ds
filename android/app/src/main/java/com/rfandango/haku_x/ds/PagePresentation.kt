@@ -3,6 +3,7 @@ package com.rfandango.haku_x.ds
 import android.annotation.SuppressLint
 import android.app.Presentation
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -49,6 +50,63 @@ class PagePresentation(context: Context, display: Display) : Presentation(contex
   private var lastTeam = 0
   private var artShown = 0
 
+  /* the play-call split: the game's own panel on this page, off the top screen */
+  private var splitOn = false
+  private var panel: Bitmap? = null
+  private var panelAt = 0L
+  private var panels = 0
+
+  /** While the split is on: the newest panel, about 30 times a second; the page's own cards when none comes. */
+  private val panelPoll = object : Runnable {
+    override fun run() {
+      if (!splitOn) return
+      var r = DsNative.nativePanel(panel)
+      if (r < 0) {
+        val w = ((-r) shr 16).toInt()
+        val h = ((-r) and 0xFFFF).toInt()
+        panel = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        DsLog.i("split: panel ${w}x$h")
+        r = DsNative.nativePanel(panel)
+      }
+      val now = SystemClock.uptimeMillis()
+      if (r > 0) {
+        panelAt = now
+        panels++
+        view.showPanel(panel)
+      } else if (now - panelAt > PANEL_STALE) {
+        view.showPanel(null)
+      }
+      handler.postDelayed(this, PANEL_POLL)
+    }
+  }
+
+  /** The split on while the game's play-call screen is up (debug.hakux.ds.split off: never). */
+  private fun split(on: Boolean) {
+    val want = on && Props.get("debug.hakux.ds.split") != "off"
+    if (want == splitOn) return
+    splitOn = want
+    val r = panelRect()
+    try {
+      DsNative.nativeSplit(want, r[0], r[1], r[2], r[3])
+    } catch (e: UnsatisfiedLinkError) {
+      splitOn = false
+      return
+    }
+    DsLog.i("split ${if (want) "on" else "off"} (panel %d,%d %dx%d)".format(r[0], r[1], r[2], r[3]))
+    handler.removeCallbacks(panelPoll)
+    if (want) {
+      panelAt = SystemClock.uptimeMillis()
+      handler.post(panelPoll)
+    } else {
+      view.showPanel(null)
+    }
+  }
+
+  /** The panel's rectangle in the game's frame (debug.hakux.ds.panel "x,y,w,h" overrides it). */
+  private fun panelRect(): IntArray =
+    Props.get("debug.hakux.ds.panel")?.split(",")?.mapNotNull { it.trim().toIntOrNull() }?.takeIf { it.size == 4 }?.toIntArray()
+      ?: PlayCall.PANEL.copyOf()
+
   /** NFL 2K5's play-call screen, looked at 10 times a second (a few reads). */
   private val watch = object : Runnable {
     override fun run() {
@@ -59,6 +117,7 @@ class PagePresentation(context: Context, display: Display) : Presentation(contex
           DsLog.i("play call: ${s ?: "none"}")
           view.playCall = s
         }
+        split(s != null)
         /* at the line before the snap: the side that last called a play (the player's, in a game) */
         if (s != null) lastTeam = s.team
         val line = if (s == null) PlayCall.readLine(m, lastTeam) else null
@@ -86,7 +145,9 @@ class PagePresentation(context: Context, display: Display) : Presentation(contex
       }
       val page = if (pageWanted()) "on" else "off"
       if (s != null && s.size >= 4) {
-        DsLog.i("fps %.1f avg %.2f ms last %.2f ms pb %d page %s".format(s[0], s[1], s[2], s[3].toInt(), page))
+        val split = if (splitOn) " split %d panels".format(panels) else ""
+        panels = 0
+        DsLog.i("fps %.1f avg %.2f ms last %.2f ms pb %d page %s%s".format(s[0], s[1], s[2], s[3].toInt(), page, split))
         view.statsLine = "%.0f fps  %.1f ms".format(s[0], s[1])
       }
       /* debug.hakux.ds.page off: the page hidden, to measure the game
@@ -167,6 +228,7 @@ class PagePresentation(context: Context, display: Display) : Presentation(contex
   override fun onStop() {
     handler.removeCallbacks(tick)
     handler.removeCallbacks(watch)
+    split(false)
     super.onStop()
   }
 
@@ -174,7 +236,14 @@ class PagePresentation(context: Context, display: Display) : Presentation(contex
   private fun pageWanted(): Boolean = Props.get("debug.hakux.ds.page") != "off"
 }
 
-/** The page itself: drawn only when something on it changes, never every frame (the game's GPU comes first). */
+private const val PANEL_POLL = 33L /* ms */
+private const val PANEL_STALE = 500L /* ms without a new panel: the page's own cards again */
+
+/**
+ * The page itself: drawn only when something on it changes, never every
+ * frame (the game's GPU comes first); with the game's panel on it, at most
+ * as often as a new one comes (about 30 times a second).
+ */
 @SuppressLint("ViewConstructor")
 private class PageView(
   context: Context,
@@ -229,6 +298,13 @@ private class PageView(
       }
     }
   private val playPage = PlayCallPage(context)
+
+  /** The game's panel (new pixels, or null: none). */
+  fun showPanel(b: Bitmap?) {
+    if (b == null && playPage.panel == null) return
+    playPage.panel = b
+    invalidate()
+  }
 
   private class Button(val name: String, val buttons: Int) {
     val rect = RectF()

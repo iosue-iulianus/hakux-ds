@@ -1,5 +1,6 @@
 package com.rfandango.haku_x.ds
 
+import android.graphics.Bitmap
 import java.nio.ByteBuffer
 
 /** The core's calls for the second screen (native/ds/ds_jni.c). */
@@ -21,4 +22,15 @@ object DsNative {
 
   /** Presses still queued or playing. */
   @JvmStatic external fun nativePending(): Int
+
+  /**
+   * The play-call split (hw/xbox/hle/ds_split.h): on, the GPU keeps the
+   * game's 2D overlay off the top screen and copies the rectangle (the
+   * frame's pixels before the render scale; w or h 0: unchanged) of each
+   * finished frame for [nativePanel].
+   */
+  @JvmStatic external fun nativeSplit(on: Boolean, x: Int, y: Int, w: Int, h: Int)
+
+  /** The newest panel into [bitmap] (ARGB_8888): its number (> 0); 0 nothing newer; -(w shl 16 or h) the size it needs. */
+  @JvmStatic external fun nativePanel(bitmap: Bitmap?): Long
 }

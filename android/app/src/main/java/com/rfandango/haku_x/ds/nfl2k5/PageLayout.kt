@@ -61,6 +61,41 @@ object PageLayout {
     return LineLayout(title, card, grid, keyBoxes)
   }
 
+  /**
+   * The page around the game's own panel (the play-call split: the panel's
+   * pixels from the game's frame, [aspect] its width over its height): the
+   * panel across the top, its [cards] columns the cards (a tap on one is
+   * its button, as on the page's own cards); under it the formation arrows
+   * either side of FLIP; the keys along the bottom, where the page's own
+   * layout has them. No title band: the panel has the game's.
+   */
+  fun panel(w: Float, h: Float, aspect: Float, cards: Int, arrows: Boolean, keys: Int): Layout {
+    val keysBottom = h - GAP
+    val keysTop = keysBottom - h * KEYS
+    val kw = (w - GAP * (keys + 1)) / keys
+    val keyBoxes = (0 until keys).map { i -> Box(GAP + i * (kw + GAP), keysTop, GAP + i * (kw + GAP) + kw, keysBottom) }
+    /* the row between panel and keys: at least ROW high */
+    val pw = w - 2f * GAP
+    val ph = minOf(pw / aspect, keysTop - 3f * GAP - ROW)
+    val panel = Box(GAP, GAP, GAP + ph * aspect, GAP + ph)
+    val shift = (w - panel.width) / 2f - GAP          /* centred when the height caps it */
+    val box = Box(panel.left + shift, panel.top, panel.right + shift, panel.bottom)
+    val cw = box.width / cards
+    val cardBoxes = (0 until cards).map { i ->
+      val c = Box(box.left + i * cw, box.top, box.left + (i + 1) * cw, box.bottom)
+      Card(c, null, c, c)
+    }
+    val rowTop = box.bottom + GAP
+    val rowBottom = keysTop - GAP
+    val third = (w - GAP * 4f) / 3f
+    val flip = Box(GAP * 2f + third, rowTop, GAP * 2f + third * 2f, rowBottom)
+    val arrowBoxes = if (arrows) listOf(Box(GAP, rowTop, GAP + third, rowBottom), Box(w - GAP - third, rowTop, w - GAP, rowBottom)) else emptyList()
+    return Layout(Box(0f, 0f, w, 0f), cardBoxes, arrowBoxes, keyBoxes, flip)
+  }
+
+  /** The panel page's middle row's least height. */
+  const val ROW = 140f
+
   const val GAP = 20f
   /** The black edge between a card's parts and round it, as the game's. */
   const val EDGE = 5f

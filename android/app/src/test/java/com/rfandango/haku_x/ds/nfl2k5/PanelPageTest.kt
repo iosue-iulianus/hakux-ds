@@ -1,0 +1,100 @@
+package com.rfandango.haku_x.ds.nfl2k5
+
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import com.rfandango.haku_x.ds.Pad
+import java.io.File
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+
+/**
+ * The page round the game's own panel (the play-call split): the panel's
+ * pixels drawn where its cards are, a tap on a card its button. The panel
+ * here is made in the test (three coloured cards with their letters);
+ * -Dds.panelImage draws a local picture instead, to look at.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class PanelPageTest {
+  private val colours = listOf(Color.rgb(200, 40, 40), Color.rgb(40, 160, 40), Color.rgb(40, 40, 200))
+
+  /** A 606 x 193 panel of three cards, X A B, each its own colour. */
+  private fun made(): Bitmap {
+    val b = Bitmap.createBitmap(606, 193, Bitmap.Config.ARGB_8888)
+    val c = Canvas(b)
+    val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 80f; color = Color.WHITE }
+    for (i in 0 until 3) {
+      p.color = colours[i]
+      c.drawRect(i * 202f, 0f, (i + 1) * 202f, 193f, p)
+      p.color = Color.WHITE
+      c.drawText(listOf("X", "A", "B")[i], i * 202f + 75f, 125f, p)
+    }
+    return b
+  }
+
+  private fun plays(screen: PlayCall.Screen = PlayCall.Screen.PLAYS) = PlayCall.State(
+    team = 0, screen = screen, page = 0, pages = 4, depth = 1, sub = 0, subs = if (screen == PlayCall.Screen.FORMATIONS) 6 else 1,
+    formation = "I Pro", items = if (screen == PlayCall.Screen.FORMATIONS) listOf("I Pro") else listOf("90 Z Speed Under", "Strong Iso", "50 Double Post"),
+    spots = null,
+  )
+
+  @Test
+  fun eachCardOfTheGamesPanelIsItsButton() {
+    val page = PlayCallPage(RuntimeEnvironment.getApplication())
+    page.size(PageRender.W, PageRender.H)
+    val local = System.getProperty("ds.panelImage")?.let(::File)?.takeIf { it.isFile }
+    page.panel = local?.let { BitmapFactory.decodeFile(it.path) } ?: made()
+    val s = plays()
+    val bmp = Bitmap.createBitmap(PageRender.W, PageRender.H, Bitmap.Config.ARGB_8888)
+    page.draw(Canvas(bmp), s)
+    PageRender.save(bmp, PageRender.out().resolve("panel-plays.png"))
+    if (local != null) return
+    // across the panel's top third, left to right: X, A, B, each over its own colour
+    val y = 20f + (PageRender.W - 40f) / (606f / 193f) / 2f
+    for ((i, b) in listOf(Pad.X, Pad.A, Pad.B).withIndex()) {
+      val x = 20f + (PageRender.W - 40f) * (i + 0.2f) / 3f
+      assertEquals(b, page.hit(s, x, y)!!.buttons)
+      assertEquals(colours[i], bmp.getPixel(x.toInt(), y.toInt()))
+    }
+    // the keys still along the bottom
+    assertEquals(Pad.Y, page.hit(s, PageRender.W / 2f, PageRender.H - 60f)!!.buttons)
+  }
+
+  @Test
+  fun theFormationsPanelIsOneCardWithArrowsUnderIt() {
+    val page = PlayCallPage(RuntimeEnvironment.getApplication())
+    page.size(PageRender.W, PageRender.H)
+    page.panel = made()
+    val s = plays(PlayCall.Screen.FORMATIONS)
+    val y = 20f + (PageRender.W - 40f) / (606f / 193f) / 2f
+    assertEquals(Pad.A, page.hit(s, 100f, y)!!.buttons)
+    assertEquals(Pad.A, page.hit(s, PageRender.W - 100f, y)!!.buttons)
+    val row = 20f + (PageRender.W - 40f) / (606f / 193f) + 20f + 40f
+    assertEquals(Pad.LEFT, page.hit(s, 100f, row)!!.buttons)
+    assertEquals(Pad.BLACK, page.hit(s, PageRender.W / 2f, row)!!.buttons)
+    assertEquals(Pad.RIGHT, page.hit(s, PageRender.W - 100f, row)!!.buttons)
+  }
+
+  @Test
+  fun withoutAPanelThePagesOwnCards() {
+    val page = PlayCallPage(RuntimeEnvironment.getApplication())
+    page.size(PageRender.W, PageRender.H)
+    page.panel = made()
+    val s = plays()
+    val y = 20f + (PageRender.W - 40f) / (606f / 193f) / 2f
+    assertEquals(Pad.X, page.hit(s, 100f, y)!!.buttons)
+    page.panel = null
+    // the page's own layout: the title band is where the panel's cards were
+    assertNull(page.hit(s, 640f, 40f))
+    assertTrue(page.hit(s, 640f, 500f)!!.card)
+  }
+}

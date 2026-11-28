@@ -54,6 +54,7 @@ class PlayCallPage(context: Context) {
     val BOX = Color.rgb(87, 87, 87) /* the play art's linemen and quarterback */
     val GOLD = Color.rgb(0xD7, 0xBF, 0x4F) /* the key player strip's lettering */
     val SLATE_TEXT = Color.rgb(0x80, 0x88, 0x94) /* a key with nothing to do yet */
+    val PANEL_PRESSED = Color.argb(0x50, 0xFF, 0xFF, 0xFF) /* a card of the game's panel held down */
     /* the stadium's turf under the play art: its two greens and its grey lines, sampled from the game's cards */
     val TURF_LIGHT = Color.rgb(54, 76, 30)
     val TURF_DARK = Color.rgb(39, 59, 14)
@@ -79,6 +80,21 @@ class PlayCallPage(context: Context) {
   private var targets: List<Target> = emptyList()
   private var shown: PlayCall.State? = null
   var pressed: Target? = null
+
+  /**
+   * The game's own panel, cut from its frame (the play-call split: the GPU
+   * keeps it off the top screen), or null: the page draws its own cards. Its
+   * pixels change in place as new frames come; a new bitmap lays the page out
+   * again.
+   */
+  var panel: Bitmap? = null
+    set(v) {
+      if (v !== field) {
+        field = v
+        shown = null
+      }
+    }
+  private var panelShown = false
 
   private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
   private val image = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
@@ -110,8 +126,12 @@ class PlayCallPage(context: Context) {
     if (s == shown) return
     shown = s
     val formation = s.screen == PlayCall.Screen.FORMATIONS
-    /* where everything goes: [PageLayout] (tested in PageLayoutTest) */
-    val page = PageLayout.of(w, h, cards = if (formation) 1 else 3, arrows = formation && s.subs > 1, keys = if (s.audible) 1 else 3)
+    /* where everything goes: [PageLayout] (tested in PageLayoutTest); round the game's panel when there is one */
+    val game = panel?.takeIf { !s.audible && it.width > 0 && it.height > 0 }
+    panelShown = game != null
+    val page = if (game != null)
+      PageLayout.panel(w, h, game.width.toFloat() / game.height, cards = if (formation) 1 else 3, arrows = formation && s.subs > 1, keys = 3)
+    else PageLayout.of(w, h, cards = if (formation) 1 else 3, arrows = formation && s.subs > 1, keys = if (s.audible) 1 else 3)
     val t = ArrayList<Target>()
     if (page.arrows.size == 2) {
       t += Target("<", Pad.LEFT).also { set(it.rect, page.arrows[0]) }
@@ -155,6 +175,10 @@ class PlayCallPage(context: Context) {
   fun draw(c: Canvas, s: PlayCall.State) {
     layout(s)
     c.drawColor(PAGE)
+    if (panelShown) {
+      drawPanel(c)
+      return
+    }
     /* the title band */
     fill.color = NAVY
     c.drawRect(0f, 0f, w, titleBottom, fill)
@@ -493,6 +517,23 @@ class PlayCallPage(context: Context) {
       c.drawLine(x - half, y - half, x + half, y + half, paint)
       c.drawLine(x - half, y + half, x + half, y - half, paint)
     }
+  }
+
+  /** The game's panel as it is in its frame, its cards the targets; the page's own keys round it. */
+  private fun drawPanel(c: Canvas) {
+    val game = panel ?: return
+    val cards = targets.filter { it.card }
+    if (cards.isNotEmpty()) {
+      val r = RectF(cards.first().rect.left, cards.first().rect.top, cards.last().rect.right, cards.first().rect.bottom)
+      fill.color = Color.BLACK
+      c.drawRect(r.left - PageLayout.EDGE, r.top - PageLayout.EDGE, r.right + PageLayout.EDGE, r.bottom + PageLayout.EDGE, fill)
+      c.drawBitmap(game, null, r, image)
+      pressed?.takeIf { it.card }?.let {
+        fill.color = PANEL_PRESSED
+        c.drawRect(it.rect, fill)
+      }
+    }
+    for (t in targets) if (!t.card) drawKey(c, t, t === pressed)
   }
 
   private fun drawKey(c: Canvas, t: Target, down: Boolean) {
