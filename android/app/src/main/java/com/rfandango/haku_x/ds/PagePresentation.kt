@@ -45,6 +45,7 @@ class PagePresentation(context: Context, display: Display) : Presentation(contex
   private var memory: GameMemory? = null
   private var lastPending = 0
   private val dump = RamDump(context)
+  private val tape = SnapTape(context)
   /* the game's activity (this Presentation's own context is the display's) */
   private val activity = context
   private var nfl2k5 = false
@@ -251,6 +252,7 @@ class PagePresentation(context: Context, display: Display) : Presentation(contex
         }
       }
       dump.poll(memory)
+      tape.poll(memory)
       val pending = Pad.pending()
       if (pending != lastPending) {
         DsLog.i("presses pending: $pending (game frame ${frame()})")
