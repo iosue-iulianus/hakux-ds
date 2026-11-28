@@ -187,3 +187,67 @@ fixture or device check has confirmed yet.
 | FONT chunk | `+0x30` first and last character, `+0x3C` space advance, `+0x40` line height, from `+0x100` 0x60-byte glyphs | the disc (host); rendered pages |
 | TXTR, P8 (format 0x0B, BGRA palette) | the play-call sprites, end zones, turf, numbers, logo | the disc (host); `UnswizzleTest` (synthetic) |
 | default.xbe `0x62D86` | the field files' format strings (`%sa%c%c.iff`, `%sh%c%c.iff`) | the disc |
+
+## Retired approaches and known gotchas
+
+Tried and dropped, or traps already hit: read before trying them again.
+
+- **Receivers' buttons as slot ids, then by where they stand.** Reading
+  the formation record's `+8..+0xC` as slot ids swapped B and L on I Pro
+  (`ea7d8b3`); a position rule (A the halfback, L the leftmost, B the
+  rightmost) fitted the Duo's three checks (`369e4c9`) but was wrong on
+  Gun: Pair Slot Left and the empty backfields. They are places among the
+  eleven players (`635c60a`), checked on every offensive formation.
+- **A signature scan for the play-call block.** It looked like heap at
+  `0x83F39860`; it is the XBE's `.bss` at `0xB71860` seen through the
+  0x80000000 window onto physical RAM. Every address here is fixed.
+- **The line page by the caller's team index.** The index of the last
+  play-call screen showed the offense's hot routes on defense
+  (`ab25d98`). The side is the one the player last called for, told by
+  its formation's spots (a defense's all at or past the line), and the
+  line page shows that side's call in effect, either caller's.
+- **Marking the overlay by buffer addresses.** Frames alternate between
+  two sets of three buffers, so addresses change frame to frame; the
+  overlay is found by the jumps' shape alone, and a frame of any other
+  shape is never marked (shown whole).
+- **The test page between screens.** For a few frames between the play
+  call and the line (and the line and the snap) neither screen is up; the
+  page flashed its test page (`0d2a758`). In NFL 2K5 the last page is held
+  a second, then plain black (`be3cc5e`, the owner); the test page never
+  shows while the game runs.
+- **The page's own cards first, then the game's art.** The page drew its
+  own formation for a second, letterboxed in the wrong shape, before the
+  game's art settled (`6465605`). The cards take the game's art's shape at
+  once and stay empty until it lands; the page's own art only if none
+  settles in 1.5 s.
+- **Cutting the cards' art with a margin.** The margin only brought in the
+  game's strip and name bar (`edc57bc`); cut at the clips alone. A 4:3
+  overlay clip (606 wide) was taken for a card: a play card's clip is at
+  most 400 x 200.
+- **Showing every panel.** While the game slides a picked play's cards
+  away the page showed those frames; a panel is shown once its cards'
+  rectangles hold two reads in a row (`Split.Steady`, `6aeb2ff`).
+- **The game's formation and package cards.** Cut from the game, they
+  were small; the owner prefers the page's own, drawn on the stadium's own
+  textures (`460b7ad`). The plays keep the game's art.
+- **Depth tied to the width across.** Widening the view across also
+  shrank depth and crowded the backfield (`b97c949`): depth keeps its own
+  scale.
+- **The turf test on the yard numbers.** At midfield the number's pixels
+  are not the turf's; the test looks beside the larger logo (`fc4264d`).
+  The hash shift's sign is known only for the offense going -z (every
+  fixture): check it going +z before trusting it.
+- **A first-down line on the cards.** The game's play-call cards draw no
+  first-down line and no blue line of scrimmage: those are the 3D view's.
+- **The pause menu.** The shown flag stays 1 under Start's menu; without
+  the pause count check a tap pressed the pause menu's buttons (`6a05052`).
+- **Formations with a slot id of 11** (Ace Trips Open, Hail Mary, Prevent)
+  were dropped whole until `635c60a`: slot ids run to 11.
+- **PC harness traps.** RetroArch's screenshots are 240 x 135 unless it
+  runs on X11 (a `WAYLAND_DISPLAY` naming no socket); a snapshot taken
+  right after `LOAD_STATE` can mix old memory (wait about 8 s); store
+  watchpoints (`NC_WATCHPA`) never fire under KVM; the Duo's savestate
+  converted for the PC stops at a file the game had open (its Duo path).
+- **The Duo's RAM dumps** (`debug.hakux.ds.dump`) are physical RAM with no
+  page table: `GameMemory` can't read them by guest address. Read them
+  through the 0x80000000 window onto physical RAM.
