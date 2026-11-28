@@ -304,31 +304,12 @@ class PlayCallPage(context: Context) {
     c.clipRect(r)
     val spots = s.spots
     val defense = spots != null && spots.all { it.y >= 0 }
-    /*
-     * The game's framing: depth drawn at about 0.6 of the width's scale (never
-     * stretched to fill a card), the window of yards shown centred in the card.
-     * Offense: the formation card from just ahead of the line to the backfield,
-     * the plays 10 yards ahead (their routes); defense: the line low, the deep
-     * men about 13 yards ahead.
-     */
-    val formationCard = s.screen == PlayCall.Screen.FORMATIONS
-    val ahead = when {
-      defense -> 14f
-      formationCard -> 2.5f
-      else -> 10f
-    }
-    val behind = if (defense) 2f else 9f
-    /*
-     * Across: about 17 m either side of the ball, so the wideouts (13.7 m
-     * out) sit inside the edge and the slots apart from them. Depth keeps its
-     * own scale (0.6 of the old across scale, 10 to 12 m either side): tied
-     * to the wider across scale it squeezed the backfield onto the line and
-     * left the plays a thin strip of a whole field (the owner).
-     */
-    val sx = r.width() / 3400f
-    val sy = minOf(r.width() / (if (formationCard) 2400f else 2000f) * 0.6f, r.height() / ((ahead + behind) * YARD))
+    /* the window of yards and the scales: [Framing] (rule NFL-7) */
+    val f = Framing.of(r.width(), r.height(), s.screen == PlayCall.Screen.FORMATIONS, defense)
+    val sx = f.sx
+    val sy = f.sy
     val ox = r.centerX()
-    val oy = r.top + (r.height() - (ahead + behind) * YARD * sy) / 2f + ahead * YARD * sy
+    val oy = r.top + f.lineFromTop
     /* the grass, its mowing bands on the 5-yard lines (a band edge on the line of scrimmage) */
     if (grassShader != null) {
       val k = 5f * YARD * sy / GRASS_BAND

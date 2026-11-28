@@ -26,12 +26,14 @@ version 1 (the USA `default.xbe`); other releases show the test page.
 
 ## The field
 
-- **NFL-7** The field as the game's play art frames it: the ball in the
-  middle, depth drawn at 0.6 of the scale across of 10 to 12 m either side,
-  the window centred: offense formation from just ahead of the line to the
-  backfield, offense plays 10 yards ahead and 9 behind, defense the line
-  low and 14 yards ahead. Across, about 17 m either side, so the wideouts
-  (13.7 m out) sit inside the edge and the slots apart from them.
+- **NFL-7** The field as the game frames it (`Framing`, tested in
+  `FramingTest`): across, about 17 m either side of the ball, so the
+  wideouts (13.7 m out) sit inside the edge and the slots apart from them.
+  The plays: the window fills the card's height, offense 10 yards ahead of
+  the line and 8 behind, defense 13 ahead and 2 behind (not half a field).
+  The formation card (wide): depth at the game's 0.6 proportion, the
+  offense from just ahead of the line to its backfield, the defense the
+  line low, the window centred.
 - **NFL-8** The grass's mowing bands change on the 5-yard lines, a band
   edge on the line of scrimmage; yard lines every 5 yards, hash marks
   every yard.
