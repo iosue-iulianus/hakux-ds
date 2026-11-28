@@ -74,12 +74,14 @@ object PlayCall {
     val spots: List<Spot>?,
     /** packages: each one's personnel, the counts of tight ends, running backs and wide receivers */
     val personnel: List<IntArray>? = null,
+    /** plays: which are runs (the game's maroon bars; passes navy) */
+    val runs: List<Boolean>? = null,
   ) {
     override fun equals(other: Any?): Boolean =
       other is State && team == other.team && screen == other.screen && depth == other.depth && page == other.page &&
         pages == other.pages && sub == other.sub && subs == other.subs && formation == other.formation &&
         items == other.items && spots == other.spots &&
-        personnel?.map { it.toList() } == other.personnel?.map { it.toList() }
+        personnel?.map { it.toList() } == other.personnel?.map { it.toList() } && runs == other.runs
 
     override fun hashCode(): Int = items.hashCode() * 31 + page
 
@@ -125,6 +127,11 @@ object PlayCall {
       Screen.PLAYS -> m.u32(caller + 0x30)
       Screen.PACKAGES -> 0
     }
+    /* a play record's +5: the top bit set on a run (every run seen 0x80..0x86, every pass, play action too, 0x20..0x64) */
+    val runs = if (screen == Screen.PLAYS) (0 until 3).map { k ->
+      val rec = m.u32(ITEMS + o + ITEM * k)
+      rec != 0 && m.phys(rec + 5) >= 0 && m.u8(rec + 5) and 0x80 != 0
+    } else null
     val personnel = if (screen == Screen.PACKAGES) (0 until 3).map { personnel(m, m.u32(ITEMS + o + ITEM * it)) } else null
     return State(
       team = team,
@@ -138,6 +145,7 @@ object PlayCall {
       items = items,
       spots = spots(m, record),
       personnel = personnel,
+      runs = runs,
     )
   }
 

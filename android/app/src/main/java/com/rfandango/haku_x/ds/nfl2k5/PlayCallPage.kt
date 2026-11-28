@@ -43,6 +43,7 @@ class PlayCallPage(context: Context) {
     val NAVY = Color.rgb(0x21, 0x21, 0x57)
     val MAROON = Color.rgb(0x57, 0x21, 0x21)
     val SLATE = Color.rgb(0x39, 0x40, 0x4A)
+    val PRESSED = Color.rgb(0x60, 0x6C, 0x88)
     val LINE = Color.argb(0x90, 0xD8, 0xD8, 0xC8)
 
     const val YARD = 91.44f /* cm */
@@ -187,7 +188,9 @@ class PlayCallPage(context: Context) {
       }
     }
     val label = RectF(r.left, r.bottom - bar, r.right, r.bottom)
-    fill.color = if (down) MAROON else NAVY
+    /* the game's bars: maroon for a run, navy for a pass (and for formations, packages, the defense's calls) */
+    val run = s.runs?.getOrNull(targets.filter { it.card }.indexOf(t)) == true
+    fill.color = if (down) PRESSED else if (run) MAROON else NAVY
     c.drawRect(label, fill)
     if (s.screen == PlayCall.Screen.FORMATIONS) {
       val nameY = if (s.subs > 1) label.top + 44f else label.centerY() - 4f
@@ -233,7 +236,7 @@ class PlayCallPage(context: Context) {
   }
 
   private fun drawKey(c: Canvas, t: Target, down: Boolean) {
-    fill.color = if (down) NAVY else SLATE
+    fill.color = if (down) PRESSED else SLATE
     c.drawRect(t.rect, fill)
     c.drawRect(t.rect, outline)
     val scale = if (t.name.length <= 1) 2.2f else 1.35f
