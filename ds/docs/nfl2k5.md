@@ -1,0 +1,60 @@
+# ESPN NFL 2K5 (USA): the second screen's rules
+
+The play-call page on the bottom screen, rule by rule, in the player's
+terms: the owner's decisions, each with the tests that hold it
+(`android/app/src/test/.../ds/nfl2k5/`). A change to what the page shows
+starts here, then the code, then its tests. Game: title 53450030,
+version 1 (the USA `default.xbe`); other releases show the test page.
+
+## Play calling
+
+- **NFL-1** While the game's play-call screen is up for a player, the
+  page shows what it offers; otherwise the test page. Hidden while the
+  game is paused (the pause menu's buttons would get the taps).
+- **NFL-2** A tap presses the game's own button for what was tapped (A for
+  the formation or package card shown alone; X, A, B for three cards; the
+  d-pad for pages and formations; Y for Back). Never a memory write.
+- **NFL-3** The screens as the game's: packages (three, with their
+  personnel: TE, RB, WR counts), formations (one at a time, with a pip for
+  each of the page's formations and arrows), plays (three; the defense's
+  line call and coverage too), the favorites card (the formation screen's
+  last page) and favorite plays (no formation drawn, as the game).
+- **NFL-4** Titles and pages as the game's: FORMATION, PACKAGE, the
+  formation's name over its plays, FAVORITES; PAGE n with a pip a page.
+- **NFL-5** A play's name bar: maroon for a run, navy for a pass.
+- **NFL-6** Every formation card the same size, with or without arrows.
+
+## The field
+
+- **NFL-7** The field as the game's play art frames it: the ball in the
+  middle, depth drawn at 0.6 of the scale across of 10 to 12 m either side,
+  the window centred: offense formation from just ahead of the line to the
+  backfield, offense plays 10 yards ahead and 9 behind, defense the line
+  low and 14 yards ahead. Across, about 17 m either side, so the wideouts
+  (13.7 m out) sit inside the edge and the slots apart from them.
+- **NFL-8** The grass's mowing bands change on the 5-yard lines, a band
+  edge on the line of scrimmage; yard lines every 5 yards, hash marks
+  every yard.
+- **NFL-9** Players where the game's formation record puts them (its first
+  variant, across turned as the game draws it), players on the line
+  touching it from their side.
+- **NFL-10** Markers: on formation cards rings (offense and defense; their
+  jersey numbers inside, to come), linemen as white squares; on plays the
+  offense's receivers as the button the quarterback throws to them with
+  (A, B, X, Y, L, the game's own orbs), the defense as x's (their coverage
+  drawn from them, to come).
+
+## The look
+
+- **NFL-11** The game's own flat look by default: its colours (name bars
+  #212157 and #572121, slate #39404A, black between cards), its font8 and
+  sprites read from the player's disc; the owner's grass. Nothing of the
+  game's in the APK. The owner's generated set may become an option.
+- **NFL-12** No highlight on a card: the game marks none for the
+  controller.
+
+## Not yet
+
+Jersey numbers (NFL-10), the key player strip over each play card,
+routes (offense; defense with its coverage and the line's own calls),
+hot routes, audibles and the pre-snap pages.
