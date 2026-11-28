@@ -97,6 +97,8 @@ version 1 (the USA `default.xbe`); other releases show the test page.
   player); a card calls its audible (Y, then X, A or B), Back returns.
 - **NFL-17** FLIP (Black) on the play-call pages, at the title band's
   right; a flipped play drawn mirrored.
+- **NFL-18** No touch marker: the page draws nothing where a finger
+  lands (the red ring was a test aid); a key or card shows itself pressed.
 
 ## Not yet
 

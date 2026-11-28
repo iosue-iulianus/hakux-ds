@@ -479,7 +479,6 @@ private class PageView(
       heldLine = null
       heldSince = 0L
       playPage.draw(canvas, it)
-      if (touchX >= 0f) canvas.drawCircle(touchX, touchY, 48f, ring)
       return
     }
     line?.let {
