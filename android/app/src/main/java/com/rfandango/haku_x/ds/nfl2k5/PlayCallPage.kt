@@ -333,12 +333,11 @@ class PlayCallPage(context: Context) {
     }
     c.drawLine(r.left, oy, r.right, oy, scrimmage)
     if (spots != null) {
-      /* markers sized to the line's spacing, as the game's: the linemen apart, with gaps between */
-      val unit = 152f * sx
-      val squareHalf = unit * 0.30f
-      val ringR = unit * 0.40f
-      val crossHalf = unit * 0.32f
-      val orbHalf = maxOf(unit * 0.62f, 12f)
+      /* markers in the game's proportions ([Framing]) */
+      val squareHalf = f.squareHalf
+      val ringR = f.ringRadius
+      val crossHalf = f.crossHalf
+      val orbHalf = f.orbHalf
       for (p in spots) {
         val orb = if (s.screen == PlayCall.Screen.PLAYS) p.button?.let { buttonIcon(it) } else null
         val half = when {

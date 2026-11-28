@@ -54,6 +54,19 @@ class FramingTest {
   }
 
   @Test
+  fun markersInTheGamesProportions() {
+    // the owner: markers far too small (369e4c9); the game's orbs are about 10 % of a card's width,
+    // its line's spacing about 5.5 %, its linemen apart with gaps between
+    val f = Framing.of(playW, playH, formationCard = false, defense = false)
+    assertTrue("orbs about a tenth of the card", f.orbHalf * 2f / playW in 0.085f..0.12f)
+    assertTrue("the line's spacing about 5 %", f.unit / playW in 0.045f..0.06f)
+    assertTrue("linemen apart", f.squareHalf * 2f < f.unit * 0.8f)
+    assertTrue("linemen not specks", f.squareHalf * 2f > f.unit * 0.6f)
+    val wideoutOrbEdge = playW / 2f + 1371f * f.sx + f.orbHalf
+    assertTrue("the wideout's orb inside the card", wideoutOrbEdge <= playW)
+  }
+
+  @Test
   fun theFormationCardKeepsTheGamesProportion() {
     val f = Framing.of(formW, formH, formationCard = true, defense = false)
     assertEquals(0.6f, f.sy / (formW / 2400f), 0.01f)

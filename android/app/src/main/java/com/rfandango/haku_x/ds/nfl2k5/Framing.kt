@@ -5,8 +5,12 @@ package com.rfandango.haku_x.ds.nfl2k5
  * across and in depth, in pixels a centimetre, and where the line of
  * scrimmage lies from the field's top. Pure arithmetic, tested on its own.
  *
- * - Across: about 17 m either side of the ball, so the wideouts (13.7 m
- *   out) sit inside the edge and the slots apart from them.
+ * - Across: about 15.5 m either side of the ball, so the wideouts (13.7 m
+ *   out) sit just inside the edge and the slots apart from them; the line's
+ *   spacing then about 5 % of the card's width, as on the game's cards.
+ * - Markers in the game's proportions: orbs about 10 % of the card's width,
+ *   the linemen's squares 0.72 of their spacing (gaps between), rings as
+ *   wide as half the spacing either side.
  * - The plays (the game's play art): the window of yards fills the card's
  *   height, as the game shows it: offense 10 yards ahead of the line and 8
  *   behind, defense 13 ahead (its deep men) and 2 behind.
@@ -16,9 +20,16 @@ package com.rfandango.haku_x.ds.nfl2k5
  *   centred in the card.
  */
 data class Framing(val sx: Float, val sy: Float, val lineFromTop: Float) {
+  /** The line's spacing on the card, in pixels (152 cm). */
+  val unit: Float get() = 152f * sx
+  val squareHalf: Float get() = unit * 0.36f
+  val ringRadius: Float get() = unit * 0.5f
+  val crossHalf: Float get() = unit * 0.42f
+  val orbHalf: Float get() = maxOf(unit * 0.95f, 14f)
+
   companion object {
     const val YARD = 91.44f /* cm */
-    const val ACROSS = 3400f /* cm shown across a card */
+    const val ACROSS = 3100f /* cm shown across a card */
 
     /** The window of yards shown: (ahead of the line, behind it). */
     fun window(formationCard: Boolean, defense: Boolean): Pair<Float, Float> = when {
