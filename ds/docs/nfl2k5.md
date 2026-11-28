@@ -106,8 +106,10 @@ version 1 (the USA `default.xbe`); other releases show the test page.
 
 ## Not yet
 
-The turf's yard numbers (the field scene's `numbers` texture), the
-first-down line, the ball's hash across, the pause page.
+What isn't built yet is the fork's open issues (`gh issue list -R
+iosue-iulianus/hakux-ds`), each with what is known and where; the
+`next` label marks the owner's current pick. A first-down line on the
+cards is retired (below): the game's own cards draw none.
 
 ## The regression suite
 

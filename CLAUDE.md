@@ -13,9 +13,13 @@ as working until it has run on the Duo.
 Read first: this file, then `ds/docs/nfl2k5.md` (the game's rules, its
 measured addresses and the approaches already tried and retired). The
 root `HANDOFF.md` is upstream hakuX's archived handoff, not this fork's.
-A machine may also hold local-only notes beside the repository (a parent
-`CLAUDE.md`, numbered `HANDOFF-N.md`, `FINDINGS.md`): where present they
-carry the current state and the evidence, and their rules hold too.
+
+**Open work is the fork's GitHub issues** (`gh issue list -R
+iosue-iulianus/hakux-ds`); the `next` label marks the owner's current
+pick. A machine may also hold local-only notes beside the repository (a
+parent `CLAUDE.md` with the owner's decisions, `FINDINGS.md` with the
+evidence): where present their rules hold too. Nothing keeps the state
+by hand: read it from git, the issues and the releases.
 
 ## Architecture (four layers)
 
