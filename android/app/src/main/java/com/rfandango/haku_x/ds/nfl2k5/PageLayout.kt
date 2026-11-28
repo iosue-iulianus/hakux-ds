@@ -36,7 +36,7 @@ object PageLayout {
    */
   data class LineLayout(val title: Box, val card: Card, val grid: List<Box>, val keys: List<Box>)
 
-  fun line(w: Float, h: Float, rows: Int, cols: Int, keys: Int): LineLayout {
+  fun line(w: Float, h: Float, rows: Int, cols: Int, keys: Int, fieldAspect: Float = Framing.PLAY_FIELD_ASPECT): LineLayout {
     val title = Box(0f, 0f, w, h * TITLE)
     val top = title.bottom + EDGE + GAP
     val keysBottom = h - GAP
@@ -44,7 +44,7 @@ object PageLayout {
     val bottom = keysTop - GAP * 2f
     val cardW = w * 0.56f
     val bar = 80f
-    val fieldH = minOf(cardW / Framing.PLAY_FIELD_ASPECT, bottom - top - bar - EDGE)
+    val fieldH = minOf(cardW / fieldAspect, bottom - top - bar - EDGE)
     val field = Box(GAP, top, GAP + cardW, top + fieldH)
     val barBox = Box(GAP, field.bottom + EDGE, GAP + cardW, field.bottom + EDGE + bar)
     val card = Card(Box(GAP, top, GAP + cardW, barBox.bottom), null, field, barBox)

@@ -146,4 +146,28 @@ class PanelPageTest {
     page.draw(Canvas(bmp), s)
     assertEquals(Color.BLACK, bmp.getPixel(f.centerX.toInt(), f.centerY.toInt()))
   }
+
+  @Test
+  fun thePlayCalledShowsTheGamesArtAtTheLine() {
+    val page = PlayCallPage(RuntimeEnvironment.getApplication())
+    page.size(PageRender.W, PageRender.H)
+    page.panel = made()
+    page.cells = (0 until 3).map { Split.Rect(it * 202 + 10, 20, 182, 127) }
+    // the A receiver's marker in the middle card
+    page.marks = listOf(Split.Mark(PlayCall.Button.A, Split.Rect(202 + 80, 60, 20, 20)))
+    val s = plays()
+    page.draw(Canvas(Bitmap.createBitmap(PageRender.W, PageRender.H, Bitmap.Config.ARGB_8888)), s)
+    // at the line with the middle card's play: its art, its A receiver where the game had him
+    val l = PlayCall.Line(team = 0, defense = false, formation = "I Pro", call = "Strong Iso", play = null,
+      spots = listOf(PlayCall.Spot(10, 0, -731, PlayCall.Button.A)), audibles = listOf("", "", ""), players = null, flipped = false)
+    val bmp = Bitmap.createBitmap(PageRender.W, PageRender.H, Bitmap.Config.ARGB_8888)
+    page.drawLine(Canvas(bmp), l)
+    PageRender.save(bmp, PageRender.out().resolve("line-art.png"))
+    val f = PageLayout.line(PageRender.W.toFloat(), PageRender.H.toFloat(), rows = 3, cols = 3, keys = 3, fieldAspect = 182f / 127f).card.field
+    assertEquals(colours[1], bmp.getPixel(f.left.toInt() + 10, f.top.toInt() + 10))
+    val a = page.receivers(l)[PlayCall.Button.A]!!
+    assertEquals(f.left + (282 - 212 + 10) * f.width / 182f, a.first, 1f)
+    // a play never shown in play calling: the page's own art
+    assertNull(page.art("I Pro", "Never Seen", false))
+  }
 }

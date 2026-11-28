@@ -104,6 +104,8 @@ object PlayCall {
     val flipped: Boolean = false,
     /** each card's own formation, where they differ (the audibles); else [spots] for all */
     val cardSpots: List<List<Spot>?>? = null,
+    /** each card's own formation's name, where they differ (the audibles) */
+    val cardFormations: List<String?>? = null,
     /** the audible page: its cards call the audibles (Y, then X, A or B) */
     val audible: Boolean = false,
     /** the ball's spot along the field, cm from midfield, and the way the offense goes (-1 or 1): the turf's lines and numbers */
@@ -118,7 +120,7 @@ object PlayCall {
         items == other.items && spots == other.spots &&
         personnel?.map { it.toList() } == other.personnel?.map { it.toList() } && runs == other.runs &&
         plays == other.plays && players == other.players && flipped == other.flipped &&
-        cardSpots == other.cardSpots && audible == other.audible && ballZ == other.ballZ && direction == other.direction &&
+        cardSpots == other.cardSpots && cardFormations == other.cardFormations && audible == other.audible && ballZ == other.ballZ && direction == other.direction &&
         field == other.field
 
     override fun hashCode(): Int = items.hashCode() * 31 + page
@@ -252,6 +254,8 @@ object PlayCall {
     /** the audibles' plays and their formations' spots, on X, A, B */
     val audiblePlays: List<PlayArt.Play?> = emptyList(),
     val audibleSpots: List<List<Spot>?> = emptyList(),
+    /** the audibles' formations' names */
+    val audibleFormations: List<String?> = emptyList(),
     val players: List<Player?>?,
     val flipped: Boolean,
     /** the ball's spot (cm from midfield) and the offense's way, as [State]'s */
@@ -293,6 +297,7 @@ object PlayCall {
       spots = spots,
       audibles = (0 until 3).map { name(m, m.u32(b + 0x84 + 12 * it)) ?: "" },
       audiblePlays = (0 until 3).map { play(m, m.u32(b + 0x84 + 12 * it)) },
+      audibleFormations = (0 until 3).map { k -> m.u32(b + 0x84 + 12 * k + 8).let { f -> if (f != 0 && m.phys(f) >= 0) name(m, f) else null } },
       audibleSpots = (0 until 3).map { k ->
         val f = m.u32(b + 0x84 + 12 * k + 8)
         val r = ByteArray(FORMATION)

@@ -63,7 +63,8 @@ class PlayCallPage(context: Context) {
       "formation offense" to 584f / 134f, "formation defense" to 584f / 134f,
       "plays offense" to 192f / 115f, "plays defense" to 192f / 134f,
     )
-    const val BUTTON_SCALE = 1.25f /* the page's button markers over the game's art, against the game's own size */
+    const val BUTTON_SCALE = 1.25f
+    const val ARTS = 48 /* cards' art kept (about 350 KB each) */ /* the page's button markers over the game's art, against the game's own size */
     /* the stadium's turf under the play art: its two greens and its grey lines, sampled from the game's cards */
     val TURF_LIGHT = Color.rgb(54, 76, 30)
     val TURF_DARK = Color.rgb(39, 59, 14)
@@ -130,6 +131,43 @@ class PlayCallPage(context: Context) {
         shown = null
       }
     }
+
+  /**
+   * The game's art of each card seen in play calling, by formation and play
+   * (and side): the line page shows the play called in it, the audibles'
+   * cards theirs, before (or without) the game drawing them again.
+   */
+  class Art(val bitmap: Bitmap, val marks: List<Split.Mark>, val flipped: Boolean)
+
+  private val arts = object : LinkedHashMap<String, Art>(16, 0.75f, true) {
+    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Art>?) = size > ARTS
+  }
+  private var keptFor: Pair<PlayCall.State, List<Split.Rect>>? = null
+
+  private fun artKey(formation: String?, play: String?, defense: Boolean) = "${if (defense) "D" else "O"}|$formation|$play"
+
+  /** The game's art of each card on show, kept (once a screen: its cards cut out of the panel). */
+  private fun keepArts(s: PlayCall.State) {
+    val game = panel ?: return
+    if (!cellsShown || keptFor == s to cells) return
+    keptFor = s to cells
+    val defense = s.spots?.all { it.y >= 0 } ?: (s.team == 1)
+    for ((i, cell) in cells.withIndex()) {
+      val name = s.items.getOrNull(i) ?: continue
+      val formation = if (s.screen == PlayCall.Screen.FORMATIONS) null else s.formation
+      if (cell.x < 0 || cell.y < 0 || cell.x + cell.w > game.width || cell.y + cell.h > game.height) continue
+      val crop = Bitmap.createBitmap(game, cell.x, cell.y, cell.w, cell.h)
+      val marks = this.marks.filter {
+        val mx = it.at.x + it.at.w / 2
+        val my = it.at.y + it.at.h / 2
+        mx >= cell.x && my >= cell.y && mx < cell.x + cell.w && my < cell.y + cell.h
+      }.map { it.copy(at = it.at.copy(x = it.at.x - cell.x, y = it.at.y - cell.y)) }
+      arts[artKey(formation, name, defense)] = Art(crop, marks, s.flipped)
+    }
+  }
+
+  /** The game's art kept for a play (or formation) of this side, if any. */
+  fun art(formation: String?, play: String?, defense: Boolean): Art? = arts[artKey(formation, play, defense)]
 
   /** The game's art's shape by kind of card, as last seen. */
   private val seenAspect = HashMap<String, Float>()
@@ -257,6 +295,7 @@ class PlayCallPage(context: Context) {
       val down = t === pressed
       if (t.card) drawCard(c, s, t, down) else drawKey(c, t, down)
     }
+    keepArts(s)
   }
 
   /* ---- the line page: before the snap, the game's own adjustments as taps ([PreSnap]) ---- */
@@ -281,7 +320,7 @@ class PlayCallPage(context: Context) {
     team = l.team, screen = PlayCall.Screen.PLAYS, page = 0, pages = 1, depth = 1, sub = 0, subs = 1,
     formation = "Audible", items = l.audibles, spots = l.spots,
     runs = l.audiblePlays.map { it?.run == true }, plays = l.audiblePlays, players = l.players,
-    cardSpots = l.audibleSpots, audible = true, ballZ = l.ballZ, direction = l.direction, field = l.field,
+    cardSpots = l.audibleSpots, cardFormations = l.audibleFormations, audible = true, ballZ = l.ballZ, direction = l.direction, field = l.field,
   )
 
   private fun layoutLine(l: PlayCall.Line) {
@@ -291,7 +330,7 @@ class PlayCallPage(context: Context) {
     val t = ArrayList<Target>()
     val audible = Target("Audible", 0, action = "audible")
     if (!l.defense) {
-      val page = PageLayout.line(w, h, rows = 3, cols = 3, keys = 3)
+      val page = PageLayout.line(w, h, rows = 3, cols = 3, keys = 3, fieldAspect = lineAspect(l))
       lineCard = page.card
       /* the receivers to pick, then the routes and the block for him */
       val receivers = l.spots.orEmpty().filter { it.button != null }.sortedBy { PreSnap.button(it.button!!) }
@@ -311,7 +350,7 @@ class PlayCallPage(context: Context) {
       val keys = listOf(audible, Target("Flip play", 0, steps = PreSnap.flipPlay), Target("Flip routes", 0, steps = PreSnap.flipRoutes))
       keys.forEachIndexed { i, k -> set(k.rect, page.keys[i]); t += k }
     } else {
-      val page = PageLayout.line(w, h, rows = 3, cols = 4, keys = 1)
+      val page = PageLayout.line(w, h, rows = 3, cols = 4, keys = 1, fieldAspect = lineAspect(l))
       lineCard = page.card
       val rows = listOf(
         PreSnap.Shift.values().map { s -> Target("Line " + s.label, 0, steps = PreSnap.line(s)) },
@@ -333,10 +372,18 @@ class PlayCallPage(context: Context) {
   val hot = HashMap<PlayCall.Button, PreSnap.Route>()
   var drag: List<Pair<Float, Float>>? = null
 
-  /** Where each receiver is drawn on the line card (as [drawField] places him), by his button. */
+  /** The line card's field: the game's art's shape when it is shown. */
+  private fun lineAspect(l: PlayCall.Line): Float =
+    lineArt(l)?.let { it.bitmap.width.toFloat() / it.bitmap.height } ?: Framing.PLAY_FIELD_ASPECT
+
+  /** The game's art of the play called at the line, if play calling showed it. */
+  private fun lineArt(l: PlayCall.Line): Art? = art(l.formation, l.call, l.defense)
+
+  /** Where each receiver is drawn on the line card (as [drawField] places him, or the game's art has him), by his button. */
   fun receivers(l: PlayCall.Line): Map<PlayCall.Button, Pair<Float, Float>> {
     layoutLine(l)
     val card = lineCard ?: return emptyMap()
+    lineArt(l)?.let { a -> artButtons(a, rect(card.field), l.flipped).takeIf { it.isNotEmpty() }?.let { return it } }
     val r = card.field
     val f = Framing.of(r.width, r.height, false, l.defense)
     val seen = f.sprite * 0.5f * 23f / 32f
@@ -377,7 +424,8 @@ class PlayCallPage(context: Context) {
     val e = PageLayout.EDGE
     fill.color = Color.BLACK
     c.drawRect(card.box.left - e, card.box.top - e, card.box.right + e, card.box.bottom + e, fill)
-    drawField(c, lineState(l), rect(card.field), 0)
+    val kept = lineArt(l)
+    if (kept != null) drawArt(c, kept, rect(card.field), l.flipped) else drawField(c, lineState(l), rect(card.field), 0)
     /* the hot routes called, and a route being drawn, in the game's gold over the card */
     val at = receivers(l)
     val f = Framing.of(card.field.width, card.field.height, false, false)
@@ -453,8 +501,12 @@ class PlayCallPage(context: Context) {
     val field = rect(parts.field)
     val cell = if (cellsShown) cells.getOrNull(targets.filter { it.card }.indexOf(t)) else null
     val game = panel
+    val i = targets.filter { it.card }.indexOf(t)
+    val kept = if (cell == null && s.screen == PlayCall.Screen.PLAYS)
+      art(s.cardFormations?.getOrNull(i) ?: s.formation, s.items.getOrNull(i), s.spots?.all { it.y >= 0 } ?: (s.team == 1)) else null
     when {
       cell != null && game != null -> drawCell(c, game, cell, field)
+      kept != null -> drawArt(c, kept, field, s.flipped)
       expectGame -> {
         fill.color = Color.BLACK
         c.drawRect(field, fill)
@@ -580,16 +632,33 @@ class PlayCallPage(context: Context) {
     }
   }
 
-  /** A card's art as the game drew it: its cell of the panel, in the card's field, its shape kept (black round it). */
-  private fun drawCell(c: Canvas, game: Bitmap, cell: Split.Rect, field: RectF) {
-    fill.color = Color.BLACK
-    c.drawRect(field, fill)
+  /** Kept art in a field (mirrored when the play's flip has changed since), the page's buttons on it. */
+  private fun drawArt(c: Canvas, art: Art, field: RectF, flipped: Boolean) {
+    val whole = Split.Rect(0, 0, art.bitmap.width, art.bitmap.height)
+    if (flipped == art.flipped) {
+      drawCell(c, art.bitmap, whole, field, art.marks)
+      return
+    }
+    c.save()
+    c.scale(-1f, 1f, field.centerX(), field.centerY())
+    val mirrored = art.marks.map { it.copy(at = it.at.copy(x = art.bitmap.width - it.at.x - it.at.w)) }
+    drawCell(c, art.bitmap, whole, field, emptyList())
+    c.restore()
+    drawButtons(c, mirrored, whole, field)
+  }
+
+  /** Where a cell lands in a field: its shape kept, centred. */
+  private fun cellDst(cell: Split.Rect, field: RectF): RectF {
     val k = minOf(field.width() / cell.w, field.height() / cell.h)
     val w = cell.w * k
     val h = cell.h * k
-    val dst = RectF(field.centerX() - w / 2f, field.centerY() - h / 2f, field.centerX() + w / 2f, field.centerY() + h / 2f)
-    c.drawBitmap(game, android.graphics.Rect(cell.x, cell.y, cell.x + cell.w, cell.y + cell.h), dst, image)
-    /* the page's own buttons where the game's were (its sprites from the disc, a little larger) */
+    return RectF(field.centerX() - w / 2f, field.centerY() - h / 2f, field.centerX() + w / 2f, field.centerY() + h / 2f)
+  }
+
+  /** The page's own buttons where the game's were in a cell (its sprites from the disc, a little larger). */
+  private fun drawButtons(c: Canvas, marks: List<Split.Mark>, cell: Split.Rect, field: RectF) {
+    val dst = cellDst(cell, field)
+    val k = dst.width() / cell.w
     for (m in marks) {
       val mx = m.at.x + m.at.w / 2f
       val my = m.at.y + m.at.h / 2f
@@ -600,6 +669,30 @@ class PlayCallPage(context: Context) {
       val r = m.at.w * k * BUTTON_SCALE / 2f
       c.drawBitmap(icon, null, RectF(cx - r, cy - r, cx + r, cy + r), image)
     }
+  }
+
+  /** Where each button's player is in a field showing kept art (the game's own places), mirrored with the flip. */
+  fun artButtons(art: Art, field: RectF, flipped: Boolean): Map<PlayCall.Button, Pair<Float, Float>> {
+    val whole = Split.Rect(0, 0, art.bitmap.width, art.bitmap.height)
+    val dst = cellDst(whole, field)
+    val k = dst.width() / whole.w
+    return art.marks.associate { m ->
+      val mx = m.at.x + m.at.w / 2f
+      val x = if (flipped == art.flipped) mx else art.bitmap.width - mx
+      m.button to (dst.left + x * k to dst.top + (m.at.y + m.at.h / 2f) * k)
+    }
+  }
+
+  /** A card's art as the game drew it: its cell of the panel, in the card's field, its shape kept (black round it). */
+  private fun drawCell(c: Canvas, game: Bitmap, cell: Split.Rect, field: RectF, marks: List<Split.Mark> = this.marks) {
+    fill.color = Color.BLACK
+    c.drawRect(field, fill)
+    val k = minOf(field.width() / cell.w, field.height() / cell.h)
+    val w = cell.w * k
+    val h = cell.h * k
+    val dst = RectF(field.centerX() - w / 2f, field.centerY() - h / 2f, field.centerX() + w / 2f, field.centerY() + h / 2f)
+    c.drawBitmap(game, android.graphics.Rect(cell.x, cell.y, cell.x + cell.w, cell.y + cell.h), dst, image)
+    drawButtons(c, marks, cell, field)
   }
 
   /** The game's panel as it is in its frame, its cards the targets; the page's own keys round it. */
