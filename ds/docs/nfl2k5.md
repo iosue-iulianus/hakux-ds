@@ -102,3 +102,88 @@ version 1 (the USA `default.xbe`); other releases show the test page.
 
 The turf's yard numbers (the field scene's `numbers` texture), the
 first-down line, the ball's hash across, the pause page.
+
+## Measured addresses and formats
+
+Everything the fork reads, for the USA release (title 53450030, version
+1). Guest virtual addresses; team 1's play-call fields sit 0xD14 above
+team 0's. Fixtures are memory snapshots kept outside the repository
+(`ds-test-data/nfl2k5/NAME.snap`), all from Practice on the PC harness
+(host) unless marked **device** (the Duo). `unverified` marks what no
+fixture or device check has confirmed yet.
+
+### The game and its play calling (`PlayCall`)
+
+| Address / struct | Type | Meaning | Verified |
+|---|---|---|---|
+| `0x10000`, `+0x118`, cert `+8`, cert `+0xAC` | XBE header | "XBEH"; the certificate's address; title id 53450030; version 1 | every fixture; device (the page's RAM check) |
+| `0xA8BE00` | u32 | the pause count: above 0 while Start's menu is up (the play-call screen stays "shown" under it) | device (Nov 27: the page left at Start, came back on resume); no paused fixture yet |
+| `0xB65C20` | u32 | the phase: 1 play calling, 2 at the line before the snap (3 to 5 the snap, the play, the whistle: `unverified`) | 1 in every play-call fixture, 2 in `line-*`, `hot-*` |
+| `0xB70B2C` | u32 | 1 while this team's play-call screen is up | every play-call fixture (team 0 offense, team 1 defense) |
+| `0xB70090` | u32 | the screen's depth: 0 the first (formations, or a game's packages), 1 plays (the defense's line call), 2 the defense's coverage | `o-form-ipro` 0, `o-ipro-p1` 1, `d-43-line` 1, `d-43-cover` 2 |
+| `0xB700A8` | u32 | items shown: 1 a formation, 3 plays or packages | every play-call fixture |
+| `0xB700B0 + 0x2C k` | u32 ptr | item k (X, A, B): a record whose first u32 points to its UTF-16 name; 0 on the formation screen's last page (the favorites card) | every play-call fixture against the game's picture |
+| `0xB70B4C` caller `+0` | u32 ptr | the playbook object; `"PLAY"` at its `+0xC` | every play-call fixture |
+| caller `+0x10`, `+0x11` | u8, u8 | page, last page (pages = last + 1) | `o-form-ipro` 2 of 11, `d-form-43` 1 of 8, `d-43-cover` 1 of 5 |
+| caller `+0x12`, `+0x13` | u8, u8 | the formation within the page, the last one | `o-form-ipro` 1 of 3, `field-a10` 1 of 13 |
+| caller `+0x18` | u8 | 1 while the play is flipped (Black) | `flip-flipped` 1, `flip-plain` and `flip-back` 0 |
+| caller `+0x2C` | u32 ptr | the personnel group | `d-43-line` ("4-3") |
+| caller `+0x30` | u32 ptr | the formation the plays belong to (its record) | every plays fixture |
+| caller `+0x34`, `+0x38` | u32 ptr | the play called, the defense's line call | `unverified` (not read by the fork) |
+| playbook `+0x134 + 0xB4 i` | 0xB4-byte records | the playbook's formations (FINDINGS counts the same `+0x128` from the object's `+0xC`); up to 42 a team | `o-form-ipro` (offense: the item is the record), `d-form-43` (defense: found by name) |
+
+### Records (`PlayCall`, `PlayArt`)
+
+| Struct | Field | Meaning | Verified |
+|---|---|---|---|
+| formation, 0xB4 bytes | `+0` | name (u32 ptr to UTF-16) | every formation fixture |
+| | `+5` | personnel | `unverified` |
+| | `+8..+0xC` | the receivers for A, B, X, Y, L, each as a place 0 to 10 among the eleven players; 0xFF on defense | all 25 offensive formations of a playbook, Hail Mary, Clock, Punt, Field Goal (PC pictures); `o-gun-open-p1`, `o-ipro-p1` |
+| | `+0xE..+0x17` | ten bytes (`08 06 09 07 0a 01 04 03 05 02` in all but Gun: Pair Slot Left) | `unverified`: meaning unknown |
+| | `+0x1A + 14 i` | player i: byte 0 always 0, byte 1's high nibble the slot (0 the quarterback, 1 to 5 the line, up to 11), three i16 x at `+2`, three i16 y at `+8` (cm; x drawn negated, y negative behind the line); the first variant is the one the cards draw | `d-43-line` (4-3's eleven against the game's card); the second and third variants' meaning `unverified` |
+| play, 0x60 bytes | `+0` | name | every plays fixture |
+| | `+4` u32, `+5` bit 7 | flags; bit 7 of `+5` set on a run (runs 0x80..0x86, passes 0x20..0x64) | the maroon bars in `o-*-p1`, `cowboys-st-p*`, `field-a10-plays` |
+| | `+8 + 8 k`, `+12 + 8 k` | place k's code (u32) and its chain's pointer | every plays fixture |
+| chain node, 8 bytes | `+0` op, `+1` flags, `+4` u32 operand | a chain ends at the node whose flags have bit 1; at most 40 read | every plays fixture |
+| op 0x06 | operand bits 4-7, plus 5 | the pass's key receiver's place (the strip's name, the red route) | the strips in `o-ipro-p1`, `o-bunch-p1`, `o-split-p1`, `o-gun-open-p1`, `o-gun-trips-p1`, `cowboys-st-p1..3`, `field-a10-plays` |
+| op 0x13 | operand bits 0-3 | a handoff's carrier's place (a run's key player) | the run strips in the same fixtures |
+| op 0x12 | bits 0-3 leg type, bits 24-31 length in feet + 0x40 | a route leg (types in `PlayArt`) | PC pictures; `PlayArtTest` (synthetic) |
+| ops 0x11, 0x15, 0x16, 0x1A | see `PlayArt` | block, run target, hole, motion | PC pictures |
+| ops 0x0D, 0x0E, 0x0B | see `PlayArt` | zone, man, rush lane (17 lanes) | `d-43-cover`, `d-nickel-cover` against the game's cards |
+| op 0x1B | (byte 3 - 0x80), (byte 2 - 0x40) feet | an alignment: `unverified` (the safeties sit shallower in the game's cards) | |
+| package record | `+5..+0xF` | a code a player: low 5 bits the position (0x08 TE, 0x09 WR, 0x0A HB, 0x0B FB), high 3 the depth | device (Nov 27 Quick Game); no fixture (Practice has no package screen) |
+
+### At the line and on the field
+
+| Address / struct | Type | Meaning | Verified |
+|---|---|---|---|
+| `0xAABCD0 + 0xD0 t` | calls in effect | `+0x14` personnel group, `+0x18` formation, `+0x1C` the play (the defense's line call), `+0x20` the defense's coverage | `line-before`, `hot-pass-before` (I Pro / Weak Iso, 4-3 / Base, 2 Hard) |
+| same `+0x84 + 12 k` | 3 x 12 bytes | the audibles on X, A, B: (play, play again, formation) | `line-before`, `line-aud1`, `line-aud2` (offense 90 Double Out, Weak Iso, 50 X/Z Verticals; defense Blaze Twist 0, 2 Hard, Double Indian 0) |
+| `0xB3F62C`, `0xB3F2BC` | 11 x 0x50-byte objects each, place i at base - 0x50 i | the players on the field, each object's `+0` a roster record; the offense's array is the one whose place 0 is a quarterback | `d-43-line` (all 22 against the 2004 rosters) |
+| roster record, 0x54 bytes | `+0x10`, `+0x14` | first, last name (u32 ptr to UTF-16) | `d-43-line` |
+| | `+0x20` u16 | jersey number: bits 3 to 9 (`>> 3 & 0x7F`) | `d-43-line`; the strips in every offense fixture |
+| | `+0x29` | depth chart byte | PC (Nov 28); not read by the fork |
+| | `+0x35` | position: 0 QB, then K, P, WR, CB, FS, SS, RB, FB, TE, OLB, ILB, C, G, T, DT, DE (0x10) | QB = 0 read by the fork; the rest `d-43-line` (22 players) |
+| `0xBDFBF0` | vec4 f32 | the spot the play art builds from: x across (cm from the middle), z along (cm from midfield) | z: `field-a10` -3657.6, `field-h40` 914.4, `field-m50` 0, the rest 1828.8 (Home 30); x 281.94 on a hash: device only (every fixture is 0) |
+| `0xBDFBE0` | i8 | the way the offense goes in z: -1 or +1 | -1 in every fixture; +1 `unverified` (the hash shift's sign comes from -1 alone) |
+| `0xB34250` | situation | `+4` u32 yards to go, `+0x38` f32 the ball's z, `+0x48` f32 the line to gain's z | `ytg5`, `ytg10`; not read by the fork yet |
+| `0xB306D0`, `0xB30750`, `0xB30770` | UTF-16 | the stadium's, home team's and visitor's field files (`sNN` + `a`/`d`/`n` + `d`/`r`; `NNh..`, `NNa..`) | `s32dd.iff` / `s32ad.iff` in the fixtures |
+
+### The frame and the panel (`ds_frame.c`, `pbdraw.c`, `Split`)
+
+| Marker | Meaning | Verified |
+|---|---|---|
+| the main buffer's second resume | the 2D overlay starts: the game builds each frame in main, side and state buffers joined by jumps, nine segments, the main resumed twice; the overlay (the panel) follows the second resume alone | PC dumps of four screens; `test_ds_frame` (synthetic jumps); device (the split on the Duo) |
+| buffers told apart by jumps only | frames alternate between two sets of buffers (0x24C5000 / 0x27A0000 ...), so no fixed address marks them | PC dumps |
+| window clip (methods 0x2C0 / 0x2E0) at most 600 x 200 after the mark | a card's art: plays 192 x 115 (offense, under the strip) or 192 x 134 (defense), the formation card 584 x 134 | device and PC (`ds: clip` log lines) |
+| the draws after a card's clip | its players' markers in place order, one sprite each of the `playcall_icons` 4 x 2 sheet (A B X Y / L, box, defender's X, ring), 30 x 30 frame pixels | PC; device |
+| frame 720 x 480, picture (40, 16, 640, 448) | the split's layouts' frame (`Split.PRACTICE`, `GAME`, `GAME_DEFENSE`); the Duo shows the picture at 1440 x 1008 from (240, 36) | device (Nov 28) |
+
+### On the disc (`GameData`, `GameArt`, `EndZones`)
+
+| Format | Meaning | Verified |
+|---|---|---|
+| archive 0's index at `0x9C`, sixteen archives' sector counts from `+0xC` | every packed file; a file's id is the CRC-32 of its upper-case UTF-16LE name (`global.iff` 0x8EE9EEED); chunks 0x20-byte headers, 0xFEEDBEEF compressed | `GameDataTest` (synthetic); the player's disc (host) |
+| FONT chunk | `+0x30` first and last character, `+0x3C` space advance, `+0x40` line height, from `+0x100` 0x60-byte glyphs | the disc (host); rendered pages |
+| TXTR, P8 (format 0x0B, BGRA palette) | the play-call sprites, end zones, turf, numbers, logo | the disc (host); `UnswizzleTest` (synthetic) |
+| default.xbe `0x62D86` | the field files' format strings (`%sa%c%c.iff`, `%sh%c%c.iff`) | the disc |
