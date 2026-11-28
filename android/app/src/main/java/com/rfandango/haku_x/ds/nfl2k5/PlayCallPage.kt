@@ -179,13 +179,13 @@ class PlayCallPage(context: Context) {
    * it where the game has no card of its own to show (an audible never
    * seen, a play no screen drew).
    */
-  class GameField(val bitmap: Bitmap, val calib: Split.Calib, val ballZ: Float?, val direction: Int)
+  class GameField(val bitmap: Bitmap, val calib: Split.Calib?, val ballZ: Float?, val direction: Int)
 
-  /** The game's field by side (defense true), this down's. */
-  val gameFields = HashMap<Boolean, GameField>()
+  /** The game's field by side (defense true) and screen (its cards' camera differs), this down's. */
+  val gameFields = HashMap<Pair<Boolean, PlayCall.Screen>, GameField>()
 
-  private fun gameField(defense: Boolean, ballZ: Float?, direction: Int): GameField? =
-    gameFields[defense]?.takeIf { f ->
+  private fun gameField(defense: Boolean, ballZ: Float?, direction: Int, screen: PlayCall.Screen = PlayCall.Screen.PLAYS): GameField? =
+    gameFields[defense to screen]?.takeIf { f ->
       f.direction == direction && ballZ != null && f.ballZ != null && Math.abs(f.ballZ - ballZ) < 1f
     }
 
@@ -232,13 +232,15 @@ class PlayCallPage(context: Context) {
     val formation = s.screen == PlayCall.Screen.FORMATIONS
     /* where everything goes: [PageLayout] (tested in PageLayoutTest); round the game's panel when there is one */
     val cardCount = if (formation) 1 else minOf(3, s.items.size)
-    cellsShown = panel != null && !s.audible && cells.size == cardCount
+    /* formations and packages: the page's own (bigger) cards over the game's field (the owner) */
+    val own = s.screen != PlayCall.Screen.PLAYS
+    cellsShown = !own && panel != null && !s.audible && cells.size == cardCount
     /* the game's art's shape: this panel's, else the last seen for this kind of card, else as measured on the Duo */
     val kind = artKind(s)
     if (cellsShown) seenAspect[kind] = cells[0].aspect
     val artAspect = seenAspect[kind] ?: DEFAULT_ASPECT.getValue(kind)
-    val gameArt = cellsShown || expectGame
-    val game = panel?.takeIf { !s.audible && !cellsShown && it.width > 0 && it.height > 0 }
+    val gameArt = !own && (cellsShown || expectGame)
+    val game = panel?.takeIf { !own && !s.audible && !cellsShown && it.width > 0 && it.height > 0 }
     panelShown = game != null
     val page = if (game != null)
       PageLayout.panel(w, h, game.width.toFloat() / game.height, cards = if (formation) 1 else 3, arrows = formation && s.subs > 1, keys = 3)
@@ -394,7 +396,7 @@ class PlayCallPage(context: Context) {
 
   /** The line card's field: the game's art's shape when it is shown. */
   private fun lineAspect(l: PlayCall.Line): Float =
-    (lineArt(l)?.bitmap ?: gameField(l.defense, l.ballZ, l.direction)?.bitmap)?.let { it.width.toFloat() / it.height }
+    (lineArt(l)?.bitmap ?: gameField(l.defense, l.ballZ, l.direction)?.takeIf { it.calib != null }?.bitmap)?.let { it.width.toFloat() / it.height }
       ?: Framing.PLAY_FIELD_ASPECT
 
   /** The game's art of the play called at the line, if play calling showed it. */
@@ -533,7 +535,7 @@ class PlayCallPage(context: Context) {
     when {
       cell != null && game != null -> drawCell(c, game, cell, field)
       kept != null -> drawArt(c, kept, field, s.flipped)
-      expectGame -> {
+      expectGame && s.screen == PlayCall.Screen.PLAYS -> {
         fill.color = Color.BLACK
         c.drawRect(field, fill)
       }
@@ -759,11 +761,12 @@ class PlayCallPage(context: Context) {
     val spots = s.cardSpots?.getOrNull(card) ?: s.spots
     val defense = spots != null && spots.all { it.y >= 0 }
     /* the window of yards and the scales: [Framing] (rule NFL-7) */
-    val gf = if (s.screen == PlayCall.Screen.PLAYS) gameField(defense, s.ballZ, s.direction) else null
+    val gf = if (s.screen == PlayCall.Screen.PLAYS) gameField(defense, s.ballZ, s.direction)?.takeIf { it.calib != null } else null
     val f: Framing
     val ox: Float
     val oy: Float
     if (gf != null) {
+      val cal = gf.calib!!
       /* the game's own field for this down, the page's art placed as the game places it */
       val whole = Split.Rect(0, 0, gf.bitmap.width, gf.bitmap.height)
       val dst = cellDst(whole, r)
@@ -771,9 +774,9 @@ class PlayCallPage(context: Context) {
       fill.color = Color.BLACK
       c.drawRect(r, fill)
       c.drawBitmap(gf.bitmap, null, dst, image)
-      ox = dst.left + gf.calib.ox * k
-      oy = dst.top + gf.calib.oy * k
-      f = Framing(gf.calib.sx * k, gf.calib.sy * k, oy - r.top, gf.calib.sprite * k)
+      ox = dst.left + cal.ox * k
+      oy = dst.top + cal.oy * k
+      f = Framing(cal.sx * k, cal.sy * k, oy - r.top, cal.sprite * k)
     } else {
       f = Framing.of(r.width(), r.height(), s.screen == PlayCall.Screen.FORMATIONS, defense)
       ox = r.centerX()
@@ -797,6 +800,60 @@ class PlayCallPage(context: Context) {
    * every 5 yards (one on the line); grey hash marks every yard; the end
    * zones in the game's own art for this game's field ([EndZones]), once read.
    */
+  private val turfPaint = Paint(Paint.FILTER_BITMAP_FLAG)
+
+  /**
+   * The yard numbers (10 to 50 to 10) on both sides of the field, each two
+   * digits straddling its yard line, read from the nearer sideline: on the
+   * card's right their tops face left and they read up the card; on its left
+   * the other way round.
+   */
+  private fun drawNumbers(c: Canvas, r: RectF, nums: Bitmap, ox: Float, f: Framing, yAt: (Float) -> Float) {
+    val high = EndZones.NUMBER_HIGH * f.turfX                   /* across the card */
+    val centre = EndZones.NUMBER_CENTRE * f.turfX
+    for (k in -4..4) {
+      val label = 50 - kotlin.math.abs(k) * 10
+      val y = yAt(k * 10f * YARD)
+      val digits = listOf(label / 10, 0)
+      for (side in intArrayOf(1, -1)) {
+        val cx = ox + side * centre
+        if (cx + high < r.left || cx - high > r.right) continue
+        /* along the card each digit's width (its texels' shape at its height), the two either side of the line */
+        var along = 0f
+        val widths = digits.mapIndexed { i, d ->
+          val g = EndZones.DIGIT.getValue(d)
+          val w = (if (d == 0 && i == 1) 2 * g.width() else g.width()) * EndZones.NUMBER_HIGH / g.height() * EndZones.DEEP * f.turfY
+          along += w
+          w
+        }
+        val gap = EndZones.NUMBER_GAP * f.turfY
+        if (y + along + gap < r.top || y - along - gap > r.bottom) continue
+        c.save()
+        c.translate(cx, y)
+        /* right side: reading up the card, tops to the left (-90); left side: down the card, tops right (+90) */
+        c.rotate(if (side > 0) -90f else 90f)
+        /* now x runs along the reading direction, y down the glyph; the line at x 0 */
+        var x = -(widths[0] + gap / 2f)
+        for ((i, d) in digits.withIndex()) {
+          val g = EndZones.DIGIT.getValue(d)
+          val w = widths[i]
+          if (d == 0) {
+            val half = w / 2f
+            c.drawBitmap(nums, g, RectF(x, -high / 2f, x + half, high / 2f), endZoneArt)
+            c.save()
+            c.scale(-1f, 1f, x + half * 1.5f, 0f)
+            c.drawBitmap(nums, g, RectF(x + half, -high / 2f, x + w, high / 2f), endZoneArt)
+            c.restore()
+          } else {
+            c.drawBitmap(nums, g, RectF(x, -high / 2f, x + w, high / 2f), endZoneArt)
+          }
+          x += w + gap
+        }
+        c.restore()
+      }
+    }
+  }
+
   private fun drawTurf(c: Canvas, r: RectF, f: Framing, ox: Float, oy: Float, ballZ: Float?, dir: Int, field: EndZones.Field?) {
     /* the field along z (cm from midfield) at a height on the card: up the card is the way the offense goes */
     val z0 = ballZ ?: 0f
@@ -804,20 +861,38 @@ class PlayCallPage(context: Context) {
     fun yAt(z: Float) = oy - (z - z0) * dir * f.turfY
     val five = 5f * YARD
     val goal = 50f * YARD
-    /* mowing bands on the field's own 5-yard lines (light and dark by the line's number); the end zones darker */
     val zTop = zAt(r.top)
     val zBottom = zAt(r.bottom)
-    var k = Math.floor((minOf(zTop, zBottom) / five).toDouble()).toInt()
-    while (k * five < maxOf(zTop, zBottom)) {
-      val a = yAt(k * five)
-      val b = yAt((k + 1) * five)
-      val inEnd = kotlin.math.abs((k + 0.5f) * five) > goal
-      fill.color = if (inEnd) TURF_END else if (Math.floorMod(k, 2) == 0) TURF_LIGHT else TURF_DARK
-      c.drawRect(r.left, maxOf(minOf(a, b), r.top), r.right, minOf(maxOf(a, b), r.bottom), fill)
-      k++
-    }
-    /* the end zones' own art, as the stadium (or each team) paints them ([EndZones]) */
     val art = if (ballZ != null) field?.let { GameArt.endZones(it) } else null
+    val turf = art?.turf
+    if (turf != null) {
+      /* the stadium's own turf texture, a texel 7 cm */
+      val shader = android.graphics.BitmapShader(turf, android.graphics.Shader.TileMode.REPEAT, android.graphics.Shader.TileMode.REPEAT)
+      shader.setLocalMatrix(android.graphics.Matrix().apply { setScale(7f * f.turfX, 7f * f.turfY); postTranslate(ox, oy) })
+      turfPaint.shader = shader
+      c.drawRect(r, turfPaint)
+    } else {
+      /* mowing bands on the field's own 5-yard lines (light and dark by the line's number); the end zones darker */
+      var k = Math.floor((minOf(zTop, zBottom) / five).toDouble()).toInt()
+      while (k * five < maxOf(zTop, zBottom)) {
+        val a = yAt(k * five)
+        val b = yAt((k + 1) * five)
+        val inEnd = kotlin.math.abs((k + 0.5f) * five) > goal
+        fill.color = if (inEnd) TURF_END else if (Math.floorMod(k, 2) == 0) TURF_LIGHT else TURF_DARK
+        c.drawRect(r.left, maxOf(minOf(a, b), r.top), r.right, minOf(maxOf(a, b), r.bottom), fill)
+        k++
+      }
+    }
+    /* the midfield logo, centred on the 50 */
+    art?.logo?.let { logo ->
+      val y = yAt(0f)
+      val hx = EndZones.LOGO / 2f * f.turfX
+      val hy = EndZones.LOGO / 2f * EndZones.DEEP * f.turfY
+      if (y + hy > r.top && y - hy < r.bottom) c.drawBitmap(logo, null, RectF(ox - hx, y - hy, ox + hx, y + hy), endZoneArt)
+    }
+    /* the yard numbers along both sidelines, read from their sideline (tops toward the middle) */
+    art?.numbers?.let { nums -> drawNumbers(c, r, nums, ox, f, ::yAt) }
+    /* the end zones' own art, as the stadium (or each team) paints them ([EndZones]) */
     if (art != null) for (south in booleanArrayOf(false, true)) {
       val box = EndZones.box(south, ox, f.turfX, ::yAt)
       if (box.bottom <= r.top || box.top >= r.bottom) continue
@@ -833,8 +908,8 @@ class PlayCallPage(context: Context) {
       val z = yd * YARD
       val y = yAt(z)
       val onField = kotlin.math.abs(z) <= goal + 1f
-      if (yd % 10 == 0 && onField) {
-        /* the lines every 10 yards as the game's turf shows them; the goal lines bright */
+      if (yd % 5 == 0 && onField) {
+        /* the lines every 5 yards as the game's turf shows them; the goal lines bright */
         turfLine.color = if (kotlin.math.abs(z) > goal - 1f) Color.WHITE else TURF_LINE
         c.drawLine(r.left, y, r.right, y, turfLine)
         turfLine.color = TURF_LINE

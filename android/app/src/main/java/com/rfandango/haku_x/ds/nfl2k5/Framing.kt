@@ -88,7 +88,8 @@ data class Framing(
       val fit = height / ((ahead + behind) * YARD)
       val sy = minOf(width / 2400f * 0.6f, fit)
       val line = (height - (ahead + behind) * YARD * sy) / 2f + ahead * YARD * sy
-      return Framing(sx, sy, line, ringSprite(sx))
+      /* the turf as the play cards' (closer than the players), to the card's size */
+      return Framing(sx, sy, line, ringSprite(sx), turfX = width * TURF_HASHES / HASH_APART, turfY = height * TURF_TEN / (10f * YARD))
     }
 
     /** The formation card's rings: a ring cell as wide as the line's spacing and a third. */

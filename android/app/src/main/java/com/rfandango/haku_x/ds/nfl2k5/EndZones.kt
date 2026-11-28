@@ -58,14 +58,56 @@ object EndZones {
     }
   }
 
-  /** The two ends' art, each its three pieces side by side (768 x 128 in the game's). */
-  class Art(val north: Bitmap, val south: Bitmap)
+  /**
+   * The two ends' art, each its three pieces side by side (768 x 128 in the
+   * game's), and the stadium field's own textures where read: its turf
+   * (`color_premipped`), its yard numbers (`numbers`: 0's left half, 2, 4
+   * over 1, 3, 5) and its midfield logo (`center_logo`).
+   */
+  class Art(val north: Bitmap, val south: Bitmap, val turf: Bitmap? = null, val numbers: Bitmap? = null, val logo: Bitmap? = null)
 
   /** The end zones' art of [field] from the disc, or null (a file or a texture not found). */
   fun read(disc: GameData, field: Field): Art? {
     val (north, south) = images(disc, field) ?: return null
-    return Art(north.bitmap(), south.bitmap())
+    val own = fieldTextures(disc, field)
+    return Art(north.bitmap(), south.bitmap(), own["color_premipped"]?.bitmap(), own["numbers"]?.bitmap(), own["center_logo"]?.bitmap())
   }
+
+  /** The stadium field scene's own textures by material: the turf, the yard numbers, the midfield logo. */
+  internal fun fieldTextures(disc: GameData, field: Field): Map<String, Textures.Image> {
+    val data = disc.packed(GameData.identity(field.stadium)) ?: return emptyMap()
+    val c = GameData.chunks(data).firstOrNull { it.tag == "SCNE" } ?: return emptyMap()
+    val body = GameData.body(data, c)
+    val materials = Scene.materials(body, c.system) ?: return emptyMap()
+    return listOf("color_premipped", "numbers", "center_logo").mapNotNull { n ->
+      materials[n]?.let { t -> Textures.p8(body, c.system, t + 4)?.let { n to it } }
+    }.toMap()
+  }
+
+  /**
+   * The yard numbers' glyphs in the `numbers` texture (256 x 256 texels):
+   * 0 is its left half drawn twice (the second mirrored), the others whole.
+   */
+  val DIGIT = mapOf(
+    0 to android.graphics.Rect(16, 12, 54, 115), 1 to android.graphics.Rect(12, 142, 75, 244),
+    2 to android.graphics.Rect(90, 12, 162, 115), 3 to android.graphics.Rect(91, 142, 162, 244),
+    4 to android.graphics.Rect(169, 12, 246, 115), 5 to android.graphics.Rect(176, 142, 246, 244),
+  )
+
+  /**
+   * The field's markings in the turf's own centimetres (the game's play art
+   * draws its turf closer than its players, [Framing.turfX]), measured on
+   * the Duo's play cards (a 432-pixel card: its hashes 53 % of it apart,
+   * 564 cm): the yard numbers centred 488 cm either side of the middle, 49
+   * cm tall; the midfield logo 345 cm across. Along the field the game's
+   * camera squashes the turf less than [Framing.turfY] does: the logo's and
+   * the digits' depth is [DEEP] times their texels' shape.
+   */
+  const val NUMBER_CENTRE = 488f
+  const val NUMBER_HIGH = 49f
+  const val NUMBER_GAP = 8f
+  const val LOGO = 345f
+  const val DEEP = 1.92f
 
   /** The two ends' images (north, south), each its pieces joined. */
   internal fun images(disc: GameData, field: Field): Pair<Textures.Image, Textures.Image>? {

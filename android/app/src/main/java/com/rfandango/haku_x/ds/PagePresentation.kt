@@ -128,18 +128,21 @@ class PagePresentation(context: Context, display: Display) : Presentation(contex
       val my = it.at.y + it.at.h / 2
       mx >= cell.x && my >= cell.y && mx < cell.x + cell.w && my < cell.y + cell.h
     }.map { it.copy(at = it.at.copy(x = it.at.x - cell.x, y = it.at.y - cell.y)) }
-    val spots = s.cardSpots?.getOrNull(0) ?: s.spots ?: return
+    val spots = s.cardSpots?.getOrNull(0) ?: s.spots ?: if (s.screen == PlayCall.Screen.PACKAGES) emptyList() else return
     /* the field's pixels to the card's: the same clip, maybe another scale */
     val k = bmp.width.toFloat() / cell.w
-    val calib = Split.fit(inCard.map { m -> m.copy(at = Split.Rect((m.at.x * k).toInt(), (m.at.y * k).toInt(), (m.at.w * k).toInt(), (m.at.h * k).toInt())) }, spots, s.flipped)
-    if (calib == null) {
+    /* packages place no players: no fit wanted */
+    val calib = if (s.screen == PlayCall.Screen.PACKAGES) null
+      else Split.fit(inCard.map { m -> m.copy(at = Split.Rect((m.at.x * k).toInt(), (m.at.y * k).toInt(), (m.at.w * k).toInt(), (m.at.h * k).toInt())) }, spots, s.flipped)
+    if (calib == null && s.screen != PlayCall.Screen.PACKAGES) {
       DsLog.i("split: field ${bmp.width}x${bmp.height} at ${at.toList()}: no fit from ${inCard.size} markers")
       return
     }
     fieldFor = s
-    val defense = spots.all { it.y >= 0 }
-    view.keepField(defense, PlayCallPage.GameField(bmp.copy(Bitmap.Config.ARGB_8888, false), calib, s.ballZ, s.direction))
-    DsLog.i("split: field ${bmp.width}x${bmp.height} (${if (defense) "defense" else "offense"}): $calib")
+    /* the side as the page tells it (drawField: the card's spots, none read: offense) */
+    val defense = (s.cardSpots?.getOrNull(0) ?: s.spots)?.all { it.y >= 0 } ?: false
+    view.keepField(defense, s.screen, PlayCallPage.GameField(bmp.copy(Bitmap.Config.ARGB_8888, false), calib, s.ballZ, s.direction))
+    DsLog.i("split: field ${bmp.width}x${bmp.height} (${if (defense) "defense" else "offense"} ${s.screen}): $calib")
   }
 
   /** No game art came in time: the page's own cards. */
@@ -382,8 +385,9 @@ private class PageView(
   private val playPage = PlayCallPage(context)
 
   /** The game's field for a side, this down's. */
-  fun keepField(defense: Boolean, f: PlayCallPage.GameField) {
-    playPage.gameFields[defense] = f
+  fun keepField(defense: Boolean, screen: PlayCall.Screen, f: PlayCallPage.GameField) {
+    playPage.gameFields[defense to screen] = f
+    invalidate()
   }
 
   /** The game's art is on its way: empty cards in its shape meanwhile. */

@@ -1030,6 +1030,7 @@ static void ds_cell(const int32_t r[4]);     /* hakuX DS: below swap */
 static bool g_ds_card;                      /* the clip in effect is a play card's (ds_cell) */
 static int32_t g_ds_card_r[4];              /* its rectangle */
 static bool g_ds_field_sent;                /* this frame's field kept */
+static void ds_field(void);
 static bool g_ds_run;
 static uint32_t g_ds_run_tex;
 static HleDsMark g_ds_marks[HLE_DS_MARKS];
@@ -1430,9 +1431,9 @@ static unsigned g_ds_ncells;
  * draws are in from now. */
 static void ds_cell(const int32_t r[4])
 {
-    /* a play card's clip: about 192 x 115 to 134 (the formation card's, 584 wide, has
-     * rings, no buttons); the overlay's others are the picture's or its 4:3 part */
-    const bool card = g_dsf.marked && r && r[2] - r[0] <= 400 && r[3] - r[1] <= 200;
+    /* a card's clip: a play card's about 192 x 115 to 134, the formation card's 584 x
+     * 134 (rings, no buttons); the overlay's others are the picture's or its 4:3 part */
+    const bool card = g_dsf.marked && r && r[2] - r[0] <= 600 && r[3] - r[1] <= 200;
     static unsigned s_logged;
     if (g_dsf.marked && s_logged < 48) {
         s_logged++;
@@ -1442,6 +1443,9 @@ static void ds_cell(const int32_t r[4])
     if (!card && g_ds_card) {
         g_ds_run = true;                    /* a card's clip ended: its markers come */
         g_ds_run_tex = 0;
+        if (!g_ds_field_sent) {
+            ds_field();                     /* no sprite inside it (a formation's): its field is all of it */
+        }
     }
     if (card) {
         g_ds_run = false;
@@ -3698,6 +3702,24 @@ static void draw_arrays(void)
 }
 
 /* The draw gathered since SET_BEGIN_END. */
+/* The card in effect's field as drawn so far (its turf, lines, end zone,
+ * before its art), kept for the second screen: once a frame. */
+static void ds_field(void)
+{
+    g_ds_field_sent = true;
+    if (!g_pd.rt) {
+        return;
+    }
+    HleCmdDsField *f = begin(HLE_OP_DS_FIELD, sizeof(*f));
+    memset(f, 0, sizeof(*f));
+    f->surf = g_pd.rt;
+    f->x = (uint32_t)g_ds_card_r[0];
+    f->y = (uint32_t)g_ds_card_r[1];
+    f->w = (uint32_t)(g_ds_card_r[2] - g_ds_card_r[0]);
+    f->h = (uint32_t)(g_ds_card_r[3] - g_ds_card_r[1]);
+    hle_fe_commit();
+}
+
 /* One attribute of an inline vertex as the program reads it. */
 static void ds_attr(float out[4], uint32_t fmt, const uint8_t *p)
 {
@@ -3842,16 +3864,7 @@ static void draw(void)
         return;
     }
     if (g_ds_card && !g_ds_field_sent && g_pd.ninl && g_pd.ninl <= 64 && !g_pd.nimm) {
-        /* the first sprite in a play card (a route's, a zone's): its field is done, kept as it is */
-        g_ds_field_sent = true;
-        HleCmdDsField *f = begin(HLE_OP_DS_FIELD, sizeof(*f));
-        memset(f, 0, sizeof(*f));
-        f->surf = g_pd.rt;
-        f->x = (uint32_t)g_ds_card_r[0];
-        f->y = (uint32_t)g_ds_card_r[1];
-        f->w = (uint32_t)(g_ds_card_r[2] - g_ds_card_r[0]);
-        f->h = (uint32_t)(g_ds_card_r[3] - g_ds_card_r[1]);
-        hle_fe_commit();
+        ds_field();                         /* the first sprite in a play card: its field is done */
     }
     if (g_ds_run && ds_marker()) {
         return;                             /* a button marker: the second screen draws its own */

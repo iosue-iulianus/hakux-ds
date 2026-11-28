@@ -70,18 +70,15 @@ class PanelPageTest {
   }
 
   @Test
-  fun theFormationsPanelIsOneCardWithArrowsUnderIt() {
+  fun theFormationsScreenKeepsThePagesOwnLayoutWithAPanel() {
     val page = PlayCallPage(RuntimeEnvironment.getApplication())
     page.size(PageRender.W, PageRender.H)
     page.panel = made()
     val s = plays(PlayCall.Screen.FORMATIONS)
-    val y = 20f + (PageRender.W - 40f) / (606f / 193f) / 2f
-    assertEquals(Pad.A, page.hit(s, 100f, y)!!.buttons)
-    assertEquals(Pad.A, page.hit(s, PageRender.W - 100f, y)!!.buttons)
-    val row = 20f + (PageRender.W - 40f) / (606f / 193f) + 20f + 40f
-    assertEquals(Pad.LEFT, page.hit(s, 100f, row)!!.buttons)
-    assertEquals(Pad.BLACK, page.hit(s, PageRender.W / 2f, row)!!.buttons)
-    assertEquals(Pad.RIGHT, page.hit(s, PageRender.W - 100f, row)!!.buttons)
+    val l = PageLayout.of(PageRender.W.toFloat(), PageRender.H.toFloat(), cards = 1, arrows = true, keys = 3)
+    assertEquals(Pad.LEFT, page.hit(s, l.arrows[0].centerX, l.arrows[0].centerY)!!.buttons)
+    assertEquals(Pad.RIGHT, page.hit(s, l.arrows[1].centerX, l.arrows[1].centerY)!!.buttons)
+    assertEquals(Pad.A, page.hit(s, l.cards[0].field.centerX, l.cards[0].field.centerY)!!.buttons)
   }
 
   @Test
@@ -126,25 +123,21 @@ class PanelPageTest {
   }
 
   @Test
-  fun theFormationsArtInACardOfItsOwnShape() {
+  fun formationsAreThePagesOwnBiggerCardNotTheGamesCut() {
     val page = PlayCallPage(RuntimeEnvironment.getApplication())
     page.size(PageRender.W, PageRender.H)
     page.panel = made()
     page.cells = listOf(Split.Rect(10, 30, 584, 134))
-    val s = plays(PlayCall.Screen.FORMATIONS)
+    val s = plays(PlayCall.Screen.FORMATIONS).copy(spots = listOf(PlayCall.Spot(0, -5, -185)))
     val bmp = Bitmap.createBitmap(PageRender.W, PageRender.H, Bitmap.Config.ARGB_8888)
     page.draw(Canvas(bmp), s)
-    PageRender.save(bmp, PageRender.out().resolve("panel-formation.png"))
-    val l = PageLayout.of(PageRender.W.toFloat(), PageRender.H.toFloat(), cards = 1, arrows = true, keys = 3, formationAspect = 584f / 134f)
-    val f = l.cards[0].field
-    // the cut fills the field: its own colours right to the field's top and bottom edges (no black bands)
-    assertTrue(bmp.getPixel(f.centerX.toInt(), f.top.toInt() + 3) != Color.BLACK)
-    assertTrue(bmp.getPixel(f.centerX.toInt(), f.bottom.toInt() - 3) != Color.BLACK)
-    // awaited: the same card, empty
-    page.panel = null
-    page.expectGame = true
-    page.draw(Canvas(bmp), s)
-    assertEquals(Color.BLACK, bmp.getPixel(f.centerX.toInt(), f.centerY.toInt()))
+    PageRender.save(bmp, PageRender.out().resolve("own-formation.png"))
+    // the page's own layout (the card from title to keys) and its own turf, not the game's cut art
+    val f = PageLayout.of(PageRender.W.toFloat(), PageRender.H.toFloat(), cards = 1, arrows = true, keys = 3).cards[0].field
+    for (k in listOf(0.2f, 0.5f, 0.8f)) {
+      val px = bmp.getPixel((f.left + k * f.width).toInt(), (f.top + 0.1f * f.height).toInt())
+      assertTrue(px !in colours)
+    }
   }
 
   @Test
@@ -178,7 +171,7 @@ class PanelPageTest {
     // the game's field: a made turf (one colour), placed 0.05 px a cm from its middle
     val turf = Color.rgb(20, 120, 40)
     val field = Bitmap.createBitmap(192, 115, Bitmap.Config.ARGB_8888).also { it.eraseColor(turf) }
-    page.gameFields[false] = PlayCallPage.GameField(field, Split.Calib(96f, 0.05f, 70f, 0.05f, 30f), ballZ = 100f, direction = 1)
+    page.gameFields[false to PlayCall.Screen.PLAYS] = PlayCallPage.GameField(field, Split.Calib(96f, 0.05f, 70f, 0.05f, 30f), ballZ = 100f, direction = 1)
     val s = plays().copy(ballZ = 100f, direction = 1, spots = listOf(PlayCall.Spot(0, -5, -185), PlayCall.Spot(10, 0, -731, PlayCall.Button.A)))
     val bmp = Bitmap.createBitmap(PageRender.W, PageRender.H, Bitmap.Config.ARGB_8888)
     page.draw(Canvas(bmp), s)
@@ -187,7 +180,7 @@ class PanelPageTest {
     // the game's turf under the page's art (not the page's own greens)
     assertEquals(turf, bmp.getPixel(f.left.toInt() + 8, f.centerY.toInt()))
     // another down (the ball elsewhere): the page's own turf
-    page.gameFields[false] = PlayCallPage.GameField(field, Split.Calib(96f, 0.05f, 70f, 0.05f, 30f), ballZ = 900f, direction = 1)
+    page.gameFields[false to PlayCall.Screen.PLAYS] = PlayCallPage.GameField(field, Split.Calib(96f, 0.05f, 70f, 0.05f, 30f), ballZ = 900f, direction = 1)
     page.draw(Canvas(bmp), s.copy(items = listOf("a", "b", "c")))
     assertTrue(bmp.getPixel(f.left.toInt() + 8, f.centerY.toInt()) != turf)
   }

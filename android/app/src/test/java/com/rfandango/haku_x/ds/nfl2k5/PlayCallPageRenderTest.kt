@@ -69,4 +69,58 @@ class PlayCallPageRenderTest {
     /* the field of play below the goal line: grass, not the art */
     assertTrue(Color.green(at(0.05f, 0.5f)) > Color.blue(at(0.05f, 0.5f)))
   }
+
+  /** A made yard-number texture: each digit's cell filled with its own grey, the rest clear. */
+  private fun madeNumbers(): Bitmap {
+    val b = Bitmap.createBitmap(256, 256, Bitmap.Config.ARGB_8888)
+    val c = Canvas(b)
+    val p = Paint()
+    for ((d, r) in EndZones.DIGIT) {
+      p.color = Color.rgb(200 + d * 10, 200 + d * 10, 200 + d * 10)
+      c.drawRect(r, p)
+    }
+    return b
+  }
+
+  @Test
+  fun theStadiumsTurfNumbersAndMidfieldLogo() {
+    val field = EndZones.Field.of("s07dd.iff", "07hdn.iff", "17adn.iff")!!
+    val turf = Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888).also { it.eraseColor(Color.rgb(30, 110, 50)) }
+    val logo = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888).also { it.eraseColor(Color.rgb(20, 40, 200)) }
+    val local = PageRender.gameArt() && System.getProperty("ds.disc") != null
+    if (!local) {
+      GameArt.setEndZones(field, EndZones.Art(north = endArt(Color.BLUE, "N"), south = endArt(Color.RED, "S"),
+        turf = turf, numbers = madeNumbers(), logo = logo))
+    }
+    // a formation at midfield, then a play card at the 40
+    val s = PlayCall.State(
+      team = 0, screen = PlayCall.Screen.FORMATIONS, page = 0, pages = 10, depth = 0, sub = 0, subs = 6,
+      formation = null, items = listOf("I Pro"), spots = iPro, ballZ = 0f, direction = 1, field = field,
+    )
+    val b = PageRender.render(s)
+    PageRender.save(b, PageRender.out().resolve("formation-midfield.png"))
+    val p = PageRender.render(s.copy(screen = PlayCall.Screen.PLAYS, depth = 1, subs = 1, formation = "I Pro",
+      items = listOf("90 Z Speed Under", "Strong Iso", "50 Double Post"), ballZ = 10f * Framing.YARD))
+    PageRender.save(p, PageRender.out().resolve("plays-40.png"))
+    if (local) return
+    val l = PageLayout.of(PageRender.W.toFloat(), PageRender.H.toFloat(), cards = 1, arrows = true, keys = 3)
+    val f = l.cards[0].field
+    val fr = Framing.of(f.width, f.height, true, false)
+    // the logo centred on the 50 (the ball's line here), the turf the stadium's beside it
+    val line = (f.top + fr.lineFromTop).toInt()
+    assertEquals(Color.rgb(20, 40, 200), b.getPixel(f.centerX.toInt() + 40, line - 5))
+    assertEquals(Color.rgb(30, 110, 50), b.getPixel((f.centerX + EndZones.LOGO * fr.turfX).toInt(), line - 5))
+    // a play card (wider: the numbers at its sides), the 40's numbers either side of the field
+    val card = PageLayout.of(PageRender.W.toFloat(), PageRender.H.toFloat(), cards = 3, arrows = false, keys = 3).cards[0].field
+    val pf = Framing.of(card.width, card.height, false, false)
+    val nx = EndZones.NUMBER_CENTRE * pf.turfX
+    val y40 = (card.top + pf.lineFromTop + 10f * Framing.YARD * pf.turfY).toInt() /* the 40, 10 yards behind */
+    var greys = 0
+    for (dy in -40..40) for (sx in intArrayOf(-1, 1)) {
+      val x = (card.centerX + sx * nx).toInt().coerceIn(card.left.toInt(), card.right.toInt() - 1)
+      val px = p.getPixel(x, y40 + dy)
+      if (Color.red(px) >= 200 && Color.red(px) == Color.green(px)) greys++
+    }
+    assertTrue("the 40's digits at the card's sides ($greys)", greys > 10)
+  }
 }
