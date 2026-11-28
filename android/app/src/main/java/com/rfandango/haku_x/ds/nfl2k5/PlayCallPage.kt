@@ -34,6 +34,8 @@ class PlayCallPage(context: Context) {
     val steps: List<Pad.Step>? = null,
     /** the line page: a receiver to pick for a hot route or a block (no press) */
     val select: PlayCall.Button? = null,
+    /** the page's own: "audible" opens the audibles, "close" goes back to the line (no press) */
+    val action: String? = null,
   ) {
     val rect = RectF()
     val card: Boolean get() = parts != null
@@ -105,7 +107,7 @@ class PlayCallPage(context: Context) {
     shown = s
     val formation = s.screen == PlayCall.Screen.FORMATIONS
     /* where everything goes: [PageLayout] (tested in PageLayoutTest) */
-    val page = PageLayout.of(w, h, cards = if (formation) 1 else 3, arrows = formation && s.subs > 1, keys = 3)
+    val page = PageLayout.of(w, h, cards = if (formation) 1 else 3, arrows = formation && s.subs > 1, keys = if (s.audible) 1 else 3)
     val t = ArrayList<Target>()
     if (page.arrows.size == 2) {
       t += Target("<", Pad.LEFT).also { set(it.rect, page.arrows[0]) }
@@ -114,12 +116,20 @@ class PlayCallPage(context: Context) {
     listOf(Pad.X, Pad.A, Pad.B).take(if (formation) 1 else 3).forEachIndexed { i, b ->
       if (i < s.items.size) {
         val card = page.cards[i]
-        t += Target(s.items[i], if (formation) Pad.A else b, card).also { set(it.rect, card.box) }
+        /* an audible's card calls it: the game's audible menu (Y), then its button */
+        val steps = if (s.audible) PreSnap.audible(i) else null
+        t += Target(s.items[i], if (formation) Pad.A else b, card, steps = steps).also { set(it.rect, card.box) }
       }
     }
     val keys = if (s.depth == 0 && formation)
       listOf(Target("Page up", Pad.UP), Target("Pick", Pad.A), Target("Page down", Pad.DOWN))
     else listOf(Target("Page up", Pad.UP), Target("Back", Pad.Y), Target("Page down", Pad.DOWN))
+    if (s.audible) {
+      val back = Target("Back", 0, action = "close").also { set(it.rect, page.keys[0]) }
+      titleBottom = page.title.bottom
+      targets = t + back
+      return
+    }
     keys.forEachIndexed { i, k -> set(k.rect, page.keys[i]) }
     /* FLIP (Black), as the game's play-call screen offers it */
     if (s.screen != PlayCall.Screen.PACKAGES) t += Target("FLIP", Pad.BLACK).also { set(it.rect, page.flip) }
@@ -155,7 +165,7 @@ class PlayCallPage(context: Context) {
     text(c, title, w / 2f, titleY, 2.0f, Color.WHITE, w * 0.4f)
     /* the page, as the game shows it: PAGE n and a pip a page */
     val pageText = "PAGE %d".format(s.page + 1)
-    text(c, pageText, 40f + width(pageText, 1.1f) / 2f, titleY, 1.1f, Color.WHITE, w * 0.2f)
+    if (!s.audible) text(c, pageText, 40f + width(pageText, 1.1f) / 2f, titleY, 1.1f, Color.WHITE, w * 0.2f)
     /* the pips beside it (FLIP takes the band's right) */
     if (s.pages > 1) {
       val size = minOf(22f, w * 0.2f / (s.pages * 1.45f))
@@ -185,17 +195,22 @@ class PlayCallPage(context: Context) {
     runs = listOf(l.play?.run == true), plays = listOf(l.play), players = l.players, flipped = l.flipped,
   )
 
+  /** The line's audibles as a plays page: three cards, each its own formation, calling the audible on its button. */
+  fun audibleState(l: PlayCall.Line) = PlayCall.State(
+    team = l.team, screen = PlayCall.Screen.PLAYS, page = 0, pages = 1, depth = 1, sub = 0, subs = 1,
+    formation = "Audible", items = l.audibles, spots = l.spots,
+    runs = l.audiblePlays.map { it?.run == true }, plays = l.audiblePlays, players = l.players,
+    cardSpots = l.audibleSpots, audible = true,
+  )
+
   private fun layoutLine(l: PlayCall.Line) {
     if (l == lineShown && selected == lineSelected) return
     lineShown = l
     lineSelected = selected
     val t = ArrayList<Target>()
-    val audibles = (0 until 3).map { i ->
-      val name = l.audibles.getOrNull(i)?.takeIf { it.isNotEmpty() } ?: "Audible"
-      Target(name, 0, steps = PreSnap.audible(i))
-    }
+    val audible = Target("Audible", 0, action = "audible")
     if (!l.defense) {
-      val page = PageLayout.line(w, h, rows = 5, cols = 3, keys = 2)
+      val page = PageLayout.line(w, h, rows = 5, cols = 3, keys = 3)
       lineCard = page.card
       /* the receivers to pick, then the routes and the block for him */
       val receivers = l.spots.orEmpty().filter { it.button != null }.sortedBy { PreSnap.button(it.button!!) }
@@ -211,14 +226,10 @@ class PlayCallPage(context: Context) {
       /* the receivers to pick (A B X / Y L) and his block, then his eight routes */
       val cells = pick + listOf(Target("Pass block", 0, steps = sel?.let { PreSnap.passBlock(it) } ?: emptyList())) + routes
       cells.take(page.grid.size).forEachIndexed { i, c -> set(c.rect, page.grid[i]); t += c }
-      val keys = listOf(Target("Flip play", 0, steps = PreSnap.flipPlay), Target("Flip routes", 0, steps = PreSnap.flipRoutes))
+      val keys = listOf(audible, Target("Flip play", 0, steps = PreSnap.flipPlay), Target("Flip routes", 0, steps = PreSnap.flipRoutes))
       keys.forEachIndexed { i, k -> set(k.rect, page.keys[i]); t += k }
-      /* the audibles on the card's bar, three across */
-      val bar = page.card.bar
-      val aw = bar.width / 3f
-      audibles.forEachIndexed { i, a -> a.rect.set(bar.left + i * aw, bar.top, bar.left + (i + 1) * aw - 6f, bar.bottom); t += a }
     } else {
-      val page = PageLayout.line(w, h, rows = 3, cols = 4, keys = 3)
+      val page = PageLayout.line(w, h, rows = 3, cols = 4, keys = 1)
       lineCard = page.card
       val rows = listOf(
         PreSnap.Shift.values().map { s -> Target("Line " + s.label, 0, steps = PreSnap.line(s)) },
@@ -226,7 +237,8 @@ class PlayCallPage(context: Context) {
         PreSnap.Cover.values().map { c -> Target("DB " + c.label, 0, steps = PreSnap.backs(c)) },
       ).flatten()
       rows.forEachIndexed { i, c -> set(c.rect, page.grid[i]); t += c }
-      audibles.forEachIndexed { i, a -> set(a.rect, page.keys[i]); t += a }
+      set(audible.rect, page.keys[0])
+      t += audible
     }
     titleBottom = PageLayout.TITLE * h
     lineTargets = t
@@ -251,9 +263,9 @@ class PlayCallPage(context: Context) {
     fill.color = Color.BLACK
     c.drawRect(card.box.left - e, card.box.top - e, card.box.right + e, card.box.bottom + e, fill)
     drawField(c, lineState(l), rect(card.field), 0)
-    if (l.defense) {
-      /* the call in effect on the card's bar (the offense's bar holds its audibles) */
-      fill.color = NAVY
+    run {
+      /* the call in effect on the card's bar: maroon for a run, as the game's */
+      fill.color = if (!l.defense && l.play?.run == true) MAROON else NAVY
       c.drawRect(rect(card.bar), fill)
       text(c, l.call ?: "", card.bar.centerX, card.bar.centerY, 1.4f, Color.WHITE, card.bar.width - 30f)
     }
@@ -430,7 +442,7 @@ class PlayCallPage(context: Context) {
   private fun drawField(c: Canvas, s: PlayCall.State, r: RectF, card: Int) {
     c.save()
     c.clipRect(r)
-    val spots = s.spots
+    val spots = s.cardSpots?.getOrNull(card) ?: s.spots
     val defense = spots != null && spots.all { it.y >= 0 }
     /* the window of yards and the scales: [Framing] (rule NFL-7) */
     val f = Framing.of(r.width(), r.height(), s.screen == PlayCall.Screen.FORMATIONS, defense)

@@ -133,6 +133,7 @@ class PlayCallReadTest {
     assertEquals("Weak Iso", l.call)
     assertEquals(false, l.defense)
     assertEquals(listOf("90 Double Out", "Weak Iso", "50 X/Z Verticals"), l.audibles)
+    assertEquals(listOf("90 Double Out", "Weak Iso", "50 X/Z Verticals"), l.audiblePlays.map { it!!.name })
     assertEquals(true, l.play!!.run)
     ram.u32(0xB65C20, 1)
     assertNull("not at the line", PlayCall.readLine(ram.memory(), 0))

@@ -75,6 +75,18 @@ version 1 (the USA `default.xbe`); other releases show the test page.
 - **NFL-12** No highlight on a card: the game marks none for the
   controller.
 
+## At the line
+
+- **NFL-16** Before the snap (the game's phase 2) the page shows the
+  called play's card and the game's own adjustments as taps (`PreSnap`,
+  its manual's controls, tested in `PreSnapTest`): on offense a
+  receiver's hot route or pass block, flip the play or its routes; on
+  defense the line's, linebackers' and backs' shifts. **Audible** opens the
+  three audible plays as cards (each with its own formation, art and key
+  player); a card calls its audible (Y, then X, A or B), Back returns.
+- **NFL-17** FLIP (Black) on the play-call pages, at the title band's
+  right; a flipped play drawn mirrored.
+
 ## Not yet
 
 The turf's yard numbers and its place on the field (the ball's spot and

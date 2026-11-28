@@ -34,6 +34,7 @@ class HarnessCheckTest {
       /* at the line: both sides' pages */
       if (s == null) for (team in 0..1) PlayCall.readLine(m, team)?.let { l ->
         PageRender.save(PageRender.renderLine(l), File(dir, "$name-line$team.png"))
+        PageRender.save(PageRender.render(PlayCallPage(org.robolectric.RuntimeEnvironment.getApplication()).audibleState(l)), File(dir, "$name-audible$team.png"))
       }
     }
   }

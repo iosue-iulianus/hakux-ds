@@ -102,13 +102,18 @@ object PlayCall {
     val players: List<Player?>? = null,
     /** the play flipped (the game's FLIP, Black): its art drawn mirrored */
     val flipped: Boolean = false,
+    /** each card's own formation, where they differ (the audibles); else [spots] for all */
+    val cardSpots: List<List<Spot>?>? = null,
+    /** the audible page: its cards call the audibles (Y, then X, A or B) */
+    val audible: Boolean = false,
   ) {
     override fun equals(other: Any?): Boolean =
       other is State && team == other.team && screen == other.screen && depth == other.depth && page == other.page &&
         pages == other.pages && sub == other.sub && subs == other.subs && formation == other.formation &&
         items == other.items && spots == other.spots &&
         personnel?.map { it.toList() } == other.personnel?.map { it.toList() } && runs == other.runs &&
-        plays == other.plays && players == other.players && flipped == other.flipped
+        plays == other.plays && players == other.players && flipped == other.flipped &&
+        cardSpots == other.cardSpots && audible == other.audible
 
     override fun hashCode(): Int = items.hashCode() * 31 + page
 
@@ -207,6 +212,9 @@ object PlayCall {
     val spots: List<Spot>?,
     /** the audibles on X, A, B */
     val audibles: List<String>,
+    /** the audibles' plays and their formations' spots, on X, A, B */
+    val audiblePlays: List<PlayArt.Play?> = emptyList(),
+    val audibleSpots: List<List<Spot>?> = emptyList(),
     val players: List<Player?>?,
     val flipped: Boolean,
   )
@@ -243,6 +251,12 @@ object PlayCall {
       play = play,
       spots = spots,
       audibles = (0 until 3).map { name(m, m.u32(b + 0x84 + 12 * it)) ?: "" },
+      audiblePlays = (0 until 3).map { play(m, m.u32(b + 0x84 + 12 * it)) },
+      audibleSpots = (0 until 3).map { k ->
+        val f = m.u32(b + 0x84 + 12 * k + 8)
+        val r = ByteArray(FORMATION)
+        if (f != 0 && m.phys(f) >= 0 && m.read(f, r)) formationSpots(r) else null
+      },
       players = players(m, form),
       flipped = (CALLER + TEAM * team + FLIPPED).let { m.phys(it) >= 0 && m.u8(it) != 0 },
     )

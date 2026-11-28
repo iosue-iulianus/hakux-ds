@@ -198,13 +198,19 @@ private class PageView(
   /** The line before the snap (no play-call screen up): the page offers the game's adjustments. */
   var line: PlayCall.Line? = null
     set(v) {
-      if (v?.call != field?.call || v?.defense != field?.defense) playPage.selected = null
+      if (v?.call != field?.call || v?.defense != field?.defense) {
+        playPage.selected = null
+        audibles = false
+      }
       if (v != field) {
         field = v
         playPage.pressed = null
         invalidate()
       }
     }
+
+  /** The line's audibles shown (the Audible key), until Back, one is called, or the call changes. */
+  private var audibles = false
 
   /** The game's play-call screen when one is up: the page shows it instead of the tests. */
   var playCall: PlayCall.State? = null
@@ -275,7 +281,7 @@ private class PageView(
       return
     }
     line?.let {
-      playPage.drawLine(canvas, it)
+      if (audibles) playPage.draw(canvas, playPage.audibleState(it)) else playPage.drawLine(canvas, it)
       return
     }
     canvas.drawColor(Color.rgb(0x10, 0x10, 0x14))
@@ -311,14 +317,17 @@ private class PageView(
         playPage.pressed = playPage.hit(call, e.x, e.y)
         playPage.pressed?.let { onPress(it.name, it.buttons) }
       } else if (atLine != null) {
-        val t = playPage.hitLine(atLine, e.x, e.y)
+        val t = if (audibles) playPage.hit(playPage.audibleState(atLine), e.x, e.y) else playPage.hitLine(atLine, e.x, e.y)
         playPage.pressed = t
         when {
           t == null -> {}
+          t.action == "audible" -> audibles = true
+          t.action == "close" -> audibles = false
           t.select != null -> playPage.selected = t.select
           !t.steps.isNullOrEmpty() -> {
             val ok = Pad.press(*t.steps.toTypedArray())
             DsLog.i("line: ${t.name}: ${if (ok) "queued" else "queue full"}")
+            if (audibles) audibles = false /* an audible called: back to the line */
           }
         }
       } else {
