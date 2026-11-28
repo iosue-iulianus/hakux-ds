@@ -25,10 +25,8 @@ import com.rfandango.haku_x.ds.Pad
  * In the game's own look: its flat colours (sampled from its play-call
  * screen), its lettering and sprites read from the player's disc
  * ([GameArt]; Android's own until they have loaded), the owner's grass
- * (assets/ds/; its glow.png waits for the game's cursor, to mark the card A
- * would pick: a tap acts at once, too soon for a glow to be seen). Each
- * card draws its formation as the game's play art does; routes still to
- * come.
+ * (assets/ds/). Each card draws its formation as the game's play art does;
+ * routes still to come.
  */
 class PlayCallPage(context: Context) {
 
@@ -255,17 +253,24 @@ class PlayCallPage(context: Context) {
     c.clipRect(r)
     val spots = s.spots
     val defense = spots != null && spots.all { it.y >= 0 }
-    /* the offense's formation card as the game's: the line near the top, the backfield below */
+    /*
+     * The game's framing: depth drawn at about 0.6 of the width's scale (never
+     * stretched to fill a card), the window of yards shown centred in the card.
+     * Offense: the formation card from just ahead of the line to the backfield,
+     * the plays 10 yards ahead (their routes); defense: the line low, the deep
+     * men about 13 yards ahead.
+     */
+    val formationCard = s.screen == PlayCall.Screen.FORMATIONS
     val ahead = when {
-      defense -> 16f
-      s.screen == PlayCall.Screen.FORMATIONS -> 2.5f
+      defense -> 14f
+      formationCard -> 2.5f
       else -> 10f
     }
-    val behind = if (defense) 3f else 9f
-    val sy = r.height() / ((ahead + behind) * YARD)
-    val sx = minOf(sy / 0.6f, r.width() / 2400f)
+    val behind = if (defense) 2f else 9f
+    val sx = r.width() / (if (formationCard) 2400f else 2000f)
+    val sy = minOf(sx * 0.6f, r.height() / ((ahead + behind) * YARD))
     val ox = r.centerX()
-    val oy = r.top + ahead * YARD * sy
+    val oy = r.top + (r.height() - (ahead + behind) * YARD * sy) / 2f + ahead * YARD * sy
     /* the grass, its mowing bands on the 5-yard lines (a band edge on the line of scrimmage) */
     if (grassShader != null) {
       val k = 5f * YARD * sy / GRASS_BAND
@@ -277,9 +282,12 @@ class PlayCallPage(context: Context) {
       fill.color = Color.rgb(0x2A, 0x3F, 0x12)
       c.drawRect(r, fill)
     }
-    var yd = -behind.toInt()
-    while (yd <= ahead) {
-      val y = oy - yd * YARD * sy
+    /* yard lines every 5 yards and hash marks every yard, over the whole card */
+    val yardPx = YARD * sy
+    var yd = -Math.ceil(((r.bottom - oy) / yardPx).toDouble()).toInt()
+    val top = Math.ceil(((oy - r.top) / yardPx).toDouble()).toInt()
+    while (yd <= top) {
+      val y = oy - yd * yardPx
       if (yd % 5 == 0 && yd != 0) c.drawLine(r.left, y, r.right, y, line)
       for (hx in floatArrayOf(-HASH, HASH)) c.drawLine(ox + hx * sx - 6f, y, ox + hx * sx + 6f, y, line)
       yd++
