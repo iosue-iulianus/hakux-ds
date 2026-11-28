@@ -333,24 +333,29 @@ class PlayCallPage(context: Context) {
     }
     c.drawLine(r.left, oy, r.right, oy, scrimmage)
     if (spots != null) {
-      val size = if (s.screen == PlayCall.Screen.FORMATIONS) 46f else 32f
+      /* markers sized to the line's spacing, as the game's: the linemen apart, with gaps between */
+      val unit = 152f * sx
+      val squareHalf = unit * 0.30f
+      val ringR = unit * 0.40f
+      val crossHalf = unit * 0.32f
+      val orbHalf = maxOf(unit * 0.62f, 12f)
       for (p in spots) {
-        /* players on the line touch it from their side: the offense behind it, the defense ahead */
-        val onLine = if (defense) -size * 0.45f else size * 0.45f
-        val px = (ox + p.x * sx).coerceIn(r.left + size / 2f, r.right - size / 2f)
-        val py = (oy - p.y * sy + onLine).coerceIn(r.top + size / 2f, r.bottom - size / 2f)
         val orb = if (s.screen == PlayCall.Screen.PLAYS) p.button?.let { buttonIcon(it) } else null
+        val half = when {
+          orb != null -> orbHalf
+          defense && s.screen == PlayCall.Screen.PLAYS -> crossHalf
+          !defense && p.slot in 1..5 -> squareHalf
+          else -> ringR
+        }
+        /* players on the line touch it from their side: the offense behind it, the defense ahead */
+        val onLine = if (defense) -half else half
+        val px = (ox + p.x * sx).coerceIn(r.left + half, r.right - half)
+        val py = (oy - p.y * sy + onLine).coerceIn(r.top + half, r.bottom - half)
         when {
-          orb != null -> {
-            /* a receiver on the play art: the button the quarterback throws to him with */
-            val h = size * 0.62f
-            c.drawBitmap(orb, null, RectF(px - h, py - h, px + h, py + h), image)
-          }
-          /* a defender: an x on the play art, as the game's; a ring on the formation card (room for his number) */
-          defense && s.screen == PlayCall.Screen.PLAYS -> drawCross(c, px, py, size * 0.36f)
-          defense -> drawRing(c, px, py, size * 0.45f)
-          p.slot in 1..5 -> drawBlock(c, px, py, size * 0.36f)
-          else -> drawRing(c, px, py, size * 0.45f)
+          orb != null -> c.drawBitmap(orb, null, RectF(px - half, py - half, px + half, py + half), image)
+          defense && s.screen == PlayCall.Screen.PLAYS -> drawCross(c, px, py, half)
+          !defense && p.slot in 1..5 -> drawBlock(c, px, py, half)
+          else -> drawRing(c, px, py, half)
         }
       }
     }

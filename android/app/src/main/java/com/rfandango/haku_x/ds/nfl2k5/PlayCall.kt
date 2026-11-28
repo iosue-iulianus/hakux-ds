@@ -55,19 +55,25 @@ object PlayCall {
    */
   data class Spot(val slot: Int, val x: Int, val y: Int, val button: Button? = null)
 
-  /** The buttons a quarterback throws with, in the order a formation record lists its receivers. */
+  /** The buttons a quarterback throws with (which receiver each goes to: [receiverButtons]). */
   enum class Button { A, L, X, Y, B }
 
   /**
-   * Which slot each button throws to: a formation record's +8..+0xC list
-   * the receivers' slots in the order A, L, X, Y, B (0xFF on defense).
-   * Checked against the game's own play art on the Duo: Trips (A the
-   * halfback, L the left wideout, X and Y the slots, B the right wideout)
-   * and I Pro (L the split end, B the flanker, X the fullback, Y the tight
-   * end); FormationButtonsTest holds both.
+   * Which receiver each button throws to. A formation record's +8..+0xC
+   * name its five receivers' slots (0xFF on defense), not in button order:
+   * the game gives A to the halfback (slot 10; else the deepest back), L to
+   * the leftmost of the rest, B to the rightmost, X and Y to the two
+   * between, X the left one. Checked against the game's own play art on the
+   * Duo: I Pro, Trips and Ace Trips (FormationButtonsTest holds them).
    */
-  fun receiverButtons(record: ByteArray): Map<Int, Button> =
-    (0 until 5).associate { (record[8 + it].toInt() and 0xFF) to Button.values()[it] }
+  fun receiverButtons(record: ByteArray, spots: List<Spot>): Map<Int, Button> {
+    val slots = (0 until 5).map { record[8 + it].toInt() and 0xFF }.filter { s -> spots.any { it.slot == s } }
+    if (slots.size != 5) return emptyMap()
+    val bySlot = spots.associateBy { it.slot }
+    val a = if (10 in slots) 10 else slots.minByOrNull { bySlot.getValue(it).y }!!
+    val rest = (slots - a).sortedBy { bySlot.getValue(it).x }
+    return mapOf(a to Button.A, rest[0] to Button.L, rest[1] to Button.X, rest[2] to Button.Y, rest[3] to Button.B)
+  }
 
   data class State(
     val team: Int,
@@ -206,13 +212,14 @@ object PlayCall {
     val b = ByteArray(FORMATION)
     if (!m.read(rec, b)) return null
     fun s16(o: Int) = ((b[o].toInt() and 0xFF) or (b[o + 1].toInt() shl 8)).toShort().toInt()
-    val buttons = receiverButtons(b)
-    return (0 until 11).map { i ->
+    val spots = (0 until 11).map { i ->
       val o = 0x1A + 14 * i
       val slot = (b[o + 1].toInt() and 0xFF) shr 4
       if (slot > 10) return null
-      Spot(slot, -s16(o + 2), s16(o + 8), buttons[slot])
+      Spot(slot, -s16(o + 2), s16(o + 8))
     }
+    val buttons = receiverButtons(b, spots)
+    return spots.map { it.copy(button = buttons[it.slot]) }
   }
 
   /** A record's name: its first u32 points to it (UTF-16). */
