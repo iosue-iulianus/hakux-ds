@@ -108,10 +108,14 @@ object PageLayout {
 
   /**
    * The page for [cards] cards (3, or 1 for the formation card; [arrows]
-   * with it) and [keys] keys; three cards' fields in [fieldAspect] (the
-   * game's art cut from its frame: the cut's shape).
+   * with it) and [keys] keys; three cards' fields in [fieldAspect], the
+   * formation card's in [formationAspect] (the game's art cut from its
+   * frame: the cut's shape; null: the page's own, filling the height).
    */
-  fun of(w: Float, h: Float, cards: Int, arrows: Boolean, keys: Int, fieldAspect: Float = Framing.PLAY_FIELD_ASPECT): Layout {
+  fun of(
+    w: Float, h: Float, cards: Int, arrows: Boolean, keys: Int, fieldAspect: Float = Framing.PLAY_FIELD_ASPECT,
+    formationAspect: Float? = null,
+  ): Layout {
     val title = Box(0f, 0f, w, h * TITLE)
     /* FLIP at the title band's right, where the game shows its own */
     val flip = Box(w - GAP - 190f, title.top + 20f, w - GAP, title.bottom - 20f)
@@ -121,6 +125,19 @@ object PageLayout {
     val bottom = keysTop - GAP * 2f
     val kw = (w - GAP * (keys + 1)) / keys
     val keyBoxes = (0 until keys).map { i -> Box(GAP + i * (kw + GAP), keysTop, GAP + i * (kw + GAP) + kw, keysBottom) }
+    if (cards == 1 && formationAspect != null) {
+      /* the formation card in the game's art's shape (it is wide): centred between title and keys */
+      val l = GAP + ARROW
+      val r = w - GAP - ARROW
+      val fieldH = minOf((r - l) / formationAspect, bottom - top - FORMATION_BAR - EDGE)
+      val cardH = fieldH + EDGE + FORMATION_BAR
+      val t = top + (bottom - top - cardH) / 2f
+      val field = Box(l, t, r, t + fieldH)
+      val bar = Box(l, field.bottom + EDGE, r, t + cardH)
+      val box = Box(l, t, r, bar.bottom)
+      val arrowBoxes = if (arrows) listOf(Box(GAP, t, l - GAP, box.bottom), Box(r + GAP, t, w - GAP, box.bottom)) else emptyList()
+      return Layout(title, listOf(Card(box, null, field, bar)), arrowBoxes, keyBoxes, flip)
+    }
     if (cards == 1) {
       val l = GAP + ARROW
       val r = w - GAP - ARROW

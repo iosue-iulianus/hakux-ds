@@ -95,13 +95,21 @@ class PagePresentation(context: Context, display: Display) : Presentation(contex
         if (steady.accept(cards)) {
           panel = shownPanel?.takeIf { it.width == p.width && it.height == p.height }
           shownPanel = p
+          handler.removeCallbacks(giveUp)
           view.showPanel(p, cards, marks)
+          view.expectGame(false)
         }
       } else if (now - panelAt > PANEL_STALE) {
         view.showPanel(null)
       }
       handler.postDelayed(this, PANEL_POLL)
     }
+  }
+
+  /** No game art came in time: the page's own cards. */
+  private val giveUp = Runnable {
+    DsLog.i("split: no settled panel in $EXPECT ms: the page's own cards")
+    view.expectGame(false)
   }
 
   /** The split on while the game's play-call screen is up (debug.hakux.ds.split off: never), laid out for where the game is. */
@@ -129,8 +137,17 @@ class PagePresentation(context: Context, display: Display) : Presentation(contex
     } else if (!want) {
       handler.removeCallbacks(panelPoll)
     }
-    /* a new play-call screen starts from the page's own cards; going, the game's stay for the page held over */
-    if (want && !was) view.showPanel(null)
+    /* a new play-call screen: the game's art awaited (empty cards in its shape), the page's own if none comes */
+    if (want && !was) {
+      view.showPanel(null)
+      view.expectGame(true)
+      handler.removeCallbacks(giveUp)
+      handler.postDelayed(giveUp, EXPECT)
+    }
+    if (!want) {
+      handler.removeCallbacks(giveUp)
+      view.expectGame(false)
+    }
   }
 
   /** NFL 2K5's play-call screen, looked at 10 times a second (a few reads). */
@@ -264,6 +281,7 @@ class PagePresentation(context: Context, display: Display) : Presentation(contex
 }
 
 private const val PANEL_POLL = 33L /* ms */
+private const val EXPECT = 1500L /* ms the page waits for the game's art before drawing its own */
 private const val HOLD = 1000L /* ms a page is held over once its screen has gone (the next comes within it) */
 private const val PANEL_STALE = 500L /* ms without a new panel: the page's own cards again */
 
@@ -326,6 +344,13 @@ private class PageView(
       }
     }
   private val playPage = PlayCallPage(context)
+
+  /** The game's art is on its way: empty cards in its shape meanwhile. */
+  fun expectGame(on: Boolean) {
+    if (playPage.expectGame == on) return
+    playPage.expectGame = on
+    invalidate()
+  }
 
   /** The game's panel (new pixels, or null: none) and its cards' art in it. */
   fun showPanel(b: Bitmap?, cards: List<Split.Rect> = emptyList(), marks: List<Split.Mark> = emptyList()) {

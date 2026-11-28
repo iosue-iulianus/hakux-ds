@@ -124,4 +124,26 @@ class PanelPageTest {
     val y = 20f + (PageRender.W - 40f) / (606f / 193f) / 2f
     assertEquals(Pad.X, page.hit(s, 100f, y)!!.buttons)
   }
+
+  @Test
+  fun theFormationsArtInACardOfItsOwnShape() {
+    val page = PlayCallPage(RuntimeEnvironment.getApplication())
+    page.size(PageRender.W, PageRender.H)
+    page.panel = made()
+    page.cells = listOf(Split.Rect(10, 30, 584, 134))
+    val s = plays(PlayCall.Screen.FORMATIONS)
+    val bmp = Bitmap.createBitmap(PageRender.W, PageRender.H, Bitmap.Config.ARGB_8888)
+    page.draw(Canvas(bmp), s)
+    PageRender.save(bmp, PageRender.out().resolve("panel-formation.png"))
+    val l = PageLayout.of(PageRender.W.toFloat(), PageRender.H.toFloat(), cards = 1, arrows = true, keys = 3, formationAspect = 584f / 134f)
+    val f = l.cards[0].field
+    // the cut fills the field: its own colours right to the field's top and bottom edges (no black bands)
+    assertTrue(bmp.getPixel(f.centerX.toInt(), f.top.toInt() + 3) != Color.BLACK)
+    assertTrue(bmp.getPixel(f.centerX.toInt(), f.bottom.toInt() - 3) != Color.BLACK)
+    // awaited: the same card, empty
+    page.panel = null
+    page.expectGame = true
+    page.draw(Canvas(bmp), s)
+    assertEquals(Color.BLACK, bmp.getPixel(f.centerX.toInt(), f.centerY.toInt()))
+  }
 }

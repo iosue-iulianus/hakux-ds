@@ -58,6 +58,11 @@ class PlayCallPage(context: Context) {
     val GOLD = Color.rgb(0xD7, 0xBF, 0x4F) /* the key player strip's lettering */
     val SLATE_TEXT = Color.rgb(0x80, 0x88, 0x94) /* a key with nothing to do yet */
     val PANEL_PRESSED = Color.argb(0x50, 0xFF, 0xFF, 0xFF) /* a card of the game's panel held down */
+    /* the game's card art's shapes (its clips, frame pixels, on the Duo and the PC) */
+    val DEFAULT_ASPECT = mapOf(
+      "formation offense" to 584f / 134f, "formation defense" to 584f / 134f,
+      "plays offense" to 192f / 115f, "plays defense" to 192f / 134f,
+    )
     const val BUTTON_SCALE = 1.25f /* the page's button markers over the game's art, against the game's own size */
     /* the stadium's turf under the play art: its two greens and its grey lines, sampled from the game's cards */
     val TURF_LIGHT = Color.rgb(54, 76, 30)
@@ -114,6 +119,26 @@ class PlayCallPage(context: Context) {
     }
   private var cellsShown = false
 
+  /**
+   * The game's art is on its way (the split just came on): the cards keep its
+   * shape and stay empty until it lands, instead of the page's own art.
+   */
+  var expectGame = false
+    set(v) {
+      if (v != field) {
+        field = v
+        shown = null
+      }
+    }
+
+  /** The game's art's shape by kind of card, as last seen. */
+  private val seenAspect = HashMap<String, Float>()
+
+  private fun artKind(s: PlayCall.State): String {
+    val defense = s.spots?.all { it.y >= 0 } ?: (s.team == 1)
+    return (if (s.screen == PlayCall.Screen.FORMATIONS) "formation" else "plays") + (if (defense) " defense" else " offense")
+  }
+
   /** The button markers the GPU left out of [panel] (its pixels): the page draws its own there. */
   var marks: List<Split.Mark> = emptyList()
 
@@ -150,13 +175,19 @@ class PlayCallPage(context: Context) {
     /* where everything goes: [PageLayout] (tested in PageLayoutTest); round the game's panel when there is one */
     val cardCount = if (formation) 1 else minOf(3, s.items.size)
     cellsShown = panel != null && !s.audible && cells.size == cardCount
+    /* the game's art's shape: this panel's, else the last seen for this kind of card, else as measured on the Duo */
+    val kind = artKind(s)
+    if (cellsShown) seenAspect[kind] = cells[0].aspect
+    val artAspect = seenAspect[kind] ?: DEFAULT_ASPECT.getValue(kind)
+    val gameArt = cellsShown || expectGame
     val game = panel?.takeIf { !s.audible && !cellsShown && it.width > 0 && it.height > 0 }
     panelShown = game != null
     val page = if (game != null)
       PageLayout.panel(w, h, game.width.toFloat() / game.height, cards = if (formation) 1 else 3, arrows = formation && s.subs > 1, keys = 3)
     else PageLayout.of(
       w, h, cards = if (formation) 1 else 3, arrows = formation && s.subs > 1, keys = if (s.audible) 1 else 3,
-      fieldAspect = if (cellsShown) cells[0].aspect else Framing.PLAY_FIELD_ASPECT,
+      fieldAspect = if (gameArt && !formation) artAspect else Framing.PLAY_FIELD_ASPECT,
+      formationAspect = if (gameArt && formation) artAspect else null,
     )
     val t = ArrayList<Target>()
     if (page.arrows.size == 2) {
@@ -220,12 +251,7 @@ class PlayCallPage(context: Context) {
     /* the page, as the game shows it: PAGE n and a pip a page */
     val pageText = "PAGE %d".format(s.page + 1)
     if (!s.audible) text(c, pageText, 40f + width(pageText, 1.1f) / 2f, titleY, 1.1f, Color.WHITE, w * 0.2f)
-    /* the pips beside it (FLIP takes the band's right) */
-    if (s.pages > 1) {
-      val size = minOf(22f, w * 0.2f / (s.pages * 1.45f))
-      val total = s.pages * size + (s.pages - 1) * size * 0.45f
-      pips(c, s.page, s.pages, 40f + width(pageText, 1.1f) + 30f + total / 2f, titleY, size, alignRight = false)
-    }
+    /* no pips beside it: with many pages they ran into the title (the owner) */
 
     for (t in targets) {
       val down = t === pressed
@@ -427,7 +453,14 @@ class PlayCallPage(context: Context) {
     val field = rect(parts.field)
     val cell = if (cellsShown) cells.getOrNull(targets.filter { it.card }.indexOf(t)) else null
     val game = panel
-    if (cell != null && game != null) drawCell(c, game, cell, field) else drawField(c, s, field, targets.filter { it.card }.indexOf(t))
+    when {
+      cell != null && game != null -> drawCell(c, game, cell, field)
+      expectGame -> {
+        fill.color = Color.BLACK
+        c.drawRect(field, fill)
+      }
+      else -> drawField(c, s, field, targets.filter { it.card }.indexOf(t))
+    }
     /* a package's personnel, as the game shows it: TE, RB and WR with their counts */
     s.personnel?.getOrNull(targets.filter { it.card }.indexOf(t))?.let { n ->
       val labels = listOf("TE", "RB", "WR")

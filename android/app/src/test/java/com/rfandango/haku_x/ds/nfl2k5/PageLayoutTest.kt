@@ -198,4 +198,17 @@ class PageLayoutTest {
     for (c in cut.cards) assertEquals(1.28f, c.field.width / c.field.height, 0.01f)
     assertEquals(plays.cards[0].box, cut.cards[0].box)
   }
+
+  @Test
+  fun theFormationCardInTheGamesWideShapeCentred() {
+    val l = PageLayout.of(w, h, cards = 1, arrows = true, keys = 3, formationAspect = 584f / 134f)
+    val card = l.cards[0]
+    assertEquals(584f / 134f, card.field.width / card.field.height, 0.01f)
+    assertEquals(PageLayout.FORMATION_BAR, card.bar.height, 0.01f)
+    // centred between the title and the keys, the arrows as tall as the card
+    val above = card.box.top - (l.title.bottom + PageLayout.EDGE + PageLayout.GAP)
+    val below = (l.keys[0].top - PageLayout.GAP * 2f) - card.box.bottom
+    assertEquals(above, below, 0.5f)
+    for (a in l.arrows) assertEquals(card.box.height, a.height, 0.01f)
+  }
 }
