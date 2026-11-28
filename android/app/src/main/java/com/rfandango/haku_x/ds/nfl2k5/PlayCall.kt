@@ -72,7 +72,17 @@ object PlayCall {
     val items: List<String>,
     /** the formation on show or the plays' formation, its eleven players (null if unread) */
     val spots: List<Spot>?,
+    /** packages: each one's personnel, the counts of tight ends, running backs and wide receivers */
+    val personnel: List<IntArray>? = null,
   ) {
+    override fun equals(other: Any?): Boolean =
+      other is State && team == other.team && screen == other.screen && depth == other.depth && page == other.page &&
+        pages == other.pages && sub == other.sub && subs == other.subs && formation == other.formation &&
+        items == other.items && spots == other.spots &&
+        personnel?.map { it.toList() } == other.personnel?.map { it.toList() }
+
+    override fun hashCode(): Int = items.hashCode() * 31 + page
+
     /**
      * The player's favorites: the formation screen's last page holds a card
      * with no item (the game's FAVORITES; A opens it), and behind it a plays
@@ -115,6 +125,7 @@ object PlayCall {
       Screen.PLAYS -> m.u32(caller + 0x30)
       Screen.PACKAGES -> 0
     }
+    val personnel = if (screen == Screen.PACKAGES) (0 until 3).map { personnel(m, m.u32(ITEMS + o + ITEM * it)) } else null
     return State(
       team = team,
       screen = screen,
@@ -126,7 +137,25 @@ object PlayCall {
       formation = if (screen == Screen.PLAYS) name(m, m.u32(caller + 0x30)) else null,
       items = items,
       spots = spots(m, record),
+      personnel = personnel,
     )
+  }
+
+  /**
+   * A personnel package's counts (tight ends, running backs, wide receivers)
+   * from its record: the name's pointer, an id byte, then a position code a
+   * player (low 5 bits the position: 0x08 a tight end, 0x09 a wide receiver,
+   * 0x0A a halfback, 0x0B a fullback; the high bits number a second or third).
+   */
+  private fun personnel(m: GameMemory, record: Int): IntArray {
+    val n = IntArray(3)
+    if (record == 0 || m.phys(record) < 0) return n
+    for (i in 5 until 16) when (m.u8(record + i) and 0x1F) {
+      0x08 -> n[0]++
+      0x0A, 0x0B -> n[1]++
+      0x09 -> n[2]++
+    }
+    return n
   }
 
   /**

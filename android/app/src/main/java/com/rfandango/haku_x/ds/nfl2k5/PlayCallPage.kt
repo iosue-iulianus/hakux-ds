@@ -112,7 +112,8 @@ class PlayCallPage(context: Context) {
     val keysBottom = h * 0.97f
     val gap = 20f
     if (s.screen == PlayCall.Screen.FORMATIONS) {
-      val side = if (s.subs > 1) 130f else 0f
+      /* the arrows' room kept with one formation too: every formation card the same size */
+      val side = 130f
       if (s.subs > 1) {
         t += Target("<", Pad.LEFT).also { it.rect.set(gap, top, side, cardsBottom) }
         t += Target(">", Pad.RIGHT).also { it.rect.set(w - side, top, w - gap, cardsBottom) }
@@ -173,7 +174,18 @@ class PlayCallPage(context: Context) {
     fill.color = Color.BLACK
     c.drawRect(r.left - 5f, r.top - 5f, r.right + 5f, r.bottom + 5f, fill)
     val bar = if (s.screen == PlayCall.Screen.FORMATIONS) 120f else 130f
-    drawField(c, s, RectF(r.left, r.top, r.right, r.bottom - bar - 5f))
+    val field = RectF(r.left, r.top, r.right, r.bottom - bar - 5f)
+    drawField(c, s, field)
+    /* a package's personnel, as the game shows it: TE, RB and WR with their counts */
+    s.personnel?.getOrNull(targets.filter { it.card }.indexOf(t))?.let { n ->
+      val labels = listOf("TE", "RB", "WR")
+      val colW = field.width() / 3f
+      for (i in 0 until 3) {
+        val cx = field.left + colW * (i + 0.5f)
+        text(c, labels[i], cx, field.top + field.height() * 0.35f, 1.4f, Color.WHITE, colW)
+        text(c, n[i].toString(), cx, field.top + field.height() * 0.62f, 2.6f, Color.WHITE, colW)
+      }
+    }
     val label = RectF(r.left, r.bottom - bar, r.right, r.bottom)
     fill.color = if (down) MAROON else NAVY
     c.drawRect(label, fill)
@@ -274,8 +286,11 @@ class PlayCallPage(context: Context) {
       val size = if (s.screen == PlayCall.Screen.FORMATIONS) 46f else 32f
       val icons = GameArt.icons
       for (p in spots) {
+        /* players on the line touch it from their side: the offense behind it, the defense ahead
+         * (the ring's and the doubled square's visible halves are both about 0.45 of size) */
+        val onLine = if (defense) -size * 0.45f else size * 0.45f
         val px = (ox + p.x * sx).coerceIn(r.left + size / 2f, r.right - size / 2f)
-        val py = (oy - p.y * sy).coerceIn(r.top + size / 2f, r.bottom - size / 2f)
+        val py = (oy - p.y * sy + onLine).coerceIn(r.top + size / 2f, r.bottom - size / 2f)
         val icon = when {
           defense -> GameArt.Icon.CROSS
           p.slot in 1..5 -> GameArt.Icon.SQUARE
