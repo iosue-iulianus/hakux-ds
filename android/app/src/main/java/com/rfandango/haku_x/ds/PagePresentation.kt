@@ -203,6 +203,7 @@ class PagePresentation(context: Context, display: Display) : Presentation(contex
           if (s?.opponent?.first != view.playCall?.opponent?.first && s?.opponent != null) {
             DsLog.i("offense chose: ${s.opponent.first} ${s.opponent.second.toList()}")
           }
+          if (s?.team == 1 && view.playCall?.team != 1) DsLog.i("callers' +0x14: ${PlayCall.chosenBoth(m)}")
           DsLog.i("play call: ${s ?: "none"}")
           view.playCall = s
         }

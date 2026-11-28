@@ -201,7 +201,7 @@ object PlayCall {
       ballZ = ball(m),
       ballX = ballAcross(m),
       direction = direction(m),
-      opponent = if (team == 1) chosen(m, 0) else null,
+      opponent = if (team == 1) offenseChose(m) else null,
       field = field(m),
     )
   }
@@ -388,6 +388,21 @@ object PlayCall {
    * box), its name and counts; null before it chose. `unverified` during
    * play calling (seen at the line on the PC): logged on the Duo.
    */
+  /**
+   * The offense's package while the defense calls: of the two callers'
+   * +0x14, the one with offensive players in it (on the Duo the first
+   * caller's held the defense's own 4-3, no TE, RB or WR).
+   */
+  private fun offenseChose(m: GameMemory): Pair<String, IntArray>? =
+    (0..1).mapNotNull { chosen(m, it) }.firstOrNull { it.second.sum() > 0 }
+
+  /** Both callers' +0x14 packages, for the log (checking which is the offense's on the Duo). */
+  fun chosenBoth(m: GameMemory): String = try {
+    (0..1).joinToString { t -> chosen(m, t)?.let { "${it.first} ${it.second.toList()}" } ?: "none" }
+  } catch (e: IllegalArgumentException) {
+    "unreadable"
+  }
+
   private fun chosen(m: GameMemory, team: Int): Pair<String, IntArray>? {
     val at = CALLS + CALLS_TEAM * team + 0x14
     if (m.phys(at) < 0) return null
