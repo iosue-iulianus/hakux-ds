@@ -109,13 +109,13 @@ class PlayCallPageRenderTest {
     // the logo centred on the 50 (the ball's line here), the turf the stadium's beside it
     val line = (f.top + fr.lineFromTop).toInt()
     assertEquals(Color.rgb(20, 40, 200), b.getPixel(f.centerX.toInt() + 40, line - 5))
-    assertEquals(Color.rgb(30, 110, 50), b.getPixel((f.centerX + EndZones.LOGO * fr.turfX).toInt(), line - 5))
+    assertEquals(Color.rgb(30, 110, 50), b.getPixel((f.centerX + 0.7f * EndZones.LOGO * fr.turfX).toInt(), line - 5))
     // the ball on a hash (282 cm, the offense going -z): the field's middle, its logo, off to the left
     val hashed = PageRender.render(s.copy(ballX = 282f, direction = -1))
     PageRender.save(hashed, PageRender.out().resolve("formation-hash.png"))
     val mid = f.centerX - 282f * fr.turfX
     assertEquals(Color.rgb(20, 40, 200), hashed.getPixel(mid.toInt(), line - 5))
-    assertEquals(Color.rgb(30, 110, 50), hashed.getPixel((mid + EndZones.LOGO * fr.turfX).toInt(), line - 5))
+    assertEquals(Color.rgb(30, 110, 50), hashed.getPixel((mid + 0.7f * EndZones.LOGO * fr.turfX).toInt(), line - 5))
     // a play card (wider: the numbers at its sides), the 40's numbers either side of the field
     val card = PageLayout.of(PageRender.W.toFloat(), PageRender.H.toFloat(), cards = 3, arrows = false, keys = 3).cards[0].field
     val pf = Framing.of(card.width, card.height, false, false)
