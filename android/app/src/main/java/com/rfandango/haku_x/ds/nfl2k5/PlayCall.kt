@@ -50,29 +50,29 @@ object PlayCall {
   /**
    * A player's place in the formation, in the game's centimetres: x across
    * (drawn as the game's play art does: its sign turned), y from the line
-   * (negative behind it). Slot 0 is the quarterback (or the defense's first),
-   * 1 to 5 the offensive line.
+   * (negative behind it). [slot] is the record's role id (its high nibble):
+   * 0 the quarterback (or the defense's first), 1 to 5 the offensive line,
+   * then the others (up to 11 seen: Ace Trips Open, Hail Mary).
    */
   data class Spot(val slot: Int, val x: Int, val y: Int, val button: Button? = null)
 
-  /** The buttons a quarterback throws with (which receiver each goes to: [receiverButtons]). */
-  enum class Button { A, L, X, Y, B }
+  /** The buttons a quarterback throws with, in the order a formation record names their receivers. */
+  enum class Button { A, B, X, Y, L }
 
   /**
-   * Which receiver each button throws to. A formation record's +8..+0xC
-   * name its five receivers' slots (0xFF on defense), not in button order:
-   * the game gives A to the halfback (slot 10; else the deepest back), L to
-   * the leftmost of the rest, B to the rightmost, X and Y to the two
-   * between, X the left one. Checked against the game's own play art on the
-   * Duo: I Pro, Trips and Ace Trips (FormationButtonsTest holds them).
+   * Which receiver each button throws to, by the player's place in the
+   * record (0 to 10, the order of its eleven players). A formation record's
+   * +8..+0xC name the receivers for A, B, X, Y and L, in that order, as those
+   * places (not slot ids: the two differ in most formations, which is why
+   * reading them as slots looked like a different order). Checked against
+   * the game's own play art on the PC for all 25 offensive formations of a
+   * playbook, Hail Mary, Clock, Punt and Field Goal (Nov 28; including Gun:
+   * Pair Slot Left, whose B is the left slot). Empty on defense (0xFF).
    */
-  fun receiverButtons(record: ByteArray, spots: List<Spot>): Map<Int, Button> {
-    val slots = (0 until 5).map { record[8 + it].toInt() and 0xFF }.filter { s -> spots.any { it.slot == s } }
-    if (slots.size != 5) return emptyMap()
-    val bySlot = spots.associateBy { it.slot }
-    val a = if (10 in slots) 10 else slots.minByOrNull { bySlot.getValue(it).y }!!
-    val rest = (slots - a).sortedBy { bySlot.getValue(it).x }
-    return mapOf(a to Button.A, rest[0] to Button.L, rest[1] to Button.X, rest[2] to Button.Y, rest[3] to Button.B)
+  fun receiverButtons(record: ByteArray): Map<Int, Button> {
+    val places = (0 until 5).map { record[8 + it].toInt() and 0xFF }
+    if (places.any { it !in 0 until 11 } || places.toSet().size != 5) return emptyMap()
+    return places.withIndex().associate { (i, place) -> place to Button.entries[i] }
   }
 
   data class State(
@@ -202,24 +202,29 @@ object PlayCall {
     return 0
   }
 
-  /**
-   * A formation record's eleven players: from +0x1A, 14 bytes each (0, slot
-   * id, 3 x, 3 y; the first variant is the one drawn); its receivers'
-   * buttons from [receiverButtons].
-   */
+  /** A formation record's eleven players, from the game's memory ([formationSpots]). */
   private fun spots(m: GameMemory, rec: Int): List<Spot>? {
     if (rec == 0 || m.phys(rec) < 0) return null
     val b = ByteArray(FORMATION)
     if (!m.read(rec, b)) return null
+    return formationSpots(b)
+  }
+
+  /**
+   * A formation record's eleven players: from +0x1A, 14 bytes each (a 0,
+   * the slot id in the high nibble, 3 x, 3 y; the first variant is the one
+   * drawn); its receivers' buttons from [receiverButtons]. Null if it isn't
+   * one (a player's first byte not 0).
+   */
+  internal fun formationSpots(b: ByteArray): List<Spot>? {
+    if (b.size < FORMATION) return null
     fun s16(o: Int) = ((b[o].toInt() and 0xFF) or (b[o + 1].toInt() shl 8)).toShort().toInt()
-    val spots = (0 until 11).map { i ->
+    val buttons = receiverButtons(b)
+    return (0 until 11).map { i ->
       val o = 0x1A + 14 * i
-      val slot = (b[o + 1].toInt() and 0xFF) shr 4
-      if (slot > 10) return null
-      Spot(slot, -s16(o + 2), s16(o + 8))
+      if (b[o].toInt() != 0) return null
+      Spot((b[o + 1].toInt() and 0xFF) shr 4, -s16(o + 2), s16(o + 8), buttons[i])
     }
-    val buttons = receiverButtons(b, spots)
-    return spots.map { it.copy(button = buttons[it.slot]) }
   }
 
   /** A record's name: its first u32 points to it (UTF-16). */
