@@ -47,7 +47,7 @@ The game runs on the main display and the second screen opens automatically on t
 
 ## Getting it
 
-Download the APK from the [latest dev release](https://github.com/iosue-iulianus/hakux-ds/releases). Dev releases are test builds: expect rough edges, and please report what you find.
+Download the APK from the [latest dev release](https://github.com/iosue-iulianus/hakux-ds/releases). Dev releases are test builds: expect rough edges.
 
 Newer builds between releases come from GitHub Actions on every push to the `ds` branch: open the [latest successful run](https://github.com/iosue-iulianus/hakux-ds/actions/workflows/ds-android.yml?query=branch%3Ads+is%3Asuccess) and download the APK under **Artifacts** (GitHub requires a login to download Actions artifacts, and each run's APK is kept for 14 days).
 
