@@ -1,5 +1,6 @@
 package com.rfandango.haku_x.ds
 
+import java.io.OutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
@@ -50,12 +51,18 @@ class GameMemory private constructor(private val ram: ByteBuffer, private val pa
     }
 
     /**
-     * A snapshot from the PC harness (`pc/drive.py snap`): "HXSNAP1\0", a
-     * u32 count, that many u32 page addresses, then the pages in order.
+     * A snapshot, read by guest address as the game's own memory:
+     * - HXSNAP1, the PC harness's (`pc/drive.py snap`): "HXSNAP1\0", a u32
+     *   count, that many u32 page addresses, then the pages in order;
+     * - HXSNAP2, the Duo's ([writeSnapshot]): "HXSNAP2\0", a u32 count, the
+     *   u32 size of physical RAM, that many (guest page, physical address)
+     *   u32 pairs from the core's page table, then physical RAM whole.
      */
     internal fun snapshot(data: ByteArray): GameMemory {
       val b = ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN)
-      require(String(data, 0, 7, Charsets.ISO_8859_1) == "HXSNAP1") { "not a harness snapshot" }
+      val magic = String(data, 0, 7, Charsets.ISO_8859_1)
+      if (magic == "HXSNAP2") return snapshot2(data, b)
+      require(magic == "HXSNAP1") { "not a snapshot (HXSNAP1 or HXSNAP2)" }
       val n = b.getInt(8)
       val first = 12 + 4 * n
       require(first + n.toLong() * 4096 <= data.size) { "a short snapshot" }
@@ -63,6 +70,32 @@ class GameMemory private constructor(private val ram: ByteBuffer, private val pa
       for (i in 0 until n) table.putInt((b.getInt(12 + 4 * i) ushr 12) * 4, (i * 4096) or 1)
       val ram = ByteBuffer.wrap(data, first, n * 4096).slice()
       return over(ram, table)
+    }
+
+    private fun snapshot2(data: ByteArray, b: ByteBuffer): GameMemory {
+      val n = b.getInt(8)
+      val size = b.getInt(12)
+      val first = 16 + 8 * n
+      require(n >= 0 && size >= 0 && first.toLong() + size <= data.size) { "a short snapshot" }
+      val table = ByteBuffer.allocate(PAGE_TABLE).order(ByteOrder.LITTLE_ENDIAN)
+      for (i in 0 until n) {
+        val va = b.getInt(16 + 8 * i)
+        val pa = b.getInt(20 + 8 * i)
+        require(pa and 4095 == 0 && pa >= 0 && pa.toLong() + 4096 <= size) { "a page outside RAM" }
+        table.putInt((va ushr 12) * 4, pa or 1)
+      }
+      return over(ByteBuffer.wrap(data, first, size).slice(), table)
+    }
+
+    /** Writes an HXSNAP2 snapshot ([snapshot]): [pages] from [GameMemory.mappedPages], [ram] a copy of physical RAM. */
+    fun writeSnapshot(out: OutputStream, pages: IntArray, ram: ByteArray) {
+      val head = ByteBuffer.allocate(16 + 4 * pages.size).order(ByteOrder.LITTLE_ENDIAN)
+      head.put("HXSNAP2\u0000".toByteArray(Charsets.ISO_8859_1))
+      head.putInt(pages.size / 2)
+      head.putInt(ram.size)
+      for (v in pages) head.putInt(v)
+      out.write(head.array())
+      out.write(ram)
     }
 
     /** The page table's size: a u32 for each 4 KiB page of the 4 GiB guest space. */
@@ -121,6 +154,21 @@ class GameMemory private constructor(private val ram: ByteBuffer, private val pa
       a += 2
     }
     return sb.toString()
+  }
+
+  /** Every mapped guest page: (guest address, physical address) pairs from the core's page table, in guest order. */
+  fun mappedPages(): IntArray {
+    val out = ArrayList<Int>()
+    val n = pages.capacity() / 4
+    for (i in 0 until n) {
+      val e = pages.getInt(i * 4)
+      if (e and 1 == 0) continue
+      val pa = e and 0xFFF.inv()
+      if (pa < 0 || pa + 4096 > ram.capacity()) continue
+      out += i shl 12
+      out += pa
+    }
+    return out.toIntArray()
   }
 
   /** By physical address (memory dumps, RAM compares). */
