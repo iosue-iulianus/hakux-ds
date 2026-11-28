@@ -18,6 +18,7 @@ import android.view.View
 import android.view.WindowManager
 import com.rfandango.haku_x.NativeCoreActivity
 import com.rfandango.haku_x.ds.nfl2k5.GameArt
+import com.rfandango.haku_x.ds.nfl2k5.PAGE_COLOUR
 import com.rfandango.haku_x.ds.nfl2k5.PICK
 import com.rfandango.haku_x.ds.nfl2k5.PlayCall
 import com.rfandango.haku_x.ds.nfl2k5.PlayCallPage
@@ -127,8 +128,9 @@ class PagePresentation(context: Context, display: Display) : Presentation(contex
       handler.post(panelPoll)
     } else if (!want) {
       handler.removeCallbacks(panelPoll)
-      view.showPanel(null)
     }
+    /* a new play-call screen starts from the page's own cards; going, the game's stay for the page held over */
+    if (want && !was) view.showPanel(null)
   }
 
   /** NFL 2K5's play-call screen, looked at 10 times a second (a few reads). */
@@ -229,6 +231,7 @@ class PagePresentation(context: Context, display: Display) : Presentation(contex
     )
     view.memoryLine = "RAM: %s, title %08X, %d ns a read".format(tag, title, perRead)
     nfl2k5 = title == PlayCall.TITLE_ID && version == PlayCall.VERSION
+    view.nfl2k5 = nfl2k5
     if (nfl2k5) GameArt.load(activity)
     memory = m
   }
@@ -261,6 +264,7 @@ class PagePresentation(context: Context, display: Display) : Presentation(contex
 }
 
 private const val PANEL_POLL = 33L /* ms */
+private const val HOLD = 1000L /* ms a page is held over once its screen has gone (the next comes within it) */
 private const val PANEL_STALE = 500L /* ms without a new panel: the page's own cards again */
 
 /**
@@ -383,14 +387,45 @@ private class PageView(
     }
   }
 
+  /** NFL 2K5 is running: the test page never shows; between its screens the last one is held, then the page's colour. */
+  var nfl2k5 = false
+
+  /* the last page drawn and when it went (the play call to the line, the line to the snap: a few frames apart) */
+  private var heldCall: PlayCall.State? = null
+  private var heldLine: PlayCall.Line? = null
+  private var heldSince = 0L
+  private val unhold = Runnable { invalidate() }
+
   override fun onDraw(canvas: Canvas) {
     playCall?.let {
+      heldCall = it
+      heldLine = null
+      heldSince = 0L
       playPage.draw(canvas, it)
       if (touchX >= 0f) canvas.drawCircle(touchX, touchY, 48f, ring)
       return
     }
     line?.let {
+      heldLine = it
+      heldCall = null
+      heldSince = 0L
       if (audibles) playPage.draw(canvas, playPage.audibleState(it)) else playPage.drawLine(canvas, it)
+      return
+    }
+    if (nfl2k5) {
+      val now = SystemClock.uptimeMillis()
+      if (heldSince == 0L) {
+        heldSince = now
+        removeCallbacks(unhold)
+        postDelayed(unhold, HOLD + 20)
+      }
+      val call = heldCall
+      val ln = heldLine
+      when {
+        now - heldSince <= HOLD && call != null -> playPage.draw(canvas, call)
+        now - heldSince <= HOLD && ln != null -> playPage.drawLine(canvas, ln)
+        else -> canvas.drawColor(PAGE_COLOUR)
+      }
       return
     }
     canvas.drawColor(Color.rgb(0x10, 0x10, 0x14))
@@ -449,7 +484,8 @@ private class PageView(
             if (audibles) audibles = false /* an audible called: back to the line */
           }
         }
-      } else {
+      } else if (!nfl2k5) {
+        /* the test page's buttons (in NFL 2K5 they aren't shown, so they press nothing) */
         pressed = buttons.firstOrNull { it.rect.contains(e.x, e.y) }
         pressed?.let { onPress(it.name, it.buttons) }
       }

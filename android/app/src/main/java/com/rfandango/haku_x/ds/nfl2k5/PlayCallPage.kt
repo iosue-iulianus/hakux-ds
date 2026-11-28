@@ -11,6 +11,9 @@ import com.rfandango.haku_x.ds.Pad
 /** A line page key's action: nobody picked yet, so it asks for a receiver. */
 const val PICK = "pick a receiver"
 
+/** The page's background, the game's play-call navy (between screens, the page shows it alone). */
+val PAGE_COLOUR = Color.rgb(0x12, 0x16, 0x30)
+
 /**
  * The play-call page on the second screen: what the game's play-call screen
  * offers now, each a tap that presses the game's own button for it.
@@ -46,7 +49,7 @@ class PlayCallPage(context: Context) {
 
   private companion object {
     /* the game's play-call colours */
-    val PAGE = Color.rgb(0x12, 0x16, 0x30)
+    val PAGE = PAGE_COLOUR
     val NAVY = Color.rgb(0x21, 0x21, 0x57)
     val MAROON = Color.rgb(0x57, 0x21, 0x21)
     val SLATE = Color.rgb(0x39, 0x40, 0x4A)
