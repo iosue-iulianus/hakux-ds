@@ -318,9 +318,15 @@ class PlayCallPage(context: Context) {
       else -> 10f
     }
     val behind = if (defense) 2f else 9f
-    /* about 17 m either side of the ball: the wideouts (13.7 m out) inside the edge, the slots apart from them */
+    /*
+     * Across: about 17 m either side of the ball, so the wideouts (13.7 m
+     * out) sit inside the edge and the slots apart from them. Depth keeps its
+     * own scale (0.6 of the old across scale, 10 to 12 m either side): tied
+     * to the wider across scale it squeezed the backfield onto the line and
+     * left the plays a thin strip of a whole field (the owner).
+     */
     val sx = r.width() / 3400f
-    val sy = minOf(sx * 0.6f, r.height() / ((ahead + behind) * YARD))
+    val sy = minOf(r.width() / (if (formationCard) 2400f else 2000f) * 0.6f, r.height() / ((ahead + behind) * YARD))
     val ox = r.centerX()
     val oy = r.top + (r.height() - (ahead + behind) * YARD * sy) / 2f + ahead * YARD * sy
     /* the grass, its mowing bands on the 5-yard lines (a band edge on the line of scrimmage) */
