@@ -51,3 +51,11 @@ profile-out-*/
 
 # Shared build/device lock between sessions (not versioned)
 /.device.lock
+
+# hakuX DS: game data never goes in the repository (CLAUDE.md): disc
+# images, executables, RAM dumps and snapshots
+*.iso
+*.xiso
+*.xbe
+*.snap
+ramdumps/
