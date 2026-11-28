@@ -172,6 +172,23 @@ class PlayCallPage(context: Context) {
   /** The game's art kept for a play (or formation) of this side, if any. */
   fun art(formation: String?, play: String?, defense: Boolean): Art? = arts[artKey(formation, play, defense)]
 
+  /**
+   * A play card's field as the game drew it before its art (this down's:
+   * the ball's spot, its way), and how the game's art places players on it
+   * ([Split.Calib], fitted from its markers): the page's own art goes over
+   * it where the game has no card of its own to show (an audible never
+   * seen, a play no screen drew).
+   */
+  class GameField(val bitmap: Bitmap, val calib: Split.Calib, val ballZ: Float?, val direction: Int)
+
+  /** The game's field by side (defense true), this down's. */
+  val gameFields = HashMap<Boolean, GameField>()
+
+  private fun gameField(defense: Boolean, ballZ: Float?, direction: Int): GameField? =
+    gameFields[defense]?.takeIf { f ->
+      f.direction == direction && ballZ != null && f.ballZ != null && Math.abs(f.ballZ - ballZ) < 1f
+    }
+
   /** The game's art's shape by kind of card, as last seen. */
   private val seenAspect = HashMap<String, Float>()
 
@@ -377,7 +394,8 @@ class PlayCallPage(context: Context) {
 
   /** The line card's field: the game's art's shape when it is shown. */
   private fun lineAspect(l: PlayCall.Line): Float =
-    lineArt(l)?.let { it.bitmap.width.toFloat() / it.bitmap.height } ?: Framing.PLAY_FIELD_ASPECT
+    (lineArt(l)?.bitmap ?: gameField(l.defense, l.ballZ, l.direction)?.bitmap)?.let { it.width.toFloat() / it.height }
+      ?: Framing.PLAY_FIELD_ASPECT
 
   /** The game's art of the play called at the line, if play calling showed it. */
   private fun lineArt(l: PlayCall.Line): Art? = art(l.formation, l.call, l.defense)
@@ -671,7 +689,7 @@ class PlayCallPage(context: Context) {
       val mx = m.at.x + m.at.w / 2f
       val my = m.at.y + m.at.h / 2f
       if (mx < cell.x || my < cell.y || mx >= cell.x + cell.w || my >= cell.y + cell.h) continue
-      val icon = buttonIcon(m.button) ?: continue
+      val icon = m.button?.let { buttonIcon(it) } ?: continue
       val cx = dst.left + (mx - cell.x) * k
       val cy = dst.top + (my - cell.y) * k
       val r = m.at.w * k * BUTTON_SCALE / 2f
@@ -684,10 +702,10 @@ class PlayCallPage(context: Context) {
     val whole = Split.Rect(0, 0, art.bitmap.width, art.bitmap.height)
     val dst = cellDst(whole, field)
     val k = dst.width() / whole.w
-    return art.marks.associate { m ->
+    return art.marks.filter { it.button != null }.associate { m ->
       val mx = m.at.x + m.at.w / 2f
       val x = if (flipped == art.flipped) mx else art.bitmap.width - mx
-      m.button to (dst.left + x * k to dst.top + (m.at.y + m.at.h / 2f) * k)
+      m.button!! to (dst.left + x * k to dst.top + (m.at.y + m.at.h / 2f) * k)
     }
   }
 
@@ -741,10 +759,27 @@ class PlayCallPage(context: Context) {
     val spots = s.cardSpots?.getOrNull(card) ?: s.spots
     val defense = spots != null && spots.all { it.y >= 0 }
     /* the window of yards and the scales: [Framing] (rule NFL-7) */
-    val f = Framing.of(r.width(), r.height(), s.screen == PlayCall.Screen.FORMATIONS, defense)
-    val ox = r.centerX()
-    val oy = r.top + f.lineFromTop
-    drawTurf(c, r, f, ox, oy, s.ballZ, s.direction, s.field)
+    val gf = if (s.screen == PlayCall.Screen.PLAYS) gameField(defense, s.ballZ, s.direction) else null
+    val f: Framing
+    val ox: Float
+    val oy: Float
+    if (gf != null) {
+      /* the game's own field for this down, the page's art placed as the game places it */
+      val whole = Split.Rect(0, 0, gf.bitmap.width, gf.bitmap.height)
+      val dst = cellDst(whole, r)
+      val k = dst.width() / whole.w
+      fill.color = Color.BLACK
+      c.drawRect(r, fill)
+      c.drawBitmap(gf.bitmap, null, dst, image)
+      ox = dst.left + gf.calib.ox * k
+      oy = dst.top + gf.calib.oy * k
+      f = Framing(gf.calib.sx * k, gf.calib.sy * k, oy - r.top, gf.calib.sprite * k)
+    } else {
+      f = Framing.of(r.width(), r.height(), s.screen == PlayCall.Screen.FORMATIONS, defense)
+      ox = r.centerX()
+      oy = r.top + f.lineFromTop
+      drawTurf(c, r, f, ox, oy, s.ballZ, s.direction, s.field)
+    }
     if (spots != null) {
       val play = if (s.screen == PlayCall.Screen.PLAYS) s.plays?.getOrNull(card) else null
       /* a flipped play: its art and its players mirrored across, as the game draws it */

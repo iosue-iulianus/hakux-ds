@@ -37,22 +37,29 @@ object Split {
     }
   }
 
-  /** A button marker the GPU left out of the panel: which button, where (the panel bitmap's pixels). */
-  data class Mark(val button: PlayCall.Button, val at: Rect)
+  /**
+   * A player's marker on a card, where the game drew it (the panel bitmap's
+   * pixels): [button] for the five the GPU left out (the page draws its
+   * own), null for the line's boxes, the defenders' X's and the rings (the
+   * game's own, left in). In the order of the players' places.
+   */
+  data class Mark(val button: PlayCall.Button?, val at: Rect, val cell: Int = button?.ordinal ?: 5)
 
-  /** The marks ([DsNative.nativeMarks]: button, x y w h, frame pixels) inside the panel, in its bitmap's pixels. */
+  /** The marks ([DsNative.nativeMarks]: the sheet's cell, x y w h, frame pixels) inside the panel, in its bitmap's pixels. */
   fun marksIn(marks: IntArray?, panel: Rect, w: Int, h: Int): List<Mark> {
     if (marks == null || panel.w <= 0 || panel.h <= 0) return emptyList()
     val kx = w.toFloat() / panel.w
     val ky = h.toFloat() / panel.h
     val buttons = listOf(PlayCall.Button.A, PlayCall.Button.B, PlayCall.Button.X, PlayCall.Button.Y, PlayCall.Button.L)
     return (0 until marks.size / 5).mapNotNull { i ->
-      val b = buttons.getOrNull(marks[5 * i]) ?: return@mapNotNull null
+      val cell = marks[5 * i]
+      if (cell !in 0..7) return@mapNotNull null
+      val b = buttons.getOrNull(cell)
       val r = Rect(marks[5 * i + 1], marks[5 * i + 2], marks[5 * i + 3], marks[5 * i + 4])
       val cx = r.x + r.w / 2
       val cy = r.y + r.h / 2
       if (cx < panel.x || cy < panel.y || cx >= panel.x + panel.w || cy >= panel.y + panel.h) return@mapNotNull null
-      Mark(b, Rect(((r.x - panel.x) * kx).toInt(), ((r.y - panel.y) * ky).toInt(), (r.w * kx).toInt(), (r.h * ky).toInt()))
+      Mark(b, Rect(((r.x - panel.x) * kx).toInt(), ((r.y - panel.y) * ky).toInt(), (r.w * kx).toInt(), (r.h * ky).toInt()), cell)
     }
   }
 
@@ -78,6 +85,45 @@ object Split {
       last = null
       count = 0
     }
+  }
+
+  /**
+   * How the game's play art places the field (pixels of a card's art):
+   * a player x cm across (mirrored with the flip) at [ox] + x [sx], y cm
+   * downfield (deep, on defense) at [oy] - y [sy]; its sprites [sprite]
+   * pixels square.
+   */
+  data class Calib(val ox: Float, val sx: Float, val oy: Float, val sy: Float, val sprite: Float)
+
+  /**
+   * The game's placing, fitted from one card's markers (its pixels) and the
+   * players' spots (cm): the receivers paired by their buttons, else
+   * everyone by place order (the game draws the markers in it); a straight
+   * line across and one in depth through their centres (least squares).
+   * Null without a metre's spread each way.
+   */
+  fun fit(marks: List<Mark>, spots: List<PlayCall.Spot>, flipped: Boolean): Calib? {
+    /* the receivers by their buttons (sure); without three of them, everyone by place */
+    val byButton = marks.filter { it.button != null }.mapNotNull { m -> spots.firstOrNull { it.button == m.button }?.let { m to it } }
+    val pairs = if (byButton.size >= 3) byButton else marks.zip(spots)
+    val n = pairs.size
+    if (n < 3) return null
+    val xs = pairs.map { (_, p) -> (if (flipped) -p.x else p.x).toDouble() }
+    val ys = pairs.map { (_, p) -> p.y.toDouble() }
+    val us = pairs.map { (m, _) -> m.at.x + m.at.w / 2.0 }
+    val vs = pairs.map { (m, _) -> m.at.y + m.at.h / 2.0 }
+    fun line(a: List<Double>, b: List<Double>): Pair<Double, Double>? {
+      val ma = a.average()
+      val mb = b.average()
+      val va = a.sumOf { (it - ma) * (it - ma) }
+      if (va < 1e4) return null                  /* under a metre of spread */
+      val k = a.indices.sumOf { (a[it] - ma) * (b[it] - mb) } / va
+      return (mb - k * ma) to k
+    }
+    val (ox, sx) = line(xs, us) ?: return null
+    val (oy, k) = line(ys, vs) ?: return null
+    if (sx <= 0.0 || k >= 0.0) return null
+    return Calib(ox.toFloat(), sx.toFloat(), oy.toFloat(), (-k).toFloat(), pairs.map { it.first.at.w }.average().toFloat())
   }
 
   /** The whole picture the Duo shows. */

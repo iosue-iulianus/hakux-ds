@@ -2,6 +2,7 @@ package com.rfandango.haku_x.ds.nfl2k5
 
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -108,5 +109,33 @@ class SplitTest {
     val one = listOf(Split.Rect(36, 62, 1168, 268))
     assertTrue(!steady.accept(one))
     assertTrue(steady.accept(one))
+  }
+
+  @Test
+  fun theGamesPlacingFittedFromItsMarkers() {
+    // a made card: 0.05 px a cm across from x 100, the line at y 80, 0.04 px a cm in depth
+    fun at(x: Int, y: Int) = Split.Rect((100 + x * 0.05f).toInt() - 15, (80 - y * 0.04f).toInt() - 15, 30, 30)
+    val spots = listOf(
+      PlayCall.Spot(0, -5, -185), PlayCall.Spot(6, 457, 0, PlayCall.Button.B), PlayCall.Spot(7, -1371, 0, PlayCall.Button.L),
+      PlayCall.Spot(8, -822, -219, PlayCall.Button.X), PlayCall.Spot(10, 0, -731, PlayCall.Button.A),
+    )
+    // markers in another order than the spots: paired by button
+    val marks = listOf(
+      Split.Mark(null, at(-5, -185), 5),
+      Split.Mark(PlayCall.Button.A, at(0, -731)), Split.Mark(PlayCall.Button.L, at(-1371, 0)),
+      Split.Mark(PlayCall.Button.B, at(457, 0)), Split.Mark(PlayCall.Button.X, at(-822, -219)),
+    )
+    val c = Split.fit(marks, spots, flipped = false)!!
+    assertEquals(0.05f, c.sx, 0.002f)
+    assertEquals(100f, c.ox, 1.5f)
+    assertEquals(0.04f, c.sy, 0.002f)
+    assertEquals(80f, c.oy, 1.5f)
+    assertEquals(30f, c.sprite, 0.01f)
+    // flipped: the art mirrored, the fit the same
+    val m2 = marks.map { m -> m.copy(at = m.at.copy(x = (200 - (m.at.x + 15)) - 15)) }
+    val f = Split.fit(m2, spots, flipped = true)!!
+    assertEquals(0.05f, f.sx, 0.002f)
+    // nothing to fit across
+    assertNull(Split.fit(marks.take(2), spots, false))
   }
 }

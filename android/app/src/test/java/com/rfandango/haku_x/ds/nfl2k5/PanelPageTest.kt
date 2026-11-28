@@ -170,4 +170,25 @@ class PanelPageTest {
     // a play never shown in play calling: the page's own art
     assertNull(page.art("I Pro", "Never Seen", false))
   }
+
+  @Test
+  fun aPlayNeverSeenDrawnOnTheGamesFieldForThisDown() {
+    val page = PlayCallPage(RuntimeEnvironment.getApplication())
+    page.size(PageRender.W, PageRender.H)
+    // the game's field: a made turf (one colour), placed 0.05 px a cm from its middle
+    val turf = Color.rgb(20, 120, 40)
+    val field = Bitmap.createBitmap(192, 115, Bitmap.Config.ARGB_8888).also { it.eraseColor(turf) }
+    page.gameFields[false] = PlayCallPage.GameField(field, Split.Calib(96f, 0.05f, 70f, 0.05f, 30f), ballZ = 100f, direction = 1)
+    val s = plays().copy(ballZ = 100f, direction = 1, spots = listOf(PlayCall.Spot(0, -5, -185), PlayCall.Spot(10, 0, -731, PlayCall.Button.A)))
+    val bmp = Bitmap.createBitmap(PageRender.W, PageRender.H, Bitmap.Config.ARGB_8888)
+    page.draw(Canvas(bmp), s)
+    PageRender.save(bmp, PageRender.out().resolve("game-field.png"))
+    val f = PageLayout.of(PageRender.W.toFloat(), PageRender.H.toFloat(), cards = 3, arrows = false, keys = 3).cards[1].field
+    // the game's turf under the page's art (not the page's own greens)
+    assertEquals(turf, bmp.getPixel(f.left.toInt() + 8, f.centerY.toInt()))
+    // another down (the ball elsewhere): the page's own turf
+    page.gameFields[false] = PlayCallPage.GameField(field, Split.Calib(96f, 0.05f, 70f, 0.05f, 30f), ballZ = 900f, direction = 1)
+    page.draw(Canvas(bmp), s.copy(items = listOf("a", "b", "c")))
+    assertTrue(bmp.getPixel(f.left.toInt() + 8, f.centerY.toInt()) != turf)
+  }
 }

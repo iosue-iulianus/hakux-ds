@@ -174,3 +174,40 @@ EXPORT JNIEXPORT jintArray JNICALL Java_com_rfandango_haku_1x_ds_DsNative_native
     }
     return a;
 }
+
+/* A play card's field before its art (ds_split.h hle_ds_field) into bitmap,
+ * as nativePanel; at[4] its clip, frame pixels. */
+EXPORT JNIEXPORT jlong JNICALL Java_com_rfandango_haku_1x_ds_DsNative_nativeField(JNIEnv *env, jclass cls,
+                                                                               jobject bitmap, jintArray at)
+{
+    static uint64_t s_serial;
+    AndroidBitmapInfo info = { 0 };
+    void *px = NULL;
+    if (bitmap && (AndroidBitmap_getInfo(env, bitmap, &info) != ANDROID_BITMAP_RESULT_SUCCESS ||
+                   info.format != ANDROID_BITMAP_FORMAT_RGBA_8888)) {
+        bitmap = NULL;
+    }
+    if (bitmap && AndroidBitmap_lockPixels(env, bitmap, &px) != ANDROID_BITMAP_RESULT_SUCCESS) {
+        bitmap = NULL;
+    }
+    uint32_t w = 0, h = 0;
+    uint64_t serial = s_serial;
+    HleDsRect r = { 0 };
+    const bool got = hle_ds_field(px, bitmap ? info.stride : 0, bitmap ? info.width : 0,
+                                  bitmap ? info.height : 0, &w, &h, &serial, &r);
+    if (bitmap) {
+        AndroidBitmap_unlockPixels(env, bitmap);
+    }
+    if (at && (*env)->GetArrayLength(env, at) >= 4) {
+        const jint v[4] = { (jint)r.x, (jint)r.y, (jint)r.w, (jint)r.h };
+        (*env)->SetIntArrayRegion(env, at, 0, 4, v);
+    }
+    if (got && w == info.width && h == info.height) {
+        s_serial = serial;
+        return (jlong)serial;
+    }
+    if (w && h && (w != info.width || h != info.height)) {
+        return -(jlong)((uint64_t)w << 16 | h);
+    }
+    return 0;
+}

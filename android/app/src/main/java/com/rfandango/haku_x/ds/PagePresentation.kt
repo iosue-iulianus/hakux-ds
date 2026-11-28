@@ -97,12 +97,49 @@ class PagePresentation(context: Context, display: Display) : Presentation(contex
           handler.removeCallbacks(giveUp)
           view.showPanel(p, cards, marks)
           view.expectGame(false)
+          keepField(cards, marks)
         }
       } else if (now - panelAt > PANEL_STALE) {
         view.showPanel(null)
       }
       handler.postDelayed(this, PANEL_POLL)
     }
+  }
+
+  /* a play card's field before its art, read once a plays screen */
+  private var fieldBmp: Bitmap? = null
+  private var fieldFor: PlayCall.State? = null
+
+  /** On a plays screen: the game's field for this down, and how its art places players (from the first card's markers). */
+  private fun keepField(cards: List<Split.Rect>, marks: List<Split.Mark>) {
+    val s = view.playCall ?: return
+    if (s.screen != PlayCall.Screen.PLAYS || s.audible || s == fieldFor || cards.isEmpty()) return
+    val at = IntArray(4)
+    var r = DsNative.nativeField(fieldBmp, at)
+    if (r < 0) {
+      fieldBmp = Bitmap.createBitmap(((-r) shr 16).toInt(), ((-r) and 0xFFFF).toInt(), Bitmap.Config.ARGB_8888)
+      r = DsNative.nativeField(fieldBmp, at)
+    }
+    val bmp = fieldBmp ?: return
+    if (r <= 0) return
+    val cell = cards[0]
+    val inCard = marks.filter {
+      val mx = it.at.x + it.at.w / 2
+      val my = it.at.y + it.at.h / 2
+      mx >= cell.x && my >= cell.y && mx < cell.x + cell.w && my < cell.y + cell.h
+    }.map { it.copy(at = it.at.copy(x = it.at.x - cell.x, y = it.at.y - cell.y)) }
+    val spots = s.cardSpots?.getOrNull(0) ?: s.spots ?: return
+    /* the field's pixels to the card's: the same clip, maybe another scale */
+    val k = bmp.width.toFloat() / cell.w
+    val calib = Split.fit(inCard.map { m -> m.copy(at = Split.Rect((m.at.x * k).toInt(), (m.at.y * k).toInt(), (m.at.w * k).toInt(), (m.at.h * k).toInt())) }, spots, s.flipped)
+    if (calib == null) {
+      DsLog.i("split: field ${bmp.width}x${bmp.height} at ${at.toList()}: no fit from ${inCard.size} markers")
+      return
+    }
+    fieldFor = s
+    val defense = spots.all { it.y >= 0 }
+    view.keepField(defense, PlayCallPage.GameField(bmp.copy(Bitmap.Config.ARGB_8888, false), calib, s.ballZ, s.direction))
+    DsLog.i("split: field ${bmp.width}x${bmp.height} (${if (defense) "defense" else "offense"}): $calib")
   }
 
   /** No game art came in time: the page's own cards. */
@@ -343,6 +380,11 @@ private class PageView(
       }
     }
   private val playPage = PlayCallPage(context)
+
+  /** The game's field for a side, this down's. */
+  fun keepField(defense: Boolean, f: PlayCallPage.GameField) {
+    playPage.gameFields[defense] = f
+  }
 
   /** The game's art is on its way: empty cards in its shape meanwhile. */
   fun expectGame(on: Boolean) {

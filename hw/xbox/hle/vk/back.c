@@ -1877,13 +1877,18 @@ typedef struct DsBuf {
     bool busy;                  /* a reader is copying it out */
 } DsBuf;
 
+typedef struct DsSet {
+    DsBuf b[DS_BUFS];
+    uint64_t serial;
+} DsSet;
+
 static struct {
     HleMutex lock;              /* the settings, the buffers' states */
     bool on;
     HleDsLayout l;              /* display pixels (unscaled) */
-    DsBuf b[DS_BUFS];
-    uint64_t serial;
+    DsSet pset, fset;           /* the panel's buffers, the field's */
     uint64_t splits, copies, reads;
+    HleDsRect field_at;         /* the field kept, frame pixels */
     HleDsRect cells[HLE_DS_CELLS];
     unsigned ncells;
     HleDsMark marks[HLE_DS_MARKS];
@@ -1893,6 +1898,10 @@ static struct {
     VkDeviceMemory top_mem;
     uint32_t top_w, top_h;
     uint32_t snap_surf;         /* the target this frame's snap is of (0: none) */
+    VkImage field;              /* a play card's field before its art (HLE_OP_DS_FIELD), display-sized */
+    VkDeviceMemory field_mem;
+    uint32_t field_w, field_h;
+    HleDsRect field_rect;       /* this frame's, frame pixels (w 0: none) */
 } g_ds = { .lock = { PTHREAD_MUTEX_INITIALIZER } };
 
 void hle_ds_split(bool on, const HleDsLayout *l)
@@ -1953,17 +1962,17 @@ void hle_ds_counts(uint64_t *splits, uint64_t *copies, uint64_t *reads)
     hle_mutex_unlock(&g_ds.lock);
 }
 
-/* The snap's image, made (again) at the display's size. */
-static bool ds_top(uint32_t w, uint32_t h)
+/* An image of the split's, made (again) at the display's size. */
+static bool ds_image(VkImage *img, VkDeviceMemory *mem, uint32_t *iw, uint32_t *ih, uint32_t w, uint32_t h)
 {
-    if (g_ds.top && g_ds.top_w == w && g_ds.top_h == h) {
+    if (*img && *iw == w && *ih == h) {
         return true;
     }
-    if (g_ds.top) {
+    if (*img) {
         flush_idle();                   /* a new display size: no use of the old one left */
-        T.vkDestroyImage(g_hvk.dev, g_ds.top, NULL);
-        T.vkFreeMemory(g_hvk.dev, g_ds.top_mem, NULL);
-        g_ds.top = VK_NULL_HANDLE;
+        T.vkDestroyImage(g_hvk.dev, *img, NULL);
+        T.vkFreeMemory(g_hvk.dev, *mem, NULL);
+        *img = VK_NULL_HANDLE;
     }
     VkImageCreateInfo ici = {
         .sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,
@@ -1972,25 +1981,30 @@ static bool ds_top(uint32_t w, uint32_t h)
         .samples = VK_SAMPLE_COUNT_1_BIT, .tiling = VK_IMAGE_TILING_OPTIMAL,
         .usage = VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT,
         .sharingMode = VK_SHARING_MODE_EXCLUSIVE, .initialLayout = VK_IMAGE_LAYOUT_UNDEFINED };
-    if (T.vkCreateImage(g_hvk.dev, &ici, NULL, &g_ds.top) != VK_SUCCESS) {
-        g_ds.top = VK_NULL_HANDLE;
+    if (T.vkCreateImage(g_hvk.dev, &ici, NULL, &*img) != VK_SUCCESS) {
+        *img = VK_NULL_HANDLE;
         return false;
     }
     VkMemoryRequirements mr;
-    T.vkGetImageMemoryRequirements(g_hvk.dev, g_ds.top, &mr);
+    T.vkGetImageMemoryRequirements(g_hvk.dev, *img, &mr);
     int mt = hle_vk_memtype(mr.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, 0);
     VkMemoryAllocateInfo mai = { .sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO,
                                  .allocationSize = mr.size, .memoryTypeIndex = (uint32_t)mt };
-    if (mt < 0 || T.vkAllocateMemory(g_hvk.dev, &mai, NULL, &g_ds.top_mem) != VK_SUCCESS) {
-        T.vkDestroyImage(g_hvk.dev, g_ds.top, NULL);
-        g_ds.top = VK_NULL_HANDLE;
+    if (mt < 0 || T.vkAllocateMemory(g_hvk.dev, &mai, NULL, &*mem) != VK_SUCCESS) {
+        T.vkDestroyImage(g_hvk.dev, *img, NULL);
+        *img = VK_NULL_HANDLE;
         return false;
     }
-    T.vkBindImageMemory(g_hvk.dev, g_ds.top, g_ds.top_mem, 0);
-    g_ds.top_w = w;
-    g_ds.top_h = h;
+    T.vkBindImageMemory(g_hvk.dev, *img, *mem, 0);
+    *iw = w;
+    *ih = h;
     hle_log("hakuX-hle-back", "ds: split image %ux%u", w, h);
     return true;
+}
+
+static bool ds_top(uint32_t w, uint32_t h)
+{
+    return ds_image(&g_ds.top, &g_ds.top_mem, &g_ds.top_w, &g_ds.top_h, w, h);
 }
 
 /* HLE_OP_DS_SNAP: the frame so far, its part shown, into the snap's image as
@@ -2105,42 +2119,41 @@ static HleDsRect ds_scaled(HleDsRect r, uint32_t dw, uint32_t dh)
     return o;
 }
 
-static void ds_copy_panel(VkCommandBuffer cb, VkImage dst, uint32_t dw, uint32_t dh, uint64_t value)
+/* A rectangle of img (TRANSFER_SRC, display pixels) into one of set's host
+ * buffers, for the second screen once the GPU reaches value. The buffer:
+ * neither the one a reader copies out of nor the newest finished one
+ * (always there for the next read). */
+static void ds_copy(DsSet *set, VkCommandBuffer cb, VkImage img, HleDsRect r, uint64_t value)
 {
-    if (!g_back.disp_w || !g_back.disp_h) {
-        return;
-    }
     hle_mutex_lock(&g_ds.lock);
-    const HleDsRect pr = ds_scaled(g_ds.l.panel, dw, dh);
-    const uint32_t x = pr.x, y = pr.y, w = pr.w, h = pr.h;
     const uint64_t done = hle_tl_completed();
     int newest = -1, pick = -1;
     for (int i = 0; i < DS_BUFS; i++) {
-        const DsBuf *b = &g_ds.b[i];
-        if (b->value && b->value <= done && (newest < 0 || b->serial > g_ds.b[newest].serial)) {
+        const DsBuf *b = &set->b[i];
+        if (b->value && b->value <= done && (newest < 0 || b->serial > set->b[newest].serial)) {
             newest = i;
         }
     }
     for (int i = 0; i < DS_BUFS; i++) {
-        const DsBuf *b = &g_ds.b[i];
-        if (!b->busy && i != newest && (pick < 0 || b->serial < g_ds.b[pick].serial)) {
+        const DsBuf *b = &set->b[i];
+        if (!b->busy && i != newest && (pick < 0 || b->serial < set->b[pick].serial)) {
             pick = i;
         }
     }
-    DsBuf *b = pick >= 0 ? &g_ds.b[pick] : NULL;
-    if (!w || !h || !b || !ds_buf(b, (VkDeviceSize)w * h * 4)) {
+    DsBuf *b = pick >= 0 ? &set->b[pick] : NULL;
+    if (!r.w || !r.h || !b || !ds_buf(b, (VkDeviceSize)r.w * r.h * 4)) {
         hle_mutex_unlock(&g_ds.lock);
         return;
     }
-    b->w = w;
-    b->h = h;
+    b->w = r.w;
+    b->h = r.h;
     b->value = value;
-    b->serial = ++g_ds.serial;
+    b->serial = ++set->serial;
     g_ds.copies++;
     hle_mutex_unlock(&g_ds.lock);
-    VkBufferImageCopy r = { .imageSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 },
-                            .imageOffset = { (int32_t)x, (int32_t)y, 0 }, .imageExtent = { w, h, 1 } };
-    T.vkCmdCopyImageToBuffer(cb, dst, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, b->buf, 1, &r);
+    VkBufferImageCopy bc = { .imageSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 },
+                             .imageOffset = { (int32_t)r.x, (int32_t)r.y, 0 }, .imageExtent = { r.w, r.h, 1 } };
+    T.vkCmdCopyImageToBuffer(cb, img, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, b->buf, 1, &bc);
     VkMemoryBarrier2 mb = {
         .sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER_2,
         .srcStageMask = VK_PIPELINE_STAGE_2_COPY_BIT,
@@ -2150,6 +2163,63 @@ static void ds_copy_panel(VkCommandBuffer cb, VkImage dst, uint32_t dw, uint32_t
     VkDependencyInfo di = { .sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO,
                             .memoryBarrierCount = 1, .pMemoryBarriers = &mb };
     T.vkCmdPipelineBarrier2(cb, &di);
+}
+
+static void ds_copy_panel(VkCommandBuffer cb, VkImage dst, uint32_t dw, uint32_t dh, uint64_t value)
+{
+    if (!g_back.disp_w || !g_back.disp_h) {
+        return;
+    }
+    hle_mutex_lock(&g_ds.lock);
+    const HleDsRect pr = ds_scaled(g_ds.l.panel, dw, dh);
+    hle_mutex_unlock(&g_ds.lock);
+    ds_copy(&g_ds.pset, cb, dst, pr, value);
+}
+
+/* HLE_OP_DS_FIELD: a play card's field as the game has drawn it so far (its
+ * turf and lines, before its art), its clip's rectangle of the target into
+ * the field's image where it is on the display; the swap copies it out. */
+static void cmd_ds_field(const HleCmdDsField *c)
+{
+    g_ds.field_rect = (HleDsRect){ 0 };
+    if (!hle_ds_split_on() || !g_back.disp_w || !g_back.disp_h) {
+        return;
+    }
+    HleVkSurf *src = hle_surf_get(c->surf);
+    uint32_t dw, dh;
+    hle_disp_size(&dw, &dh);
+    if (!src || !dw || !dh || !hle_surf_ensure(src) || !(src->aspect & VK_IMAGE_ASPECT_COLOR_BIT) ||
+        src->layout == VK_IMAGE_LAYOUT_UNDEFINED ||
+        !ds_image(&g_ds.field, &g_ds.field_mem, &g_ds.field_w, &g_ds.field_h, dw, dh)) {
+        return;
+    }
+    const HleDsRect fr = { c->x, c->y, c->w, c->h };
+    const HleDsRect d = ds_scaled(fr, dw, dh);
+    const uint32_t k = src->scale ? src->scale : 1;
+    if (!d.w || !d.h || (c->x + c->w) * k > src->w || (c->y + c->h) * k > src->h) {
+        return;
+    }
+    close_pass_why(PE_COPY);
+    VkCommandBuffer cb = cb_get();
+    hle_surf_transition(cb, src, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
+    hle_img_barrier(cb, g_ds.field, VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_LAYOUT_UNDEFINED,
+                    VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+    VkImageBlit2 r = {
+        .sType = VK_STRUCTURE_TYPE_IMAGE_BLIT_2,
+        .srcSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 },
+        .srcOffsets = { { (int32_t)(c->x * k), (int32_t)(c->y * k), 0 },
+                        { (int32_t)((c->x + c->w) * k), (int32_t)((c->y + c->h) * k), 1 } },
+        .dstSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 },
+        .dstOffsets = { { (int32_t)d.x, (int32_t)d.y, 0 }, { (int32_t)(d.x + d.w), (int32_t)(d.y + d.h), 1 } } };
+    VkBlitImageInfo2 bi = {
+        .sType = VK_STRUCTURE_TYPE_BLIT_IMAGE_INFO_2,
+        .srcImage = src->img, .srcImageLayout = src->general ? VK_IMAGE_LAYOUT_GENERAL : src->layout,
+        .dstImage = g_ds.field, .dstImageLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+        .regionCount = 1, .pRegions = &r, .filter = VK_FILTER_LINEAR };
+    T.vkCmdBlitImage2(cb, &bi);
+    hle_img_barrier(cb, g_ds.field, VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                    VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
+    g_ds.field_rect = fr;
 }
 
 /* At a swap, its frame in the display image dst (SHADER_READ_ONLY): when the
@@ -2175,6 +2245,13 @@ static void ds_swap(VkCommandBuffer cb, const HleCmdSwap *c, VkImage dst, uint32
     hle_img_barrier(cb, dst, VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
                     VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
     ds_copy_panel(cb, dst, dw, dh, c->value);
+    if (g_ds.field_rect.w && g_ds.field && g_ds.field_w == dw && g_ds.field_h == dh) {
+        ds_copy(&g_ds.fset, cb, g_ds.field, ds_scaled(g_ds.field_rect, dw, dh), c->value);
+        hle_mutex_lock(&g_ds.lock);
+        g_ds.field_at = g_ds.field_rect;
+        hle_mutex_unlock(&g_ds.lock);
+    }
+    g_ds.field_rect = (HleDsRect){ 0 };
     /* the finished frame's pieces kept on top (the score bar), into the kept
      * frame where they were */
     VkImageCopy2 kr[HLE_DS_KEEP];
@@ -2253,14 +2330,14 @@ static void ds_swap(VkCommandBuffer cb, const HleCmdSwap *c, VkImage dst, uint32
     hle_mutex_unlock(&g_ds.lock);
 }
 
-bool hle_ds_panel(uint8_t *dst, uint32_t stride, uint32_t max_w, uint32_t max_h,
+static bool ds_read(DsSet *set, uint8_t *dst, uint32_t stride, uint32_t max_w, uint32_t max_h,
                   uint32_t *w, uint32_t *h, uint64_t *serial)
 {
     const uint64_t done = hle_tl_completed();
     hle_mutex_lock(&g_ds.lock);
     DsBuf *b = NULL;
     for (int i = 0; i < DS_BUFS; i++) {
-        DsBuf *o = &g_ds.b[i];
+        DsBuf *o = &set->b[i];
         if (o->buf && o->value && o->value <= done && o->serial > *serial &&
             (!b || o->serial > b->serial)) {
             b = o;
@@ -2296,6 +2373,21 @@ bool hle_ds_panel(uint8_t *dst, uint32_t stride, uint32_t max_w, uint32_t max_h,
     g_ds.reads++;
     hle_mutex_unlock(&g_ds.lock);
     return true;
+}
+
+bool hle_ds_panel(uint8_t *dst, uint32_t stride, uint32_t max_w, uint32_t max_h,
+                  uint32_t *w, uint32_t *h, uint64_t *serial)
+{
+    return ds_read(&g_ds.pset, dst, stride, max_w, max_h, w, h, serial);
+}
+
+bool hle_ds_field(uint8_t *dst, uint32_t stride, uint32_t max_w, uint32_t max_h,
+                  uint32_t *w, uint32_t *h, uint64_t *serial, HleDsRect *at)
+{
+    hle_mutex_lock(&g_ds.lock);
+    *at = g_ds.field_at;
+    hle_mutex_unlock(&g_ds.lock);
+    return ds_read(&g_ds.fset, dst, stride, max_w, max_h, w, h, serial);
 }
 
 static void cmd_swap_present(const HleCmdSwap *c);
@@ -2912,6 +3004,7 @@ static void dispatch(const HleCmdHdr *h)
     case HLE_OP_OVERLAY:  cmd_overlay(p); break;
     case HLE_OP_COPY:     cmd_copy(p); break;
     case HLE_OP_DS_SNAP:  cmd_ds_snap(p); break;
+    case HLE_OP_DS_FIELD: cmd_ds_field(p); break;
     case HLE_OP_ZREAD:    cmd_zread(p); break;
     case HLE_OP_ZWRITE:   cmd_zwrite(p); break;
     case HLE_OP_VSH:      hle_draw_cmd_vsh(p); break;

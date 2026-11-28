@@ -1027,6 +1027,9 @@ static void zwrite_from_colour(uint32_t ds)
  * set (their union when they're apart); an exclusive one isn't done (a
  * scissor can't). False: no clip. */
 static void ds_cell(const int32_t r[4]);     /* hakuX DS: below swap */
+static bool g_ds_card;                      /* the clip in effect is a play card's (ds_cell) */
+static int32_t g_ds_card_r[4];              /* its rectangle */
+static bool g_ds_field_sent;                /* this frame's field kept */
 static bool g_ds_run;
 static uint32_t g_ds_run_tex;
 static HleDsMark g_ds_marks[HLE_DS_MARKS];
@@ -1419,7 +1422,7 @@ static unsigned g_ds_ncells;
 
 /* The cards' button markers (ds_split.h): the draws after a card's clip
  * are its players' markers, one sprite each */
-static bool g_ds_card;                      /* the clip in effect is a card's; g_ds_run (past a
+                                            /* g_ds_card: the clip in effect is a card's; g_ds_run (past a
                                                card's clip, in its markers), g_ds_run_tex (their
                                                sheet), g_ds_marks: declared by window_clip */
 
@@ -1442,6 +1445,7 @@ static void ds_cell(const int32_t r[4])
     }
     if (card) {
         g_ds_run = false;
+        memcpy(g_ds_card_r, r, sizeof(g_ds_card_r));
     }
     g_ds_card = card;
     if (!r || !g_dsf.marked || r[0] < 0 || r[1] < 0 || r[2] <= r[0] || r[3] <= r[1]) {
@@ -1466,7 +1470,7 @@ static void swap(void)
     }
     g_ds_ncells = 0;
     g_ds_nmarks = 0;
-    g_ds_card = g_ds_run = false;
+    g_ds_card = g_ds_run = g_ds_field_sent = false;
     nc_ds_frame_reset(&g_dsf);              /* the next frame's jumps from here */
     sync_rt();
     if (!g_pd.rt) {
@@ -3714,10 +3718,10 @@ static void ds_attr(float out[4], uint32_t fmt, const uint8_t *p)
     }
 }
 
-/* In a card's markers: is this draw a button's sprite (an inline quad of
- * the sheet, one of its five button cells)? Then where it would land (the
- * draw's own vertex program run on its four corners) is kept and it isn't
- * drawn. A draw of another texture ends the markers. */
+/* In a card's markers: a player's sprite (an inline quad of the sheet, a
+ * cell of it)? Where it lands (the draw's own vertex program run on its
+ * four corners) is kept; a button's isn't drawn (true). A draw of another
+ * texture ends the markers. */
 static bool ds_marker(void)
 {
     const uint32_t tex = R(NV097_SET_TEXTURE_OFFSET);
@@ -3758,10 +3762,11 @@ static bool ds_marker(void)
         return false;
     }
     const int col = (int)lroundf(u0 * 4.0f), row = (int)lroundf(v0 * 2.0f);
-    const int button = row == 0 && col >= 0 && col < 4 ? col : row == 1 && col == 0 ? HLE_DS_L : -1;
-    if (button < 0) {
+    if (col < 0 || col > 3 || row < 0 || row > 1) {
         return false;
     }
+    /* the sheet's cell: 0 to 4 the buttons (left out), 5 the line's box, 6 the defender's X, 7 the ring */
+    const int button = row * 4 + col;
     /* where: the program on the four corners */
     const uint32_t start = R(NV097_SET_TRANSFORM_PROGRAM_START);
     if (start >= HLE_VSH_MAX_SLOTS) {
@@ -3806,7 +3811,7 @@ static bool ds_marker(void)
     g_ds_marks[g_ds_nmarks++] = (HleDsMark){ (uint32_t)button,
         { (uint32_t)lroundf(x0 / ax), (uint32_t)lroundf(y0 / ay), (uint32_t)lroundf((x1 - x0) / ax),
           (uint32_t)lroundf((y1 - y0) / ay) } };
-    return true;
+    return button <= HLE_DS_L;              /* the buttons aren't drawn; the others are, their places kept */
 }
 
 static void draw(void)
@@ -3835,6 +3840,18 @@ static void draw(void)
             hle_log("hakuX-hle-pb", "skipped draw: no vertices (prim %u, methods%s)", g_pd.prim, t);
         }
         return;
+    }
+    if (g_ds_card && !g_ds_field_sent && g_pd.ninl && g_pd.ninl <= 64 && !g_pd.nimm) {
+        /* the first sprite in a play card (a route's, a zone's): its field is done, kept as it is */
+        g_ds_field_sent = true;
+        HleCmdDsField *f = begin(HLE_OP_DS_FIELD, sizeof(*f));
+        memset(f, 0, sizeof(*f));
+        f->surf = g_pd.rt;
+        f->x = (uint32_t)g_ds_card_r[0];
+        f->y = (uint32_t)g_ds_card_r[1];
+        f->w = (uint32_t)(g_ds_card_r[2] - g_ds_card_r[0]);
+        f->h = (uint32_t)(g_ds_card_r[3] - g_ds_card_r[1]);
+        hle_fe_commit();
     }
     if (g_ds_run && ds_marker()) {
         return;                             /* a button marker: the second screen draws its own */
