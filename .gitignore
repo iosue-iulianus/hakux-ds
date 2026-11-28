@@ -40,8 +40,8 @@ profile-out-*/
 /android/app/src/main/jniLibs/arm64-v8a/libhook_impl.so
 /android/app/src/main/jniLibs/arm64-v8a/libkgsl_context_hook.so
 
-# local agent instructions (not versioned)
-/CLAUDE.md
+# CLAUDE.md is tracked in hakuX DS (upstream kept its own local); local-only
+# notes go beside the repository instead
 
 # Local dev tools (not versioned), but for the core's (its app libraries,
 # the savestate lock, device runs) and the mods' generators (mods/README.md)

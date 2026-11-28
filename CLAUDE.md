@@ -1,0 +1,120 @@
+# hakuX DS: notes for Claude sessions
+
+hakuX DS is a fork of the hakuX Xbox emulator for Android that gives
+original Xbox games a second screen on dual-screen handhelds. It is built
+for the **Retroid Pocket Duo** (Android 16): top screen 1920x1080 (16:9),
+bottom screen 1280x960 (4:3, touch), both at 120 Hz. The first game is
+**NFL 2K5 (USA)**: the game stays on the top screen and its play calling
+moves to the bottom one.
+
+The owner decides what gets built and tests on the device. Nothing counts
+as working until it has run on the Duo.
+
+Read first: this file, then `ds/docs/nfl2k5.md` (the game's rules, its
+measured addresses and the approaches already tried and retired). The
+root `HANDOFF.md` is upstream hakuX's archived handoff, not this fork's.
+A machine may also hold local-only notes beside the repository (a parent
+`CLAUDE.md`, numbered `HANDOFF-N.md`, `FINDINGS.md`): where present they
+carry the current state and the evidence, and their rules hold too.
+
+## Architecture (four layers)
+
+1. **`hw/xbox/hle/`: the GPU split.** `ds_split.h` is the interface;
+   `pb/pbdraw.c` (the push buffer decoder) finds each frame's 2D overlay,
+   keeps the frame before it for the top screen and records the play
+   cards' window clips (`hle_ds_cells`) and button markers
+   (`hle_ds_marks`); `vk/back.c` (its DS section) copies the panel's
+   rectangle for the bottom screen (`hle_ds_panel`, `hle_ds_field`).
+2. **`native/ds/`: the bridge.** `ds.c` binds the booted VM, reads guest
+   RAM read only and plays queued presses into player 1's pad;
+   `ds_frame.c` tells the overlay's start from the push buffer's jumps
+   (pure, host tested); `ds_jni.c` is the JNI surface.
+3. **`android/app/src/main/java/com/rfandango/haku_x/ds/`: the Android
+   side.** `DsNative` (JNI), `DualScreen` (the Presentation on the second
+   display), `PagePresentation` (the page's window, its polling loops and
+   the split's panel), `Pad` (presses), `GameMemory` (typed reads by guest
+   virtual address over the core's page table, or over a snapshot),
+   `RamDump` (debug dumps).
+4. **`.../ds/nfl2k5/`: the game.** `PlayCall` reads the play-call screens
+   and the line from memory; `PlayCallPage` draws the page; `PlayArt`,
+   `Framing`, `PageLayout`, `EndZones`, `PreSnap`, `Split` the parts;
+   `GameData` and `GameArt` read the game's packed files and art from the
+   player's own disc at run time.
+
+## Build and test (host)
+
+JDK 21 and the Android SDK (platform 36, build tools 36.1.0) are needed;
+`android/local.properties` (gitignored) points at the SDK.
+
+```sh
+# Kotlin unit tests (synthetic data; also run by CI), about 2 min
+cd android
+./gradlew --no-daemon -Dorg.gradle.java.home="$JAVA_HOME" testDebugUnitTest
+
+# Native C host tests (tests/hle: test_ds_frame, test_pusher, ...); NC_DEPS
+# from ds/ci/deps.sh (or an existing native deps folder)
+cmake -S tests/hle -B build/hle -G Ninja -DNC_DEPS="$PWD/../deps" \
+  -DCMAKE_C_FLAGS=-Wno-missing-field-initializers
+ninja -C build/hle && ctest --test-dir build/hle --output-on-failure
+```
+
+## The device loop
+
+CI (`.github/workflows/ds-android.yml`) builds the core and the debug APK
+on every push to `ds`, runs the unit tests and attaches the APK as an
+artifact, signed with the fork's debug key (its certificate's SHA-256 is
+printed in the run's Signer step). Pushes need the owner's OK.
+
+```sh
+gh run list -R iosue-iulianus/hakux-ds -b ds --json databaseId,headSha
+gh run watch ID --exit-status -R iosue-iulianus/hakux-ds
+gh run download ID -R iosue-iulianus/hakux-ds -D apk/<sha>
+adb connect <duo-ip>:5555           # wireless adb
+adb install -r apk/<sha>/*.apk      # io.github.iosue_iulianus.hakux.ds.debug
+```
+
+Never uninstall, clear or install over the player's own hakuX
+(`com.rfandango.haku_x`); check its `lastUpdateTime` is unchanged after an
+install.
+
+Debug switches (`adb shell setprop ...`):
+
+- `debug.hakux.ds.off 1`: no second screen at all (the game as hakuX runs
+  it), read when the game starts.
+- `debug.hakux.ds.page off`: the page hidden, to measure the game without it.
+- `debug.hakux.ds.split off`: the GPU split never turns on.
+- `debug.hakux.ds.dump <name>` (a new value each time): all of guest RAM
+  (physical, 64 MiB) to `files/ramdumps/<name>.bin` in the app's external
+  files folder. Raw physical RAM: no page table, so not readable by
+  `GameMemory`.
+
+Logs: `adb logcat -s hakuX-ds`. The Duo drops every line below error
+level, so the fork logs at error. Screens: `adb exec-out screencap -d
+<display-id> -p` (`dumpsys SurfaceFlinger --display-id` lists them).
+
+## Session rules
+
+- **Rule first, then code, then tests.** A change to what a game's page
+  shows starts in `ds/docs/<game>.md`, in the player's terms, with a rule
+  id (`NFL-n`); then the code; then its tests.
+- **Synthetic tests prove logic only.** Unit tests on `GuestRam` (memory
+  built in the test) prove the code does what it says. They never prove
+  that NFL 2K5's memory is laid out that way. A change to memory reading,
+  framing or visual layout is checked against real snapshots and looked
+  at, rendered, before an APK goes to the Duo.
+- **Write down what was learned.** When a bug is fixed, record the
+  verified offset or invariant in `ds/docs/nfl2k5.md`'s measured table;
+  when an approach is tried and dropped, record it and why under its
+  retired approaches. Unverified assumptions are marked `unverified`.
+- **The game screen stays the game.** Everything new is on the second
+  screen. Touch never writes to the game's memory: a tap becomes the
+  game's own button presses. Reading memory is free.
+- **The game's own look,** read from the player's disc at run time, never
+  shipped: no game, league or team names or logos in anything shipped.
+- **Never commit game data:** disc images, XBEs, RAM dumps (`.bin`),
+  snapshots (`.snap`), savestates, decoded textures or fonts, screenshots
+  of the game, goldens rendered with the game's art. Fixtures live outside
+  the repository (see the regression suite).
+- **Style:** readable over clever; small commits, one idea each; no em
+  dashes in docs, comments or commit messages; numbers tagged **host** or
+  **device** (where they were measured).
