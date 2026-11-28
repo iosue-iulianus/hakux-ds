@@ -1427,7 +1427,15 @@ static bool g_ds_card;                      /* the clip in effect is a card's; g
  * draws are in from now. */
 static void ds_cell(const int32_t r[4])
 {
-    const bool card = g_dsf.marked && r && r[2] - r[0] < 620 && r[3] - r[1] < 300;
+    /* a play card's clip: about 192 x 115 to 134 (the formation card's, 584 wide, has
+     * rings, no buttons); the overlay's others are the picture's or its 4:3 part */
+    const bool card = g_dsf.marked && r && r[2] - r[0] <= 400 && r[3] - r[1] <= 200;
+    static unsigned s_logged;
+    if (g_dsf.marked && s_logged < 48) {
+        s_logged++;
+        hle_log("hakuX-hle-pb", "ds: clip %d,%d-%d,%d%s (markers %u)", r ? r[0] : -1, r ? r[1] : -1,
+                r ? r[2] : -1, r ? r[3] : -1, card ? " card" : "", g_ds_nmarks);
+    }
     if (!card && g_ds_card) {
         g_ds_run = true;                    /* a card's clip ended: its markers come */
         g_ds_run_tex = 0;

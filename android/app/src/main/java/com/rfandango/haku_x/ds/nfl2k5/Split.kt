@@ -111,11 +111,12 @@ object Split {
   }
 
   /**
-   * Frame pixels kept above and below a card's clip: the game's button
-   * icons on the players hang past the card's edges (it draws them
-   * unclipped), and cut at the clip they came out sliced.
+   * Frame pixels kept above and below a card's clip. None: the game's
+   * button markers (which hang past a card's edges) are left out of the
+   * panel and the page draws its own, so the card's art is its clip alone
+   * (8 showed the game's strip and name bar at the edges).
    */
-  const val MARGIN = 8
+  const val MARGIN = 0
 
   /**
    * Practice plays on its own field (stadium 32: `s32ad.iff`); a game on a
