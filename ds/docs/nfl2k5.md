@@ -89,8 +89,12 @@ version 1 (the USA `default.xbe`); other releases show the test page.
   called play's card and the game's own adjustments as taps (`PreSnap`,
   its manual's controls, tested in `PreSnapTest`): on offense tap a
   receiver on the card to pick him (ringed in gold), or drag from him to
-  draw his hot route (the drag's direction read as the game's stick reads
-  it: up Go, down Stop, out Out, in In and the diagonals), drawn in gold
+  draw his hot route, read in the game's stick's eight directions (up Go,
+  down Stop, out Out, in In and the diagonals): a straight drag by its
+  direction, a route drawn up the field and then cut by its cut's (across
+  an In or an Out, up and across a Slant or a Corner, as the cards draw
+  them; device, Nov 29, 2026: the drag's chord alone read an In or an Out
+  as a Slant or a Corner), drawn in gold
   with its name (inside the card, clear of the route's line and arrow and
   the players: `RouteLabel`); the route keys and pass block apply to the
   one picked. One hot route a play, as the game's: a new one, for any

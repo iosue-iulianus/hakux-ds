@@ -49,17 +49,52 @@ class PreSnapTest {
     assertTrue(db.all { it.buttons and Pad.RT != 0 })
   }
 
+  /* a drag on the page: from (0, 0), pixels, y down; each corner given, the finger's points between them every 10 px */
+  private fun drag(vararg corners: Pair<Float, Float>): List<Pair<Float, Float>> {
+    val pts = arrayListOf(0f to 0f)
+    for ((x, y) in corners) {
+      val (px, py) = pts.last()
+      val n = maxOf(1, (Math.hypot((x - px).toDouble(), (y - py).toDouble()) / 10).toInt())
+      for (k in 1..n) pts += (px + (x - px) * k / n) to (py + (y - py) * k / n)
+    }
+    return pts
+  }
+
   @Test
-  fun aDrawnRouteByItsDirection() {
+  fun aStraightDragByTheSticksDirection() {
     // a receiver on the right: up-left is a slant, right is out; on the left the same drags mirror
-    assertEquals(Route.SLANT, PreSnap.routeFor(-60f, -60f, 1371))
-    assertEquals(Route.OUT, PreSnap.routeFor(80f, 0f, 1371))
-    assertEquals(Route.IN, PreSnap.routeFor(80f, 0f, -1371))
-    assertEquals(Route.GO, PreSnap.routeFor(5f, -90f, -822))
-    assertEquals(Route.STOP, PreSnap.routeFor(0f, 60f, 457))
-    assertEquals(Route.CORNER, PreSnap.routeFor(-60f, -60f, -1371))
-    assertEquals(Route.SPEED_OUT, PreSnap.routeFor(60f, 60f, 1371))
-    assertEquals(Route.SPEED_UNDER, PreSnap.routeFor(-60f, 60f, 1371))
-    assertEquals("a tap", null, PreSnap.routeFor(5f, 8f, 1371))
+    assertEquals(Route.SLANT, PreSnap.routeFor(drag(-60f to -60f), 1371))
+    assertEquals(Route.OUT, PreSnap.routeFor(drag(80f to 0f), 1371))
+    assertEquals(Route.IN, PreSnap.routeFor(drag(80f to 0f), -1371))
+    assertEquals(Route.GO, PreSnap.routeFor(drag(5f to -90f), -822))
+    assertEquals(Route.STOP, PreSnap.routeFor(drag(0f to 60f), 457))
+    assertEquals(Route.CORNER, PreSnap.routeFor(drag(-60f to -60f), -1371))
+    assertEquals(Route.SPEED_OUT, PreSnap.routeFor(drag(60f to 60f), 1371))
+    assertEquals(Route.SPEED_UNDER, PreSnap.routeFor(drag(-60f to 60f), 1371))
+    assertEquals("a tap", null, PreSnap.routeFor(drag(5f to 8f), 1371))
+    assertEquals("a tap that wobbled back", null, PreSnap.routeFor(drag(20f to -15f, 2f to 3f), 1371))
+  }
+
+  @Test
+  fun aDrawnRouteByItsShapeAsTheCardsDrawIt() {
+    // up the field, then across: an In or an Out (the chord alone, up and across, read these as a Slant or a Corner: device)
+    assertEquals(Route.IN, PreSnap.routeFor(drag(0f to -80f, -80f to -80f), 1371))
+    assertEquals(Route.OUT, PreSnap.routeFor(drag(0f to -80f, 80f to -80f), 1371))
+    // a receiver on the left: in is to the right
+    assertEquals(Route.IN, PreSnap.routeFor(drag(0f to -80f, 80f to -80f), -1371))
+    assertEquals(Route.OUT, PreSnap.routeFor(drag(0f to -80f, -80f to -80f), -1371))
+    // short or long stems, and a long cut, still an In or an Out
+    assertEquals(Route.IN, PreSnap.routeFor(drag(0f to -50f, -110f to -50f), 1371))
+    assertEquals(Route.OUT, PreSnap.routeFor(drag(0f to -120f, 70f to -120f), 1371))
+    // a cut drifting a little upfield is still across
+    assertEquals(Route.IN, PreSnap.routeFor(drag(0f to -80f, -90f to -100f), 1371))
+    // up, then diagonally out: a corner; diagonally in from the start: a slant
+    assertEquals(Route.CORNER, PreSnap.routeFor(drag(0f to -80f, 60f to -140f), 1371))
+    assertEquals(Route.SLANT, PreSnap.routeFor(drag(0f to -15f, -90f to -100f), 1371))
+    // a finger's wobble: an In drawn unevenly
+    val wobbly = listOf(0f to 0f, 3f to -20f, -2f to -45f, 4f to -70f, 0f to -82f, -20f to -86f, -45f to -79f, -70f to -84f, -88f to -80f)
+    assertEquals(Route.IN, PreSnap.routeFor(wobbly, 1371))
+    // the size doesn't count: the same In at a quarter
+    assertEquals(Route.IN, PreSnap.routeFor(drag(0f to -24f, -24f to -24f), 1371))
   }
 }

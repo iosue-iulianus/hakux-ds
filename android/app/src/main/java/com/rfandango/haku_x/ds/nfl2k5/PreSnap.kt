@@ -2,6 +2,7 @@ package com.rfandango.haku_x.ds.nfl2k5
 
 import com.rfandango.haku_x.ds.Pad
 import com.rfandango.haku_x.ds.Pad.Step
+import kotlin.math.abs
 
 /**
  * What the player can do at the line before the snap, each as the game's
@@ -61,17 +62,44 @@ object PreSnap {
   fun passBlock(b: PlayCall.Button): List<Step> = holdThen(Pad.RTHUMB, button(b))
 
   /**
-   * The hot route a drag draws, from a receiver standing at [x] cm: the
-   * drag's direction (pixels, y down) in eight sectors as the game's stick
-   * reads it, "out" away from the middle; null for a tap (shorter than
-   * [min] pixels).
+   * The hot route a drag draws ([drag]: the finger's points, pixels, y
+   * down), from a receiver standing at [x] cm, "out" away from the middle;
+   * null for a tap (never further than [min] pixels from where it began).
+   * Read in the game's stick's eight directions (NFL-16): a straight drag
+   * by its own direction (down a Stop, down and out a Speed Out); a drawn
+   * route, up the field and then a cut, by the cut's (the leg from its
+   * corner, the point furthest off the line from start to finish, to the
+   * finish): across an In or an Out, up and across a Slant or a Corner, as
+   * the game's cards draw them. The chord alone read an In or an Out drawn
+   * so as a Slant or a Corner (device, Nov 29, 2026).
    */
-  fun routeFor(dx: Float, dy: Float, x: Int, min: Float = 30f): Route? {
-    if (Math.hypot(dx.toDouble(), dy.toDouble()) < min) return null
+  fun routeFor(drag: List<Pair<Float, Float>>, x: Int, min: Float = 30f): Route? {
+    if (drag.size < 2) return null
+    val (x0, y0) = drag[0]
+    if (drag.none { (px, py) -> Math.hypot((px - x0).toDouble(), (py - y0).toDouble()) >= min }) return null
+    val (x1, y1) = drag.last()
+    val chord = Math.hypot((x1 - x0).toDouble(), (y1 - y0).toDouble()).toFloat()
+    /* the corner: the point furthest off the chord; a bend under a fifth of the chord is a straight drag */
+    var corner = drag[0]
+    var off = 0f
+    if (chord > 0f) for (p in drag) {
+      val d = abs((x1 - x0) * (y0 - p.second) - (x0 - p.first) * (y1 - y0)) / chord
+      if (d > off) {
+        off = d
+        corner = p
+      }
+    }
+    val cut = Math.hypot((x1 - corner.first).toDouble(), (y1 - corner.second).toDouble()).toFloat()
+    val bent = off >= chord * 0.2f && cut >= chord * 0.2f
+    val (fx, fy) = if (bent) corner else drag[0]
+    return direction(x1 - fx, y1 - fy, x)
+  }
+
+  /** A direction on the page (pixels, y down) in the stick's eight, as the route the game gives it. */
+  private fun direction(dx: Float, dy: Float, x: Int): Route {
     val out = if (x >= 0) dx else -dx
     val a = Math.toDegrees(Math.atan2((-dy).toDouble(), out.toDouble())) /* 0 out, 90 up */
-    val sector = Math.floorMod(Math.round(a / 45.0).toInt(), 8)
-    return when (sector) {
+    return when (Math.floorMod(Math.round(a / 45.0).toInt(), 8)) {
       0 -> Route.OUT
       1 -> Route.CORNER
       2 -> Route.GO

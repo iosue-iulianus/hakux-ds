@@ -574,7 +574,7 @@ private class PageView(
         val b = dragFrom
         val d = playPage.drag
         if (b != null && d != null && atLine != null && a == MotionEvent.ACTION_UP) {
-          val route = PreSnap.routeFor(e.x - d[0].first, e.y - d[0].second, playPage.receiverX(atLine, b))
+          val route = PreSnap.routeFor(d + (e.x to e.y), playPage.receiverX(atLine, b))
           if (route != null) {
             val ok = Pad.press(*PreSnap.hotRoute(b, playPage.receiverX(atLine, b), route).toTypedArray())
             DsLog.i("line: hot route ${route.label} for $b: ${if (ok) "queued" else "queue full"}")
