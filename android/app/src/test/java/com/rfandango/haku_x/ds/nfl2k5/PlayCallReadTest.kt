@@ -140,6 +140,45 @@ class PlayCallReadTest {
   }
 
   @Test
+  fun theHotRoutesTheGameHoldsAtTheLine() {
+    // NFL-16, read back: each player's struct (the word 0x1C below his place in the on-field array) +0x41C points at
+    // the (code, chain) entry he runs: the play's own, or the game's hot-route table (0x50A150 + 8 r)
+    val ram = GuestRam()
+    ram.u32(0xA8BE00, 0)
+    ram.u32(0xB65C20, 2)
+    val calls = 0xAABCD0
+    ram.u32(calls + 0x18, formation(ram, book + 0x134, "I Pro"))
+    val call = play(ram, records, "90 Double Out", run = false)
+    ram.u32(calls + 0x1C, call)
+    val roster = 0x00B30000
+    for (k in 0 until 11) {
+      ram.u32(0xB3F62C - 0x50 * k, rosterRecord(ram, roster + 0x54 * k, "P$k", k, if (k == 0) 0 else 3))
+      val struct = 0x00BF1A60 + 0x590 * k
+      ram.u32(0xB3F62C - 0x50 * k - 0x1C, struct)
+      ram.u32(struct + 0x41C, call + 8 + 8 * k)
+    }
+    assertEquals(emptyMap<Int, PlayCall.Hot>(), PlayCall.readLine(ram.memory(), 0)!!.hot)
+    // B (place 7) given Go: the table's entry 7, its chain a start and one 75 ft leg up
+    val go = 0x00AABBF8
+    ram.u32(0x50A150 + 8 * 7, 0x11012).u32(0x50A150 + 8 * 7 + 4, go)
+    ram.u8(go, 0x01).u8(go + 1, 0x08).u32(go + 4, 0x80400301.toInt())
+    ram.u8(go + 8, 0x12).u8(go + 9, 0x0E).u32(go + 12, 0x8BF00010.toInt())
+    ram.u32(0x00BF1A60 + 0x590 * 7 + 0x41C, 0x50A150 + 8 * 7)
+    // and Y (place 6) a pass block: entry 8
+    ram.u32(0x50A150 + 8 * 8, 0x14012).u32(0x50A150 + 8 * 8 + 4, 0x00AABC08)
+    ram.u8(0x00AABC08, 0x11).u8(0x00AABC09, 0x0E)
+    ram.u32(0x00BF1A60 + 0x590 * 6 + 0x41C, 0x50A150 + 8 * 8)
+    val hot = PlayCall.readLine(ram.memory(), 0)!!.hot
+    assertEquals(setOf(6, 7), hot.keys)
+    assertEquals(PreSnap.Route.GO, hot.getValue(7).route)
+    assertEquals(listOf(PlayArt.Node(0x12, 0x0E, 0x8BF00010.toInt())), hot.getValue(7).legs)
+    assertTrue(hot.getValue(6).block)
+    // an entry past the table's pass block (the defense's) is no hot route
+    ram.u32(0x00BF1A60 + 0x590 * 6 + 0x41C, 0x50A150 + 8 * 9)
+    assertEquals(setOf(7), PlayCall.readLine(ram.memory(), 0)!!.hot.keys)
+  }
+
+  @Test
   fun aFormationAlone() {
     val rec = book + 0x134
     val ram = guest(screen = 0, items = listOf(rec))

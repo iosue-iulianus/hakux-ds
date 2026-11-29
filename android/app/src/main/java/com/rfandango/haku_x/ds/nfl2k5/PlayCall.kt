@@ -274,7 +274,57 @@ object PlayCall {
     val direction: Int = -1,
     val ballX: Float? = null,
     val field: EndZones.Field? = null,
+    /** the hot routes and pass blocks the game holds for the offense's receivers, by place (NFL-16) */
+    val hot: Map<Int, Hot> = emptyMap(),
   )
+
+  /**
+   * A hot route or pass block the game holds for a receiver at the line:
+   * [kind] its entry in the game's table (0x50A150 + 8 kind), [legs] its
+   * route's legs (op 0x12) as the game will run them.
+   */
+  data class Hot(val kind: Int, val legs: List<PlayArt.Node>) {
+    /** the route it is (the stick's eight), or null for a pass block */
+    val route: PreSnap.Route? get() = HOT_ROUTES.getOrNull(kind)
+    val block: Boolean get() = kind == PASS_BLOCK
+  }
+
+  /*
+   * The game's hot routes (found on the PC, Nov 29, 2026): a table of
+   * (code, chain) entries in the play records' own format at HOT_TABLE,
+   * one each for Speed Under, Speed Out, In, Out, Slant, Quick Corner, Stop
+   * and Go, then the pass block (its stick map at 0xAABC94: up Go, up-in
+   * Slant, in In, down-in Speed Under, down Stop, down-out Speed Out, out
+   * Out, up-out Quick Corner). Go on the PC (`hot-pass-after`); the rest
+   * from the table: unverified until the Duo. A player runs the entry his
+   * player struct's +0x41C points at; the struct's pointer is the word 0x1C
+   * below his place in the on-field array.
+   */
+  private const val HOT_TABLE = 0x50A150
+  private const val PASS_BLOCK = 8
+  private val HOT_ROUTES = listOf(
+    PreSnap.Route.SPEED_UNDER, PreSnap.Route.SPEED_OUT, PreSnap.Route.IN, PreSnap.Route.OUT,
+    PreSnap.Route.SLANT, PreSnap.Route.CORNER, PreSnap.Route.STOP, PreSnap.Route.GO,
+  )
+  private const val PLAYER_STRUCT = 0x1C
+  private const val ASSIGNMENT = 0x41C
+
+  /** The offense's hot routes and pass blocks the game holds now, by place. */
+  private fun hotRoutes(m: GameMemory): Map<Int, Hot> {
+    val base = onField(m, defense = false) ?: return emptyMap()
+    val out = LinkedHashMap<Int, Hot>()
+    for (k in 0 until 11) {
+      val at = base - ONFIELD_STEP * k - PLAYER_STRUCT
+      if (m.phys(at) < 0) continue
+      val struct = m.u32(at)
+      if (struct == 0 || m.phys(struct + ASSIGNMENT) < 0) continue
+      val entry = m.u32(struct + ASSIGNMENT) - HOT_TABLE
+      if (entry < 0 || entry % 8 != 0 || entry / 8 > PASS_BLOCK) continue
+      if (m.phys(HOT_TABLE + entry + 4) < 0) continue
+      out[k] = Hot(entry / 8, chain(m, m.u32(HOT_TABLE + entry + 4)).filter { it.op == 0x12 })
+    }
+    return out
+  }
 
   /** Team [team]'s call at the line, or null (not at the line, paused, or not NFL 2K5's memory). */
   fun readLine(m: GameMemory, team: Int): Line? = try {
@@ -321,6 +371,7 @@ object PlayCall {
       ballX = ballAcross(m),
       direction = direction(m),
       field = field(m),
+      hot = if (defense) emptyMap() else hotRoutes(m),
     )
   }
 
@@ -341,13 +392,15 @@ object PlayCall {
     val b = ByteArray(FORMATION)
     if (!m.read(record, b)) return null
     val defense = formationSpots(b)?.all { it.y >= 0 } ?: return null
-    for (base in ONFIELD) {
-      if (m.phys(base) < 0 || m.phys(base - ONFIELD_STEP * 10) < 0) continue
-      val qb = m.u32(base)
-      if (qb == 0 || m.phys(qb + 0x35) < 0) continue
-      if ((m.u8(qb + 0x35) == 0) == !defense) return (0 until 11).map { player(m, m.u32(base - ONFIELD_STEP * it)) }
-    }
-    return null
+    val base = onField(m, defense) ?: return null
+    return (0 until 11).map { player(m, m.u32(base - ONFIELD_STEP * it)) }
+  }
+
+  /** The on-field array of the offense (its place 0 a quarterback) or the defense, or null. */
+  private fun onField(m: GameMemory, defense: Boolean): Int? = ONFIELD.firstOrNull { base ->
+    if (m.phys(base) < 0 || m.phys(base - ONFIELD_STEP * 10) < 0) return@firstOrNull false
+    val qb = m.u32(base)
+    qb != 0 && m.phys(qb + 0x35) >= 0 && (m.u8(qb + 0x35) == 0) == !defense
   }
 
   private fun player(m: GameMemory, rec: Int): Player? {
@@ -363,21 +416,22 @@ object PlayCall {
    */
   private fun play(m: GameMemory, rec: Int): PlayArt.Play? {
     if (rec == 0 || m.phys(rec) < 0) return null
-    val chains = (0 until 11).map { k ->
-      val p = m.u32(rec + 12 + 8 * k)
-      val nodes = ArrayList<PlayArt.Node>()
-      if (p != 0 && m.phys(p) >= 0) {
-        for (i in 0 until MAX_NODES) {
-          val a = p + 8 * i
-          if (m.phys(a) < 0) break
-          val flags = m.u8(a + 1)
-          nodes += PlayArt.Node(m.u8(a), flags, m.u32(a + 4))
-          if (flags and 2 != 0) break
-        }
-      }
-      nodes
-    }
+    val chains = (0 until 11).map { k -> chain(m, m.u32(rec + 12 + 8 * k)) }
     return PlayArt.Play(name(m, rec) ?: "", m.u32(rec + 4), chains)
+  }
+
+  /** A chain of 8-byte instructions from [p], to the one with bit 1 of its flags set (at most [MAX_NODES]). */
+  private fun chain(m: GameMemory, p: Int): List<PlayArt.Node> {
+    val nodes = ArrayList<PlayArt.Node>()
+    if (p == 0 || m.phys(p) < 0) return nodes
+    for (i in 0 until MAX_NODES) {
+      val a = p + 8 * i
+      if (m.phys(a) < 0) break
+      val flags = m.u8(a + 1)
+      nodes += PlayArt.Node(m.u8(a), flags, m.u32(a + 4))
+      if (flags and 2 != 0) break
+    }
+    return nodes
   }
 
   private const val MAX_NODES = 40
