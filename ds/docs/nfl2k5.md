@@ -129,7 +129,7 @@ clock in memory, so it never shows them).
   stats (the game's Gamecast Team Stats: first downs, total, passing and
   rushing yards, third downs made of tried, penalties and their yards).
   Under Gamecast and Replay the same page (the game draws its own there).
-  Two keys: **SETTINGS** (NFL-24) and **RESUME**.
+  Two keys: **DS SETTINGS** (NFL-24) and **RESUME**.
 - **NFL-21** RESUME presses the game's own buttons, never a memory write
   (`Resume`, tested in `ResumeTest`): B (at Start's menu it resumes, in
   Gamecast or Options it backs out), then Start (it closes a replay, or
@@ -154,8 +154,8 @@ clock in memory, so it never shows them).
   0, is 2K5Remade's, `unverified`). Replays are not
   built yet: nothing found tells one apart (#14).
 
-- **NFL-24** Settings: SETTINGS on the pause page opens the page's own
-  settings (`PageSettings`, tested in `PageSettingsTest`), one row a
+- **NFL-24** Settings: DS SETTINGS on the pause page opens the page's
+  own settings (titled DS SETTINGS, the second screen's, not the game's) (`PageSettings`, tested in `PageSettingsTest`), one row a
   setting with its choices as keys, the one in effect in gold, and BACK
   to the pause page; a choice holds at once and is kept for the next game
   (the app's own preferences). The game resuming closes it. The first

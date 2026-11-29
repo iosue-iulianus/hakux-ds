@@ -96,7 +96,7 @@ class MatchPage {
   fun drawSettings(c: Canvas, settings: PageSettings) {
     val l = settingsLayout()
     c.drawColor(colours.page)
-    band(c, l.title.bottom, "SETTINGS")
+    band(c, l.title.bottom, "DS SETTINGS")
     PageSettings.all.zip(l.rows).forEach { (s, row) ->
       val b = row.label
       fill.color = colours.band
@@ -142,8 +142,10 @@ class MatchPage {
     if (!pregame) stats(c, m, l.stats)
 
     if (l.keys.size == 2) {
-      key(c, l.keys[0], Key.SETTINGS, "SETTINGS")
-      key(c, l.keys[1], Key.RESUME, "RESUME")
+      /* both lettered alike: the size the longer fits */
+      val k = minOf(1.9f, 1.9f * (l.keys[0].width - 30f) / width("DS SETTINGS", 1.9f))
+      key(c, l.keys[0], Key.SETTINGS, "DS SETTINGS", scale = k)
+      key(c, l.keys[1], Key.RESUME, "RESUME", scale = k)
     }
   }
 
