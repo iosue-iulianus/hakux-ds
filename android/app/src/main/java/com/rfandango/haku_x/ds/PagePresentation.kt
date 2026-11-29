@@ -18,11 +18,13 @@ import android.view.View
 import android.view.WindowManager
 import com.rfandango.haku_x.NativeCoreActivity
 import com.rfandango.haku_x.ds.nfl2k5.GameArt
+import com.rfandango.haku_x.ds.nfl2k5.Colours
 import com.rfandango.haku_x.ds.nfl2k5.Lighting
 import com.rfandango.haku_x.ds.nfl2k5.Match
 import com.rfandango.haku_x.ds.nfl2k5.MatchPage
 import com.rfandango.haku_x.ds.nfl2k5.PICK
 import com.rfandango.haku_x.ds.nfl2k5.PageFlow
+import com.rfandango.haku_x.ds.nfl2k5.PageSettings
 import com.rfandango.haku_x.ds.nfl2k5.PlayCall
 import com.rfandango.haku_x.ds.nfl2k5.PlayCallPage
 import com.rfandango.haku_x.ds.nfl2k5.PreSnap
@@ -358,6 +360,7 @@ class PagePresentation(context: Context, display: Display) : Presentation(contex
 private const val PANEL_POLL = 33L /* ms */
 private const val EXPECT = 1500L /* ms the page waits for the game's art before drawing its own */
 private const val PANEL_STALE = 500L /* ms without a new panel: the page's own cards again */
+private const val SETTINGS_PREFS = "hakux_ds_page" /* the page's own settings (NFL-24) */
 
 /**
  * The page itself: drawn only when something on it changes, never every
@@ -388,10 +391,40 @@ private class PageView(
     set(v) {
       if (v != field) {
         field = v
+        if (!v) settingsOpen = false /* the game ran on: the settings close with the pause */
         invalidate()
       }
     }
   private val matchPage = MatchPage()
+
+  /* the page's own settings (NFL-24), kept in the app's own preferences; open over the pause page */
+  private val prefs = context.getSharedPreferences(SETTINGS_PREFS, Context.MODE_PRIVATE)
+  private val settings = PageSettings().apply { load { k -> prefs.getString(k, null) } }
+  private var settingsOpen = false
+
+  private fun applySettings() {
+    val c = Colours.of(settings.scheme)
+    matchPage.colours = c
+    playPage.stripColours = c
+  }
+
+  /** A tap on the pause page or its settings: the key's action. */
+  private fun pauseKey(key: String) {
+    when (key) {
+      MatchPage.Key.RESUME -> onResume()
+      MatchPage.Key.SETTINGS -> settingsOpen = true
+      MatchPage.Key.BACK -> settingsOpen = false
+      else -> {
+        val (k, i) = key.split(':').let { it[0] to it[1].toInt() }
+        val s = PageSettings.all.first { it.key == k }
+        if (settings.choose(s, i)) {
+          prefs.edit().apply { settings.save { a, b -> putString(a, b) } }.apply()
+          applySettings()
+          DsLog.i("settings: ${s.label} ${s.choices[i]}")
+        }
+      }
+    }
+  }
   /* what was drawn last: a tap goes by it */
   private var drawn: PageFlow.Show? = null
 
@@ -442,6 +475,10 @@ private class PageView(
       }
     }
   private val playPage = PlayCallPage(context)
+
+  init {
+    applySettings() /* after playPage: the strip takes the scheme too */
+  }
 
   /** The game's lighting on the turf (channel scales); true if it changed. */
   fun turfTint(k: FloatArray): Boolean {
@@ -544,7 +581,8 @@ private class PageView(
       is PageFlow.Show.Line -> return if (!show.held && audibles) playPage.draw(canvas, playPage.audibleState(show.line))
         else playPage.drawLine(canvas, show.line)
       PageFlow.Show.Black -> return canvas.drawColor(Color.BLACK) /* the owner: plain black between screens */
-      is PageFlow.Show.Pause -> return matchPage.draw(canvas, show.match, matchPage.title(null, show.match), resume = true)
+      is PageFlow.Show.Pause -> return if (settingsOpen) matchPage.drawSettings(canvas, settings)
+        else matchPage.draw(canvas, show.match, matchPage.title(null, show.match), resume = true)
       is PageFlow.Show.Breaks -> return matchPage.draw(canvas, show.match, matchPage.title(show.kind, show.match), resume = false)
       PageFlow.Show.Test -> {}
     }
@@ -576,15 +614,15 @@ private class PageView(
     }
     val call = playCall
     val atLine = line
-    /* the pause page: its one key, RESUME (NFL-21) */
+    /* the pause page: SETTINGS and RESUME (NFL-21); the settings page over it: its choices and BACK (NFL-24) */
     if (drawn is PageFlow.Show.Pause) {
-      val key = matchPage.resumeKey()
       when (a) {
-        MotionEvent.ACTION_DOWN -> if (key != null && key.contains(e.x, e.y)) {
-          matchPage.pressed = true
-          onResume()
+        MotionEvent.ACTION_DOWN -> {
+          val key = if (settingsOpen) matchPage.hitSettings(e.x, e.y) else matchPage.hitPause(e.x, e.y)
+          matchPage.pressed = key
+          key?.let { pauseKey(it) }
         }
-        MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> matchPage.pressed = false
+        MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> matchPage.pressed = null
       }
       invalidate()
       return true

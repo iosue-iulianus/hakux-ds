@@ -2,6 +2,7 @@ package com.rfandango.haku_x.ds.nfl2k5
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Color
 import com.rfandango.haku_x.ds.nfl2k5.PlayCall.Spot
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -23,9 +24,10 @@ class MatchPageRenderTest {
   private val oak = Match.Side("OAK", 0, 2, Match.Stats(0, 0, 0, 0, 0, 6, 18))
   private val match = Match(1, 168.47f, 4, ne, oak, 1, 1, 10, false, "OAK 19")
 
-  private fun page(m: Match, kind: PageFlow.Break?, resume: Boolean): Bitmap {
+  private fun page(m: Match, kind: PageFlow.Break?, resume: Boolean, scheme: PageSettings.Scheme = PageSettings.Scheme.BLACK): Bitmap {
     PageRender.gameArt()
     val p = MatchPage()
+    p.colours = Colours.of(scheme)
     p.size(PageRender.W, PageRender.H)
     val b = Bitmap.createBitmap(PageRender.W, PageRender.H, Bitmap.Config.ARGB_8888)
     p.draw(Canvas(b), m, p.title(kind, m), resume)
@@ -36,10 +38,32 @@ class MatchPageRenderTest {
   fun thePausePage() {
     val b = page(match, null, resume = true)
     PageRender.save(b, PageRender.out().resolve("match-pause.png"))
-    /* the key drawn where a tap finds it */
+    PageRender.save(page(match, null, resume = true, scheme = PageSettings.Scheme.NAVY), PageRender.out().resolve("match-pause-navy.png"))
+    /* each key drawn where a tap finds it (the Black scheme's ground is black) */
     val p = MatchPage().apply { size(PageRender.W, PageRender.H) }
-    val k = p.resumeKey()!!
-    assertNotEquals(PAGE_COLOUR, b.getPixel(k.left.toInt() + 10, k.centerY().toInt()))
+    val keys = PageLayout.match(PageRender.W.toFloat(), PageRender.H.toFloat(), key = true).keys
+    assertEquals(MatchPage.Key.SETTINGS, p.hitPause(keys[0].centerX, keys[0].centerY))
+    assertEquals(MatchPage.Key.RESUME, p.hitPause(keys[1].centerX, keys[1].centerY))
+    assertEquals(null, p.hitPause(5f, 5f))
+    for (k in keys) assertNotEquals(Color.BLACK, b.getPixel(k.left.toInt() + 10, k.centerY.toInt()))
+  }
+
+  @Test
+  fun theSettingsPage() {
+    PageRender.gameArt()
+    val p = MatchPage()
+    p.size(PageRender.W, PageRender.H)
+    val settings = PageSettings()
+    val b = Bitmap.createBitmap(PageRender.W, PageRender.H, Bitmap.Config.ARGB_8888)
+    p.drawSettings(Canvas(b), settings)
+    PageRender.save(b, PageRender.out().resolve("match-settings.png"))
+    val l = PageLayout.settings(PageRender.W.toFloat(), PageRender.H.toFloat(), PageSettings.all.map { it.choices.size })
+    val navy = l.rows[0].choices[1]
+    assertEquals(MatchPage.Key.choice(PageSettings.SCHEME, 1), p.hitSettings(navy.centerX, navy.centerY))
+    assertEquals(MatchPage.Key.BACK, p.hitSettings(l.back.centerX, l.back.centerY))
+    /* the choice in effect in gold */
+    val black = l.rows[0].choices[0]
+    assertEquals(Colours.GOLD, b.getPixel(black.left.toInt() + 8, black.top.toInt() + 8))
   }
 
   @Test

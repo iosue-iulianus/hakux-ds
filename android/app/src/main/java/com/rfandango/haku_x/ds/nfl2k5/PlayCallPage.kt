@@ -250,6 +250,13 @@ class PlayCallPage(context: Context) {
       field = v
     }
   private val matchPage = MatchPage()
+
+  /** The strip's colours: the page's own scheme (NFL-24). */
+  var stripColours: Colours
+    get() = matchPage.colours
+    set(v) {
+      matchPage.colours = v
+    }
   private val stripH: Float get() = if (match != null) PageLayout.STRIP else 0f
 
   /** The strip over whatever the page drew. */

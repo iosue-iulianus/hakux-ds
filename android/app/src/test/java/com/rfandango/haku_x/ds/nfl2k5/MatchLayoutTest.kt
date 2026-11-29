@@ -1,7 +1,6 @@
 package com.rfandango.haku_x.ds.nfl2k5
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -58,13 +57,15 @@ class MatchLayoutTest {
   @Test
   fun thePausePageTeamsSituationStatsAndResume() {
     val l = PageLayout.match(w, h, key = true)
-    val key = l.key!!
-    apart(listOf(l.title) + l.teams + listOf(l.situation, l.stats, key))
+    assertEquals(2, l.keys.size) /* SETTINGS, RESUME */
+    apart(listOf(l.title) + l.teams + listOf(l.situation, l.stats) + l.keys)
+    assertTrue(l.keys[0].right < l.keys[1].left)
+    assertEquals(w / 2f, (l.keys[0].left + l.keys[1].right) / 2f, 0.01f)
+    val key = l.keys[1]
     /* away left, home right, the same size */
     assertTrue(l.teams[0].right < l.teams[1].left)
     assertEquals(l.teams[0].width, l.teams[1].width, 0.01f)
-    /* RESUME centred along the bottom, big enough for a thumb */
-    assertEquals(w / 2f, key.centerX, 0.01f)
+    /* the keys along the bottom, big enough for a thumb */
     assertTrue(key.height >= 120f && key.width >= 300f)
     /* room for six stats rows */
     assertTrue(l.stats.height / 6f >= 45f)
@@ -73,7 +74,20 @@ class MatchLayoutTest {
   @Test
   fun aBreakPageHasNoKey() {
     val l = PageLayout.match(w, h, key = false)
-    assertNull(l.key)
+    assertTrue(l.keys.isEmpty())
     assertTrue(l.stats.bottom > PageLayout.match(w, h, key = true).stats.bottom)
+  }
+
+  @Test
+  fun theSettingsPageRowsAndBack() {
+    for (choices in listOf(listOf(2), listOf(2, 3, 4), List(6) { 3 })) {
+      val l = PageLayout.settings(w, h, choices)
+      assertEquals(choices.size, l.rows.size)
+      l.rows.zip(choices).forEach { (r, n) ->
+        assertEquals(n, r.choices.size)
+        assertTrue(r.choices.all { it.height >= 60f && it.width >= 120f })
+      }
+      apart(listOf(l.title, l.back) + l.rows.flatMap { listOf(it.label) + it.choices })
+    }
   }
 }

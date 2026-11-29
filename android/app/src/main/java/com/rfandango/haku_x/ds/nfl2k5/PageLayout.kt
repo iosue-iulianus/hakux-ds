@@ -99,16 +99,20 @@ object PageLayout {
    * The pause page and the break pages (NFL-20, NFL-23): the title band; the
    * two teams side by side (away left, home right, as the game's "AWAY @
    * HOME"); the situation (quarter, clock, down and spot) in a band; the team
-   * stats' table filling the rest; [key]: RESUME, one key in the middle of the
-   * keys' row.
+   * stats' table filling the rest; [keys] (the pause page's): SETTINGS and
+   * RESUME side by side in the middle of the keys' row, none on a break page.
    */
-  data class MatchLayout(val title: Box, val teams: List<Box>, val situation: Box, val stats: Box, val key: Box?)
+  data class MatchLayout(val title: Box, val teams: List<Box>, val situation: Box, val stats: Box, val keys: List<Box>)
 
   fun match(w: Float, h: Float, key: Boolean): MatchLayout {
     val title = Box(0f, 0f, w, h * TITLE)
     val keysBottom = h - GAP
     val keysTop = keysBottom - h * KEYS * 0.7f
-    val keyBox = if (key) Box(w / 3f, keysTop, w * 2f / 3f, keysBottom) else null
+    val kw = w * 0.3f
+    val keyBoxes = if (key) listOf(
+      Box(w / 2f - GAP - kw, keysTop, w / 2f - GAP, keysBottom),
+      Box(w / 2f + GAP, keysTop, w / 2f + GAP + kw, keysBottom),
+    ) else emptyList()
     val bottom = if (key) keysTop - GAP else h - GAP
     val top = title.bottom + EDGE + GAP
     val teamsH = h * 0.17f
@@ -117,8 +121,37 @@ object PageLayout {
     val teams = listOf(Box(GAP, top, GAP + half, top + teamsH), Box(w - GAP - half, top, w - GAP, top + teamsH))
     val situation = Box(GAP, top + teamsH + GAP, w - GAP, top + teamsH + GAP + h * 0.075f)
     val stats = Box(GAP, situation.bottom + GAP, w - GAP, bottom)
-    return MatchLayout(title, teams, situation, stats, keyBox)
+    return MatchLayout(title, teams, situation, stats, keyBoxes)
   }
+
+  /** A settings row: the setting's name at the left, its choices as keys across the rest. */
+  data class SettingRow(val label: Box, val choices: List<Box>)
+
+  /** The settings page (NFL-24): the title band, a row a setting ([choices] each one's count), BACK along the bottom. */
+  data class SettingsLayout(val title: Box, val rows: List<SettingRow>, val back: Box)
+
+  fun settings(w: Float, h: Float, choices: List<Int>): SettingsLayout {
+    val title = Box(0f, 0f, w, h * TITLE)
+    val keysBottom = h - GAP
+    val keysTop = keysBottom - h * KEYS * 0.7f
+    val back = Box(w / 2f - w * 0.15f, keysTop, w / 2f + w * 0.15f, keysBottom)
+    val top = title.bottom + EDGE + GAP * 2f
+    val rowH = minOf(SETTING_ROW, (keysTop - GAP - top) / maxOf(1, choices.size) - GAP)
+    val split = GAP + (w - 2f * GAP) * 0.38f
+    val rows = choices.mapIndexed { i, n ->
+      val t = top + i * (rowH + GAP)
+      val label = Box(GAP, t, split - GAP / 2f, t + rowH)
+      val cw = (w - GAP - split - GAP / 2f - GAP * (n - 1)) / n
+      SettingRow(label, (0 until n).map { k ->
+        val l = split + GAP / 2f + k * (cw + GAP)
+        Box(l, t, l + cw, t + rowH)
+      })
+    }
+    return SettingsLayout(title, rows, back)
+  }
+
+  /** A settings row's height, at most. */
+  const val SETTING_ROW = 130f
 
   /** The gap between the teams on the pause page, for the @. */
   const val AT = 70f
