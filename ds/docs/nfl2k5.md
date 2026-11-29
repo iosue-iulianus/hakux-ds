@@ -112,6 +112,44 @@ version 1 (the USA `default.xbe`); other releases show the test page.
   under the title (the game's OFFENSE CHOSE box, which the split takes
   off the top screen): its name and its TE, RB and WR counts, in gold.
 
+## In a game: the score, the pause and the breaks
+
+Only in a game (Quick Game so far; Practice keeps a last game's score and
+clock in memory, so it never shows them).
+
+- **NFL-20** The pause page: while the game is paused (Start's menu and
+  the screens under it: Gamecast, Replay, Options) the page shows the
+  match instead of black (`MatchPage`, read by `Match`, tested in
+  `MatchReadTest` and `MatchPageRenderTest`): both teams' codes (from
+  their playbooks' names, read at run time), their scores, their
+  timeouts left (a pip each) and the team with the ball marked; the
+  quarter and the clock; the down and distance and the ball's spot, as
+  the game's scorebug words them ("1st & 10", "OAK 19": yards rounded
+  up, "& Goal" when the line to gain is the goal line); and the team
+  stats (the game's Gamecast Team Stats: first downs, total, passing and
+  rushing yards, third downs made of tried, penalties and their yards).
+  Under Gamecast and Replay the same page (the game draws its own there).
+  One key: **RESUME**.
+- **NFL-21** RESUME presses the game's own buttons, never a memory write
+  (`Resume`, tested in `ResumeTest`): B (at Start's menu it resumes, in
+  Gamecast or Options it backs out), then Start (it closes a replay, or
+  resumes from the menu), in turn, about 0.7 s apart, until the game runs
+  again, six presses at most (device, Nov 29, 2026: each button's effect
+  on each screen).
+- **NFL-22** The score strip: on the play-call and line pages, in a game,
+  a strip across the top: the teams' codes and scores (the team with the
+  ball marked), the quarter and clock, the down and distance and the
+  ball's spot. The cards keep their size: the keys give up the room (the
+  line page's title band).
+- **NFL-23** The breaks, in place of black once the last page's hold has
+  run out, never while the ball is live: the **pregame** (period 0: the
+  matchup, AWAY @ HOME, no stats) and a **quarter's end** (the clock at 0:
+  END OF 1ST QUARTER, HALFTIME, END OF 3RD QUARTER, FINAL, END OF
+  REGULATION when tied, END OF OVERTIME), each the pause page's summary
+  with no keys. Both tells are `unverified` on the device (no capture at
+  either yet). Replays are not built yet: nothing found tells one apart
+  (#14).
+
 ## Not yet
 
 What isn't built yet is the fork's open issues (`gh issue list -R
