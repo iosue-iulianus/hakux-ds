@@ -65,7 +65,7 @@ class SequencePlaybackTest {
       if (seen.line != null) lastLine = seen.line
       val times = listOf(f.ms) + (tape.getOrNull(i + 1)?.ms?.takeIf { it - f.ms > PageFlow.HOLD + 20 }?.let { listOf(f.ms + PageFlow.HOLD + 20) } ?: emptyList())
       for (t in times) {
-        val s = flow.show(seen.call, seen.line, nfl2k5 = true, now = t)
+        val s = flow.show(seen.call, seen.line, nfl2k5 = true, now = t, match = seen.match, paused = seen.paused)
         shows += f to s
         val live = (s is PageFlow.Show.Call && !s.held) || (s is PageFlow.Show.Line && !s.held)
         if (live) goneAt = -1L else if (goneAt < 0) goneAt = t
@@ -234,6 +234,8 @@ class SequencePlaybackTest {
           is PageFlow.Show.Line -> (if (s.held) "held " else "") + "line(${if (s.line.defense) "defense" else "offense"} ${s.line.call})"
           PageFlow.Show.Black -> "black"
           PageFlow.Show.Test -> "TEST"
+          is PageFlow.Show.Pause -> "pause(${s.match.quarter} ${s.match.clockText})"
+          is PageFlow.Show.Breaks -> "break(${s.kind})"
         }
       })
       p.problems

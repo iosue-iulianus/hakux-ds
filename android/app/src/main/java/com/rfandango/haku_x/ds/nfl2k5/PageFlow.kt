@@ -11,20 +11,29 @@ import com.rfandango.haku_x.ds.GameMemory
  * - The side at the line: the one the player last called for, told by the
  *   called formation's spots (a defense's all at or past the line); the
  *   caller's team index alone showed the offense's page on defense.
- * - Between screens (the play call to the line, the line to the snap, a
- *   pause) neither is up for a few frames: the last page is held [hold] ms,
- *   then plain black (the owner). The test page never shows while NFL 2K5
- *   runs.
+ * - Between screens (the play call to the line, the line to the snap) neither
+ *   is up for a few frames: the last page is held [hold] ms, then plain black
+ *   (the owner). The test page never shows while NFL 2K5 runs.
+ * - In a game ([Match]): paused, the pause page at once (NFL-20); once the
+ *   hold has run out, the pregame and a quarter's end show their break page
+ *   (NFL-23) instead of black. The play itself stays black.
  */
 class PageFlow(private val hold: Long = HOLD) {
   /** What the game shows now: its play-call screen, or the call at the line on the side followed. */
-  data class Seen(val call: PlayCall.State?, val line: PlayCall.Line?)
+  data class Seen(val call: PlayCall.State?, val line: PlayCall.Line?, val match: Match? = null, val paused: Boolean = false)
+
+  /** What a break page is for (NFL-23). */
+  enum class Break { PREGAME, PERIOD_END }
 
   sealed interface Show {
     /** a play-call screen; [held]: gone, kept on the page meanwhile */
     data class Call(val state: PlayCall.State, val held: Boolean) : Show
     data class Line(val line: PlayCall.Line, val held: Boolean) : Show
     object Black : Show
+    /** the game paused in a game: its summary and RESUME (NFL-20) */
+    data class Pause(val match: Match) : Show
+    /** a break in a game: its summary, no keys (NFL-23) */
+    data class Breaks(val match: Match, val kind: Break) : Show
     /** the test page (another game, or NFL 2K5 not yet recognised) */
     object Test : Show
   }
@@ -43,7 +52,7 @@ class PageFlow(private val hold: Long = HOLD) {
     }
     val line = if (s != null) null else
       (0..1).mapNotNull { PlayCall.readLine(m, it) }.firstOrNull { it.defense == lastDefense } ?: PlayCall.readLine(m, lastTeam)
-    return Seen(s, line)
+    return Seen(s, line, Match.read(m), PlayCall.paused(m))
   }
 
   private var heldCall: PlayCall.State? = null
@@ -54,9 +63,16 @@ class PageFlow(private val hold: Long = HOLD) {
   var holdBegan = false
     private set
 
-  /** What to draw at [now] (ms, any steady clock). */
-  fun show(call: PlayCall.State?, line: PlayCall.Line?, nfl2k5: Boolean, now: Long): Show {
+  /** What to draw at [now] (ms, any steady clock); [match] and [paused] as [watch] read them. */
+  fun show(call: PlayCall.State?, line: PlayCall.Line?, nfl2k5: Boolean, now: Long, match: Match? = null, paused: Boolean = false): Show {
     holdBegan = false
+    if (paused && match != null && nfl2k5) {
+      /* the pause is no screen change: no hold before it, none after (the next screen comes up afresh) */
+      heldCall = null
+      heldLine = null
+      heldSince = -1L
+      return Show.Pause(match)
+    }
     if (call != null) {
       heldCall = call
       heldLine = null
@@ -79,11 +95,19 @@ class PageFlow(private val hold: Long = HOLD) {
     return when {
       now - heldSince <= hold && c != null -> Show.Call(c, held = true)
       now - heldSince <= hold && l != null -> Show.Line(l, held = true)
-      else -> Show.Black
+      else -> match?.let { m -> breakOf(m)?.let { Show.Breaks(m, it) } } ?: Show.Black
     }
   }
 
   companion object {
+    /** The break a match is in, or null (the play, the huddle: black). */
+    fun breakOf(m: Match?): Break? = when {
+      m == null -> null
+      m.period == 0 -> Break.PREGAME
+      m.periodOver -> Break.PERIOD_END
+      else -> null
+    }
+
     /** ms a page is held once its screen has gone (the next comes within it) */
     const val HOLD = 1000L
 
