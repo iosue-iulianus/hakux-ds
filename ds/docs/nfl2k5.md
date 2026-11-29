@@ -149,8 +149,9 @@ clock in memory, so it never shows them).
   with no keys. A break page stays until a screen comes up, the game
   pauses or the clock moves: the game sets the next period, its clock
   full, while its break show is still on (device, Nov 29, 2026: END OF 1ST
-  QUARTER came up on the Duo with the game's quarter-break show; the
-  pregame's tell, period 0, is 2K5Remade's, `unverified`). Replays are not
+  QUARTER and HALFTIME came up on the Duo with the game's own shows, the
+  halftime page held through the whole show; the pregame's tell, period
+  0, is 2K5Remade's, `unverified`). Replays are not
   built yet: nothing found tells one apart (#14).
 
 - **NFL-24** Settings: SETTINGS on the pause page opens the page's own
