@@ -94,12 +94,19 @@ version 1 (the USA `default.xbe`); other releases show the test page.
   direction, a route drawn up the field and then cut by its cut's (across
   an In or an Out, up and across a Slant or a Corner, as the cards draw
   them; device, Nov 29, 2026: the drag's chord alone read an In or an Out
-  as a Slant or a Corner), drawn in gold
-  with its name (inside the card, clear of the route's line and arrow and
-  the players: `RouteLabel`); the route keys and pass block apply to the
-  one picked. One hot route a play, as the game's: a new one, for any
-  receiver, replaces the one before, whose receiver goes back to his own
-  route (device, Nov 29, 2026: the owner's check, the default controls);
+  as a Slant or a Corner); the route keys and pass block apply to the
+  one picked. **What the game applied, read back** (#8): a receiver's hot
+  route or pass block is the one the game holds for him (read from its
+  memory, `PlayCall.Line.hot`), drawn in gold as the game will run it (its
+  own legs) with its name (inside the card, clear of the route's line and
+  arrow and the players: `RouteLabel`; a pass block named "Pass Block" at
+  him), and the card's art then the page's own, with the receiver's
+  original route left out. A route sent and not yet read back is drawn
+  as asked for at most 1.5 s; if the game hasn't taken it by then it goes
+  and the title says HOT ROUTE NOT TAKEN until the next. One hot route a
+  play, as the game's: a new one, for any receiver, replaces the one
+  before, whose receiver goes back to his own route (device, Nov 29, 2026:
+  the owner's check, the default controls);
   flip the play or its routes; on
   defense the line's, linebackers' and backs' shifts. **Audible** opens the
   three audible plays as cards (each with its own formation, art and key
@@ -141,7 +148,8 @@ ds/tools/check-nfl2k5.sh --disc ISO --update o-ipro-p1           # approve a gol
   formation, items, runs, flipped, favorites, audible, players, keyPlayers,
   spots, receivers as `A=10 B=7 ...` places, personnel, cardFormations,
   ballZ, ballX, direction, stadium; at the line also defense, call,
-  audibles, audibleFormations, keyPlayer); an unknown field fails.
+  audibles, audibleFormations, keyPlayer, hot as `B=Go ...` buttons and
+  routes); an unknown field fails.
   Fractional numbers match within 0.05.
 - **Truth:** every expected value is the game's (read off its picture, or
   the capture's settings), never what the reader happens to say. A field
@@ -248,6 +256,8 @@ self-test. It reads HXSNAP1, HXSNAP2 and the Duo's raw `.bin` dumps.
 | Address / struct | Type | Meaning | Verified |
 |---|---|---|---|
 | `0xAABCD0 + 0xD0 t` | calls in effect | `+0x14` personnel group, `+0x18` formation, `+0x1C` the play (the defense's line call), `+0x20` the defense's coverage | `line-before`, `hot-pass-before` (I Pro / Weak Iso, 4-3 / Base, 2 Hard) |
+| place k's assignment | u32 ptr at (the on-field array's place k, the word `0x1C` below it) `+0x41C` | the (code, chain) entry the player runs: the play's `+8 + 8 k` at the line, or the game's hot-route table `0x50A150 + 8 r` (`.rdata`, the play's format; its chains at `0xAABB50`, 0x18 bytes each) | `line-before`, `hot-pass-before` (all eleven the play's), `hot-pass-after` (place 7, B: r 7 after up + B) |
+| hot-route table | `0x50A150 + 8 r` | r 0 Speed Under, 1 Speed Out, 2 In, 3 Out, 4 Slant, 5 Quick Corner, 6 Stop, 7 Go, 8 pass block (9 on the defense's); the stick's directions map to them at `0xAABC94` (up, up-in, in, down-in, down, down-out, out, up-out, then the block) | r 7 Go `hot-pass-after`; the rest from the table's legs (`PlayArt`'s leg types) and the stick map: `unverified` until the Duo |
 | same `+0x84 + 12 k` | 3 x 12 bytes | the audibles on X, A, B: (play, play again, formation) | `line-before`, `line-aud1`, `line-aud2` (offense 90 Double Out, Weak Iso, 50 X/Z Verticals; defense Blaze Twist 0, 2 Hard, Double Indian 0) |
 | `0xB3F62C`, `0xB3F2BC` | 11 x 0x50-byte objects each, place i at base - 0x50 i | the players on the field, each object's `+0` a roster record; the offense's array is the one whose place 0 is a quarterback | `d-43-line` (all 22 against the 2004 rosters); key players right in `o-ipro-p1`, `o-bunch-p1`, `o-gun-open-p1`, `cowboys-st-p1..3`, `flip-plain`. **Wrong** (the suite's `known`): the arrays are the lineup on the field, not a browsed formation's (`o-split-p1`, `o-gun-trips-p1`: Base Bunch in effect), nor Pair Slot's (`field-a10-plays`, `ytg5-plays`: Richardson 49 for the game's Wilson 40); a flipped play's key receiver is the mirrored one (`flip-flipped`: the game's Glenn 83, the reader's Johnson 19) |
 | roster record, 0x54 bytes | `+0x10`, `+0x14` | first, last name (u32 ptr to UTF-16) | `d-43-line` |
