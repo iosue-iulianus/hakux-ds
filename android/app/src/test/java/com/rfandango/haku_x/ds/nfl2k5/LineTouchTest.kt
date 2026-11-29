@@ -28,7 +28,74 @@ class LineTouchTest {
     spots = iTwins, audibles = listOf("", "", ""), players = null, flipped = false,
   )
 
-  private fun page() = PlayCallPage(RuntimeEnvironment.getApplication()).also { it.size(1280, 960) }
+  /* the clock at 0: a route set here was just sent (drawn as asked for, NFL-16) */
+  private fun page() = PlayCallPage(RuntimeEnvironment.getApplication()).also { it.size(1280, 960); it.clock = { 0L } }
+
+  private val yellow = android.graphics.Color.rgb(0xF5, 0xD5, 0x20)
+
+  /** Yellow pixels within [r] px above and beside [at] on [bmp]. */
+  private fun yellowNear(bmp: android.graphics.Bitmap, at: Pair<Float, Float>, r: Int = 90): Int {
+    var n = 0
+    for (y in (at.second - r).toInt().coerceAtLeast(0)..at.second.toInt() step 2)
+      for (x in (at.first - r).toInt().coerceAtLeast(0)..(at.first + r).toInt().coerceAtMost(1279) step 2) if (bmp.getPixel(x, y) == yellow) n++
+    return n
+  }
+
+  private fun drawn(p: PlayCallPage, l: PlayCall.Line): android.graphics.Bitmap {
+    val bmp = android.graphics.Bitmap.createBitmap(1280, 960, android.graphics.Bitmap.Config.ARGB_8888)
+    p.drawLine(android.graphics.Canvas(bmp), l)
+    return bmp
+  }
+
+  /* a Go route's legs as the game's table holds it: 75 ft straight up */
+  private val goLegs = listOf(PlayArt.Node(0x12, 0x0E, 0x8BF00010.toInt()))
+
+  @Test
+  fun theRouteTheGameHoldsIsDrawnEvenWithNoneSent() {
+    // NFL-16: read back from the game: L's Go, though the page sent nothing
+    val p = page()
+    val l = line().copy(hot = mapOf(8 to PlayCall.Hot(7, goLegs)))
+    assertEquals(PreSnap.Route.GO, l.hot.getValue(8).route)
+    val bmp = drawn(p, l)
+    PageRender.save(bmp, PageRender.out().resolve("line-hot-held.png"))
+    assertTrue(yellowNear(bmp, p.receivers(l).getValue(PlayCall.Button.L)) > 20)
+    assertTrue(yellowNear(drawn(p, line()), p.receivers(line()).getValue(PlayCall.Button.L)) == 0)
+  }
+
+  @Test
+  fun aSentRouteWaitsForTheGameThenIsNotTaken() {
+    // NFL-16: drawn as asked for until the game holds it, at most its wait; then gone, and the title says so
+    var now = 0L
+    val p = page().also { it.clock = { now } }
+    val l = line()
+    p.send(PlayCall.Button.L, PreSnap.Route.OUT)
+    val at = p.receivers(l).getValue(PlayCall.Button.L)
+    assertTrue(yellowNear(drawn(p, l), at) > 20)
+    assertEquals(false, p.notTaken(l))
+    now = 1499L
+    assertEquals(false, p.notTaken(l))
+    now = 1500L
+    assertEquals(true, p.notTaken(l))
+    val bmp = drawn(p, l)
+    PageRender.save(bmp, PageRender.out().resolve("line-hot-not-taken.png"))
+    assertEquals(0, yellowNear(bmp, at))
+    // held by the game (its Out for L, place 8): taken, the game's drawn
+    val held = l.copy(hot = mapOf(8 to PlayCall.Hot(3, listOf(PlayArt.Node(0x12, 0x0C, 0x4FF00000), PlayArt.Node(0x12, 0x0A, 0x4FF00015)))))
+    assertEquals(false, p.notTaken(held))
+    assertTrue(yellowNear(drawn(p, held), at) > 20)
+  }
+
+  @Test
+  fun aPassBlockTheGameHoldsIsNamed() {
+    val p = page()
+    val l = line().copy(hot = mapOf(8 to PlayCall.Hot(8, emptyList())))
+    assertTrue(l.hot.getValue(8).block)
+    assertNull(l.hot.getValue(8).route)
+    val bmp = drawn(p, l)
+    var n = 0
+    for (y in 0 until 960 step 2) for (x in 0 until 1280 step 2) if (bmp.getPixel(x, y) == yellow) n++
+    assertTrue("its name, in yellow", n > 10)
+  }
 
   @Test
   fun aRouteKeyAfterAReceiverIsPickedSendsHisHotRoute() {
