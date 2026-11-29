@@ -70,6 +70,13 @@ find_package(Threads REQUIRED)
 add_executable(test_ds test_ds.c ${REPO_ROOT}/native/ds/ds.c)
 target_link_libraries(test_ds Threads::Threads)
 add_test(NAME test_ds COMMAND test_ds)
+# The heap fix (native/core/vm.c nc_vm_settle) on vm.c itself: the Android
+# system properties stubbed (tests/hle/android), the AHB and the log the test's
+add_executable(test_vm_settle test_vm_settle.c ${REPO_ROOT}/native/core/vm.c)
+target_include_directories(test_vm_settle PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/android)
+target_compile_definitions(test_vm_settle PRIVATE _GNU_SOURCE)
+target_link_libraries(test_vm_settle ${CMAKE_DL_LIBS})
+add_test(NAME test_vm_settle COMMAND test_vm_settle)
 # vk/compat_map.h: the Khronos headers alone (SDL3's copy)
 target_include_directories(test_vkcompat PRIVATE ${NC_DEPS}/SDL3/src/video/khronos)
 target_compile_definitions(test_vkcompat PRIVATE VK_NO_PROTOTYPES)
