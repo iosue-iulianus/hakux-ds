@@ -5,7 +5,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** A hot route's name on the line page's card: inside it, off its route's line and arrow, off the others (issue #4). */
+/** A hot route's name on the line page's card: inside it, off its route's line and arrow and the players (issue #4). */
 class RouteLabelTest {
   private val field = RouteLabel.Box(40f, 120f, 1240f, 560f)
   private val gap = 26f /* the page's: 2.4 line widths of 10.8 px */
@@ -13,14 +13,12 @@ class RouteLabelTest {
   /* routes in page pixels, the receiver at (x, y): up the screen is downfield */
   private fun out(x: Float, y: Float) = listOf(x to y, x to y - 60f, x + 60f to y - 60f)
   private fun go(x: Float, y: Float) = listOf(x to y, x to y - 180f)
-  private fun corner(x: Float, y: Float) = listOf(x to y, x to y - 60f, x + 50f to y - 110f)
-  private fun slant(x: Float, y: Float) = listOf(x to y, x to y - 12f, x - 72f to y - 84f)
 
   private fun inside(b: RouteLabel.Box) =
     b.left >= field.left && b.top >= field.top && b.right <= field.right && b.bottom <= field.bottom
 
   private fun clear(b: RouteLabel.Box, routes: List<List<Pair<Float, Float>>>) =
-    RouteLabel.cost(b, routes, emptyList(), 0f, emptyList(), gap) == 0
+    RouteLabel.cost(b, routes, emptyList(), 0f, gap) == 0
 
   @Test
   fun theOldPlaceSatOnAnOutsArrowTheNewOneIsClear() {
@@ -63,19 +61,6 @@ class RouteLabelTest {
   }
 
   @Test
-  fun twoRoutesEndingCloseNameEachOtherClear() {
-    // a slot's corner and the wideout's slant crossing it: their ends close together
-    val a = corner(560f, 420f)
-    val s = slant(700f, 420f)
-    val routes = listOf(a, s)
-    val first = RouteLabel.place(a, 150f, 20f, field, routes, gap = gap)
-    val second = RouteLabel.place(s, 60f, 20f, field, routes, taken = listOf(first), gap = gap)
-    assertFalse("the names overlap: $first $second", first.overlaps(second))
-    assertTrue(clear(first, routes))
-    assertTrue(clear(second, routes))
-  }
-
-  @Test
   fun aNameKeepsOffThePlayers() {
     val r = go(600f, 400f)
     // a player standing just past the tip: the name goes beside the route instead
@@ -90,7 +75,7 @@ class RouteLabelTest {
     val r = listOf(380f to 520f, 380f to 500f, 245f to 482f)
     val players = listOf(212f to 480f, 378f to 465f, 330f to 435f, 300f to 470f, 245f to 440f, 245f to 525f, 160f to 482f)
     val b = RouteLabel.place(r, 190f, 30f, field, listOf(r), players = players, sprite = 40f, gap = gap)
-    assertEquals("clear of the route and every player: $b", 0, RouteLabel.cost(b, listOf(r), players, 40f, emptyList(), gap))
+    assertEquals("clear of the route and every player: $b", 0, RouteLabel.cost(b, listOf(r), players, 40f, gap))
     assertTrue(inside(b))
   }
 

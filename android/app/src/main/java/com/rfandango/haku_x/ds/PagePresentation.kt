@@ -377,7 +377,7 @@ private class PageView(
       if (PageFlow.lineChanged(field, v)) {
         playPage.selected = null
         playPage.asking = false
-        playPage.hot.clear()
+        playPage.hot = null
         audibles = false
       }
       if (v != field) {
@@ -560,7 +560,7 @@ private class PageView(
             DsLog.i("line: ${t.name}: ${if (ok) "queued" else "queue full"}")
             /* a route key: the route drawn for the receiver picked, as a drag's is */
             val sel = playPage.selected
-            if (ok && t.route != null && sel != null) playPage.hot[sel] = t.route
+            if (ok && t.route != null && sel != null) playPage.hot = PlayCallPage.Hot(sel, t.route)
             if (audibles) audibles = false /* an audible called: back to the line */
           }
         }
@@ -578,7 +578,7 @@ private class PageView(
           if (route != null) {
             val ok = Pad.press(*PreSnap.hotRoute(b, playPage.receiverX(atLine, b), route).toTypedArray())
             DsLog.i("line: hot route ${route.label} for $b: ${if (ok) "queued" else "queue full"}")
-            playPage.hot[b] = route
+            playPage.hot = PlayCallPage.Hot(b, route)
           }
         }
         dragFrom = null

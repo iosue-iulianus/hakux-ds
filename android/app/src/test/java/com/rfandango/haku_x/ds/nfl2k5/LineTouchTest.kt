@@ -84,7 +84,7 @@ class LineTouchTest {
     PageRender.save(b, PageRender.out().resolve("line-hot.png"))
     val p = page()
     p.selected = PlayCall.Button.L
-    p.hot[PlayCall.Button.L] = PreSnap.Route.OUT
+    p.hot = PlayCallPage.Hot(PlayCall.Button.L, PreSnap.Route.OUT)
     val bmp = android.graphics.Bitmap.createBitmap(1280, 960, android.graphics.Bitmap.Config.ARGB_8888)
     p.drawLine(android.graphics.Canvas(bmp), l)
     PageRender.save(bmp, PageRender.out().resolve("line-hot-out.png"))
@@ -101,24 +101,42 @@ class LineTouchTest {
   }
 
   @Test
-  fun everyReceiversHotRouteNamedInsideTheCard() {
-    // the issue #4 case: five routes and their names on one card, to look at and kept inside
+  fun aSecondHotRouteReplacesTheFirstAsTheGames() {
+    // NFL-16: one hot route a play; the receiver before goes back to his own route (device, the owner's check)
     PageRender.gameArt() /* the game's lettering with -Dds.disc, else the page's own */
     val l = line()
     val p = page()
-    p.selected = PlayCall.Button.B
-    p.hot[PlayCall.Button.L] = PreSnap.Route.OUT
-    p.hot[PlayCall.Button.X] = PreSnap.Route.CORNER
-    p.hot[PlayCall.Button.B] = PreSnap.Route.SLANT
-    p.hot[PlayCall.Button.Y] = PreSnap.Route.SPEED_UNDER
-    p.hot[PlayCall.Button.A] = PreSnap.Route.SPEED_OUT
-    val bmp = android.graphics.Bitmap.createBitmap(1280, 960, android.graphics.Bitmap.Config.ARGB_8888)
-    p.drawLine(android.graphics.Canvas(bmp), l)
-    PageRender.save(bmp, PageRender.out().resolve("line-hot-all.png"))
     val field = PageLayout.line(1280f, 960f, rows = 3, cols = 3, keys = 3).card.field
+    val at = p.receivers(l)
     val yellow = android.graphics.Color.rgb(0xF5, 0xD5, 0x20)
+    /* yellow pixels within the reach of a receiver's route (the out runs 5 yards, about 60 px here) */
+    fun near(bmp: android.graphics.Bitmap, b: PlayCall.Button): Int {
+      val (cx, cy) = at.getValue(b)
+      var n = 0
+      for (y in (cy - 90).toInt()..cy.toInt() step 2) for (x in (cx - 90).toInt()..(cx + 90).toInt() step 2) {
+        if (x < field.left || x > field.right || y < field.top || y > field.bottom) continue
+        if (bmp.getPixel(x, y) == yellow) n++
+      }
+      return n
+    }
+    fun draw(name: String): android.graphics.Bitmap {
+      val bmp = android.graphics.Bitmap.createBitmap(1280, 960, android.graphics.Bitmap.Config.ARGB_8888)
+      p.drawLine(android.graphics.Canvas(bmp), l)
+      PageRender.save(bmp, PageRender.out().resolve(name))
+      return bmp
+    }
+    p.hot = PlayCallPage.Hot(PlayCall.Button.L, PreSnap.Route.OUT)
+    val first = draw("line-hot-first.png")
+    assertTrue(near(first, PlayCall.Button.L) > 20)
+    // a second route, for another receiver: the first one's mark goes
+    p.selected = PlayCall.Button.B
+    p.hot = PlayCallPage.Hot(PlayCall.Button.B, PreSnap.Route.SLANT)
+    val second = draw("line-hot-second.png")
+    assertEquals(0, near(second, PlayCall.Button.L))
+    assertTrue(near(second, PlayCall.Button.B) > 20)
+    // and it all inside the card
     var outside = 0
-    for (y in 0 until 960 step 2) for (x in 0 until 1280 step 2) if (bmp.getPixel(x, y) == yellow) {
+    for (y in 0 until 960 step 2) for (x in 0 until 1280 step 2) if (second.getPixel(x, y) == yellow) {
       if (x < field.left - 1 || x > field.right + 1 || y < field.top - 1 || y > field.bottom + 1) outside++
     }
     assertEquals(0, outside)
