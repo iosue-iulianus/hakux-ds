@@ -325,7 +325,15 @@
       "gameShot": "hot-pass-before-game.png",
       "rules": ["NFL-16"],
       "note": "At the line with 90 Double Out called.",
-      "expect": { "read": null, "line0": { "defense": false, "call": "90 Double Out", "keyPlayer": "Johnson 19" } }
+      "expect": { "read": null, "line0": { "defense": false, "call": "90 Double Out", "keyPlayer": "Johnson 19", "hot": "" } }
+    },
+    {
+      "id": "hot-pass-after",
+      "snap": "hot-pass-after.snap",
+      "gameShot": "hot-pass-after-game.png",
+      "rules": ["NFL-16"],
+      "note": "The PC session's right stick + B at the line (FINDINGS, Nov 28: no Hot Route text on the PC, the stick's direction not recorded). B's assignment is the game's hot-route entry 7, its chain one 75 ft leg straight up: Go. The other routes' names are unverified until the Duo.",
+      "expect": { "read": null, "line0": { "defense": false, "call": "90 Double Out", "hot": "B=Go" } }
     }
   ]
 }

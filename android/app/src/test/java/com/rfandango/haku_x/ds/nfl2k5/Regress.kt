@@ -89,6 +89,11 @@ object Regress {
   private fun keyPlayers(plays: List<PlayArt.Play?>?, players: List<PlayCall.Player?>?): List<String?>? =
     plays?.map { p -> p?.let { PlayArt.key(it) }?.let { players?.getOrNull(it) }?.let { "${it.name} ${it.number}" } }
 
+  /** The hot routes and pass blocks the game holds, "B=Go ..." by the receivers' buttons in button order. */
+  private fun hot(l: PlayCall.Line): String = l.hot.entries
+    .map { (place, h) -> l.spots?.getOrNull(place)?.button to (h.route?.label ?: if (h.block) "Pass Block" else "?") }
+    .sortedBy { it.first?.ordinal ?: 99 }.joinToString(" ") { "${it.first ?: "?"}=${it.second}" }
+
   /** Each receiver's button and his place among the eleven, "A=10 B=8 ..." in button order. */
   private fun receivers(spots: List<PlayCall.Spot>?): String? = spots?.withIndex()
     ?.filter { it.value.button != null }?.sortedBy { it.value.button!!.ordinal }
@@ -110,7 +115,7 @@ object Regress {
     "team" to l.team, "defense" to l.defense, "formation" to l.formation, "call" to l.call,
     "audibles" to l.audibles, "audibleFormations" to l.audibleFormations,
     "keyPlayer" to keyPlayers(listOf(l.play), l.players)?.single(), "players" to l.players?.count { it != null },
-    "spots" to l.spots?.size, "receivers" to receivers(l.spots), "flipped" to l.flipped,
+    "spots" to l.spots?.size, "receivers" to receivers(l.spots), "flipped" to l.flipped, "hot" to hot(l),
     "ballZ" to l.ballZ?.toDouble(), "ballX" to l.ballX?.toDouble(), "direction" to l.direction,
     "stadium" to l.field?.stadium,
   )
