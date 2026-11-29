@@ -97,8 +97,10 @@ class HarnessCheckTest {
     val page = PlayCallPage(RuntimeEnvironment.getApplication())
     val state = PlayCall.read(m)
     val lines = (0..1).map { PlayCall.readLine(m, it) }
+    val match = Match.read(m)
     fun decoded(reader: String): Map<String, Any?>? = when (reader) {
       "read" -> state?.let { Regress.fields(it) }
+      "match" -> match?.let { Regress.fields(it, PlayCall.paused(m)) }
       "line0", "line1" -> lines[reader.last() - '0']?.let { Regress.fields(it) }
       else -> lines[reader.last() - '0']?.let { Regress.fields(page.audibleState(it)) }
     }
@@ -118,10 +120,12 @@ class HarnessCheckTest {
       } ?: r.notes.add("game picture $g not found")
     }
     val which = c.golden?.render ?: if (state != null) "page" else listOf("line0", "line1").firstOrNull { lines[it.last() - '0'] != null }
+      ?: if (match != null) "match" else null
     val render = try {
       when (which) {
         null -> null
         "page" -> state?.let { PageRender.render(it) }
+        "match" -> match?.let { PageRender.renderMatch(it, PlayCall.paused(m)) }
         "line0", "line1" -> lines[which.last() - '0']?.let { PageRender.renderLine(it, selected = null) }
         else -> lines[which.last() - '0']?.let { PageRender.render(page.audibleState(it)) }
       }

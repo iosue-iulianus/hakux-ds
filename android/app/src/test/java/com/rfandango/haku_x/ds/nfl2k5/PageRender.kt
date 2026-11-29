@@ -44,6 +44,16 @@ object PageRender {
     return bmp
   }
 
+  /** The pause page (paused) or the break page for the match ([PageFlow.breakOf]; none: the pause page all the same). */
+  fun renderMatch(m: Match, paused: Boolean): Bitmap {
+    val page = MatchPage()
+    val bmp = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888)
+    page.size(W, H)
+    val kind = if (paused) null else PageFlow.breakOf(m)
+    page.draw(Canvas(bmp), m, page.title(kind, m), resume = kind == null)
+    return bmp
+  }
+
   fun save(b: Bitmap, file: File) {
     file.parentFile?.mkdirs()
     FileOutputStream(file).use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
