@@ -106,7 +106,7 @@ layout goes to the Duo. Its cases, fields and goldens:
 
 CI (`.github/workflows/ds-android.yml`) runs the C host tests,
 `snapdiff.py test` and the widescreen generator's self-test, builds the core and the debug APK on every push to
-`ds` and every pull request into it (not for changes to `*.md` only), runs the unit tests and attaches the APK as an artifact, signed with the fork's debug key (its certificate's SHA-256 is
+`ds` and every pull request into it (skipped in seconds for a change that can't affect the APK, `ds/ci/build-needed.sh`: documentation, templates, the checking workflows), runs the unit tests and attaches the APK as an artifact, signed with the fork's debug key (its certificate's SHA-256 is
 printed in the run's Signer step). Pushes need the owner's OK.
 
 ```sh
@@ -204,7 +204,9 @@ check from Settings. Remove the file after.
   request, never in a commit message (it would close the issue the moment
   the commit reaches `ds`), how it was tested on the host and on the Duo.
   Merged with a merge commit, not a squash: branches may build on each
-  other's commits.
+  other's commits. `ds` is protected: pull requests only, the checks `apk`
+  and `game-data` passing, merge commits only, for everyone (the owner can
+  lift it for a moment).
 - **Style:** readable over clever; small commits, one idea each; no em
   dashes in docs, comments or commit messages; numbers tagged **host** or
   **device** (where they were measured).
