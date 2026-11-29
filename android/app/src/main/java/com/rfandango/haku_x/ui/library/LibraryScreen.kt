@@ -13,6 +13,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -45,6 +46,8 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -146,37 +149,15 @@ fun LibraryScreen(
 
   Scaffold { padding ->
     Column(Modifier.padding(padding).fillMaxSize()) {
-      // No title bar: the dashboard button, the search field and the settings button share the top row.
-      Row(
-        Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-      ) {
-        // the dashboard (Xbox Live's accounts): started, or installed from its zip first
-        IconButton(
-          onClick = { if (state.dashboard) onDashboard() else dashboardAsk = true },
-          modifier = Modifier.padding(end = 4.dp),
-        ) {
-          Icon(Icons.Filled.Home, contentDescription = stringResource(R.string.library_dashboard))
-        }
-        SearchField(state.query, vm::setQuery, Modifier.weight(1f))
-        // a newer release found by a check: its notes and download
-        if (update != null) {
-          IconButton(onClick = { updateDialog = true }, modifier = Modifier.padding(start = 4.dp)) {
-            Icon(
-              painterResource(R.drawable.ic_update),
-              contentDescription = stringResource(R.string.update_available_icon),
-              tint = MaterialTheme.colorScheme.primary,
-            )
-          }
-        }
-        // the folders listed again, as a pull does (a controller can't pull)
-        IconButton(onClick = vm::refresh, modifier = Modifier.padding(start = 4.dp)) {
-          Icon(Icons.Filled.Refresh, contentDescription = stringResource(R.string.library_refresh))
-        }
-        IconButton(onClick = onOpenSettings) {
-          Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.settings_title))
-        }
-      }
+      LibraryTopRow(
+        query = state.query,
+        onQueryChange = vm::setQuery,
+        update = update != null,
+        onDashboard = { if (state.dashboard) onDashboard() else dashboardAsk = true },
+        onUpdate = { updateDialog = true },
+        onRefresh = vm::refresh,
+        onOpenSettings = onOpenSettings,
+      )
       // The pull's indicator follows the refresh (under the loading dialog):
       // it only goes once isRefreshing has been true.
       PullToRefreshBox(
@@ -548,6 +529,78 @@ private fun TitleIcon(game: Game, icon: ImageBitmap?, shape: Shape, background: 
 }
 
 /**
+ * No title bar: the dashboard button, the search field and the settings button share the top row.
+ * hakuX DS: a newer release shows as a green "Update available" pill beside the search field, which
+ * gives up the width (hakuX had a small icon there, easy to miss). On a narrow screen (a phone held
+ * upright) the pill is a green circle with its icon only, so the search field keeps room.
+ */
+@Composable
+internal fun LibraryTopRow(
+  query: String,
+  onQueryChange: (String) -> Unit,
+  update: Boolean,
+  onDashboard: () -> Unit,
+  onUpdate: () -> Unit,
+  onRefresh: () -> Unit,
+  onOpenSettings: () -> Unit,
+) {
+  BoxWithConstraints(Modifier.fillMaxWidth()) {
+  val compact = maxWidth < UPDATE_PILL_FULL_WIDTH
+  Row(
+    Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 8.dp),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    // the dashboard (Xbox Live's accounts): started, or installed from its zip first
+    IconButton(onClick = onDashboard, modifier = Modifier.padding(end = 4.dp)) {
+      Icon(Icons.Filled.Home, contentDescription = stringResource(R.string.library_dashboard))
+    }
+    SearchField(query, onQueryChange, Modifier.weight(1f))
+    // a newer release found by a check: its notes and download
+    if (update) UpdatePill(onUpdate, compact, Modifier.padding(start = 8.dp))
+    // the folders listed again, as a pull does (a controller can't pull)
+    IconButton(onClick = onRefresh, modifier = Modifier.padding(start = 4.dp)) {
+      Icon(Icons.Filled.Refresh, contentDescription = stringResource(R.string.library_refresh))
+    }
+    IconButton(onClick = onOpenSettings) {
+      Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.settings_title))
+    }
+  }
+  }
+}
+
+/** hakuX DS: from this width of the top row up the pill says "Update available"; below, its icon only. */
+internal val UPDATE_PILL_FULL_WIDTH = 600.dp
+
+/** hakuX DS: the pill's green, the same in light and dark themes, with white on it. */
+internal val UpdatePillGreen = Color(0xFF2E7D32)
+
+/**
+ * hakuX DS: "Update available", a green pill as tall as the search field (compact: a green circle,
+ * its icon only, the words left to its description); a tap opens the release.
+ */
+@Composable
+internal fun UpdatePill(onClick: () -> Unit, compact: Boolean, modifier: Modifier = Modifier) {
+  val label = stringResource(R.string.update_available_icon)
+  Button(
+    onClick = onClick,
+    modifier = if (compact) modifier.size(44.dp) else modifier.height(44.dp),
+    shape = RoundedCornerShape(22.dp),
+    colors = ButtonDefaults.buttonColors(containerColor = UpdatePillGreen, contentColor = Color.White),
+    contentPadding = if (compact) PaddingValues(0.dp) else PaddingValues(start = 12.dp, end = 16.dp),
+  ) {
+    Icon(
+      painterResource(R.drawable.ic_update),
+      contentDescription = if (compact) label else null,
+      modifier = Modifier.size(20.dp),
+    )
+    if (!compact) {
+      Spacer(Modifier.width(8.dp))
+      Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false)
+    }
+  }
+}
+
+/**
  * The search field (query: its text to start with), slimmer than an OutlinedTextField's 56 dp
  * minimum. A controller's d-pad passes through it (sideways too while it's empty) and its A opens
  * the keyboard: the focus alone doesn't, which would cover the screen on the way to the buttons
@@ -617,7 +670,13 @@ private fun SearchDecoration(
     visualTransformation = VisualTransformation.None,
     interactionSource = interaction,
     placeholder = {
-      Text(stringResource(R.string.library_search_hint), style = MaterialTheme.typography.bodyMedium)
+      // one line, cut short when the update pill narrows the field (hakuX DS)
+      Text(
+        stringResource(R.string.library_search_hint),
+        style = MaterialTheme.typography.bodyMedium,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+      )
     },
     leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null, modifier = Modifier.size(20.dp)) },
     contentPadding = PaddingValues(start = 4.dp, end = 16.dp),

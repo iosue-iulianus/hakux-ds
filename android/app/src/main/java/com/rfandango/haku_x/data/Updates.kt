@@ -12,12 +12,14 @@ import android.widget.Toast
 import androidx.core.content.IntentCompat
 import com.rfandango.haku_x.BuildConfig
 import com.rfandango.haku_x.R
+import com.rfandango.haku_x.ds.DsUpdates
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
@@ -30,6 +32,9 @@ import java.util.concurrent.atomic.AtomicBoolean
  * its notes and its APK. A check runs once as the app's screens start, and on demand in the settings;
  * the APK is downloaded into the cache, checked to be this app signed as this app, and handed to the
  * system installer, which asks the user (UpdateInstallReceiver).
+ *
+ * hakuX DS: the fork's packages read the fork's own releases instead (DsUpdates), and take only
+ * an APK of their own package and key: hakuX's releases would replace the player's hakuX.
  */
 object Updates {
   private const val TAG = "hakuX-update"
@@ -60,11 +65,44 @@ object Updates {
    * instead, when there is one (to try the update path against an older version).
    */
   fun installedVersion(context: Context): String {
+    if (DsUpdates.isFork(context.packageName)) return DsUpdates.versionLabel(dsInstalledNumber(context))
     if (BuildConfig.DEBUG) {
       runCatching { File(context.filesDir, "debug_update_version").readText().trim() }.getOrNull()
         ?.takeIf { it.isNotEmpty() }?.let { return it }
     }
     return BuildConfig.VERSION_NAME
+  }
+
+  /** hakuX DS: this build's release number, or a debug build's files/debug_update_version. */
+  private fun dsInstalledNumber(context: Context): Int {
+    if (BuildConfig.DEBUG) {
+      runCatching { File(context.filesDir, "debug_update_version").readText() }.getOrNull()
+        ?.let(DsUpdates::overrideNumber)?.let { return it }
+    }
+    return BuildConfig.DS_RELEASE
+  }
+
+  /** hakuX DS: the fork's newest release, when newer than this build. */
+  private fun checkFork(context: Context): Release? {
+    val conn = open(DsUpdates.LIST_URL)
+    conn.setRequestProperty("Accept", "application/vnd.github+json")
+    try {
+      when (conn.responseCode) {
+        HttpURLConnection.HTTP_OK -> Unit
+        HttpURLConnection.HTTP_NOT_FOUND -> return null
+        else -> throw IOException("GitHub answered ${conn.responseCode}")
+      }
+      val list = JSONArray(conn.inputStream.bufferedReader().use { it.readText() })
+      val installed = dsInstalledNumber(context)
+      val found = DsUpdates.newer(list, installed)
+      Log.i(TAG, "the fork's newest release ${DsUpdates.newest(list)?.number} (this build $installed): " +
+        if (found != null) "newer" else "not newer")
+      return found?.let {
+        Release(DsUpdates.versionLabel(it.number), it.name, it.notes, it.apkUrl, it.apkSize)
+      }
+    } finally {
+      conn.disconnect()
+    }
   }
 
   /**
@@ -73,7 +111,9 @@ object Updates {
    */
   suspend fun check(context: Context): Release? = withContext(Dispatchers.IO) {
     // hakuX DS: hakuX's releases are another app (com.rfandango.haku_x), and
-    // installing one from here would replace the player's hakuX: no updates.
+    // installing one from here would replace the player's hakuX: the fork
+    // reads its own releases, any other package none.
+    if (DsUpdates.isFork(context.packageName)) return@withContext checkFork(context)
     if (!context.packageName.startsWith(RELEASE_PACKAGE)) return@withContext null
     val conn = open("https://api.github.com/repos/$REPO/releases/latest")
     conn.setRequestProperty("Accept", "application/vnd.github+json")
@@ -169,6 +209,16 @@ object Updates {
   private fun verify(context: Context, apk: File) {
     val pm = context.packageManager
     val flags = if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES else 0
+    if (DsUpdates.isFork(context.packageName)) {
+      // hakuX DS: this app's own package, signed as this app is (the fork's debug builds have one
+      // key), so never hakuX
+      val info = pm.getPackageArchiveInfo(apk.path, flags)
+      val ours = pm.getPackageInfo(context.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
+        .signingInfo?.apkContentsSigners.orEmpty().map { it.toCharsString() }.toSet()
+      val theirs = info?.signingInfo?.apkContentsSigners.orEmpty().map { it.toCharsString() }.toSet()
+      DsUpdates.refusal(context.packageName, info?.packageName, ours, theirs)?.let { throw IOException(it) }
+      return
+    }
     val info = pm.getPackageArchiveInfo(apk.path, flags) ?: throw IOException("the download isn't an app")
     if (info.packageName != RELEASE_PACKAGE) throw IOException("the download is ${info.packageName}, not hakuX")
     if (context.packageName == RELEASE_PACKAGE) {
@@ -186,7 +236,8 @@ object Updates {
   suspend fun install(context: Context, apk: File) = withContext(Dispatchers.IO) {
     val installer = context.packageManager.packageInstaller
     val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
-    params.setAppPackageName(RELEASE_PACKAGE)
+    // hakuX DS: the fork replaces only itself
+    params.setAppPackageName(if (DsUpdates.isFork(context.packageName)) context.packageName else RELEASE_PACKAGE)
     params.setSize(apk.length())
     val id = installer.createSession(params)
     installer.openSession(id).use { session ->
