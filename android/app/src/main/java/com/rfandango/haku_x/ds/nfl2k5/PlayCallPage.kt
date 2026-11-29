@@ -406,8 +406,15 @@ class PlayCallPage(context: Context) {
   /** A route key tapped with no receiver picked: the title asks for one and every receiver is ringed, until one is. */
   var asking = false
 
-  /** The hot routes called this play (the page's own mark, in gold), and the drag in progress. */
-  val hot = HashMap<PlayCall.Button, PreSnap.Route>()
+  /** A hot route called: [receiver]'s new [route]. */
+  data class Hot(val receiver: PlayCall.Button, val route: PreSnap.Route)
+
+  /**
+   * The hot route called this play (the page's own mark, in gold), and the
+   * drag in progress. One a play, as the game's (NFL-16): a new one
+   * replaces it, the receiver before back on his own route.
+   */
+  var hot: Hot? = null
   var drag: List<Pair<Float, Float>>? = null
 
   /** The line card's field: the game's art's shape when it is shown. */
@@ -477,29 +484,24 @@ class PlayCallPage(context: Context) {
     val f = Framing.of(card.field.width, card.field.height, false, false)
     val field = rect(card.field)
     val lw = field.width() * 0.009f
-    /* each route's points, kept inside the card, its arrowhead with it (a wideout's out ran off the edge) */
-    val m = lw * 3f
-    val drawn = hot.entries.sortedBy { it.key.ordinal }.mapNotNull { (b, route) ->
-      val (px, py) = at[b] ?: return@mapNotNull null
+    hot?.let { (b, route) ->
+      val (px, py) = at[b] ?: return@let
       val out = if (receiverX(l, b) >= 0) 1f else -1f
-      route to PreSnap.shape(route).map { (x, y) ->
+      /* kept inside the card, its arrowhead with it (a wideout's out ran off the edge) */
+      val m = lw * 3f
+      val pts = PreSnap.shape(route).map { (x, y) ->
         (px + out * x * f.sx).coerceIn(field.left + m, field.right - m) to (py - y * f.sy).coerceIn(field.top + m, field.bottom - m)
       }
-    }
-    c.save()
-    c.clipRect(field)
-    for ((_, pts) in drawn) routeLine(c, pts, lw, HOT_YELLOW)
-    c.restore()
-    /* the routes' names inside the card, clear of the routes' lines and arrows, the players and each other (issue #4) */
-    val inCard = RouteLabel.Box(field.left, field.top, field.right, field.bottom)
-    val taken = ArrayList<RouteLabel.Box>()
-    for ((route, pts) in drawn) {
+      c.save()
+      c.clipRect(field)
+      routeLine(c, pts, lw, HOT_YELLOW)
+      c.restore()
+      /* its name inside the card, clear of its line and arrow and the players (issue #4) */
       val maxW = field.width() * 0.4f
-      val tw = minOf(width(route.label, 0.9f), maxW)
       val box = RouteLabel.place(
-        pts, tw + 8f, labelHeight(0.9f), inCard, drawn.map { it.second }, players(l), f.sprite, taken, gap = lw * 2.4f,
+        pts, minOf(width(route.label, 0.9f), maxW) + 8f, labelHeight(0.9f),
+        RouteLabel.Box(field.left, field.top, field.right, field.bottom), listOf(pts), players(l), f.sprite, gap = lw * 2.4f,
       )
-      taken += box
       text(c, route.label, box.centerX, box.centerY, 0.9f, HOT_YELLOW, maxW)
     }
     drag?.takeIf { it.size > 1 }?.let { d -> routeLine(c, d, lw, HOT_YELLOW, arrow = false) }

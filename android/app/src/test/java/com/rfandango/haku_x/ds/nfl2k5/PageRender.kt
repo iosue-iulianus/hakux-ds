@@ -39,7 +39,7 @@ object PageRender {
     val bmp = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888)
     page.size(W, H)
     page.selected = if (l.defense) null else selected
-    if (!l.defense && selected != null) page.hot[selected] = PreSnap.Route.SLANT /* a sample hot route, to look at its mark */
+    if (!l.defense && selected != null) page.hot = PlayCallPage.Hot(selected, PreSnap.Route.SLANT) /* a sample hot route, to look at its mark */
     page.drawLine(Canvas(bmp), l)
     return bmp
   }

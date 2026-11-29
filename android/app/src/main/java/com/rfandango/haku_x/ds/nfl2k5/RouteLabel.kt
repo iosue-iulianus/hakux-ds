@@ -15,8 +15,8 @@ import kotlin.math.max
  * stem), then on the other side; beside the route's end on either side;
  * the old place above the end; then, for a crowded card, beside every leg
  * and round the end, a little further out. Each is kept inside the card,
- * then the one crossing the fewest route pixels, players and names placed
- * before it wins (the first of equals).
+ * then the one crossing the fewest route pixels and players wins (the
+ * first of equals).
  */
 object RouteLabel {
   data class Box(val left: Float, val top: Float, val right: Float, val bottom: Float) {
@@ -27,15 +27,13 @@ object RouteLabel {
 
     fun contains(x: Float, y: Float, pad: Float = 0f) = x >= left - pad && x <= right + pad && y >= top - pad && y <= bottom + pad
 
-    fun overlaps(o: Box) = left < o.right && o.left < right && top < o.bottom && o.top < bottom
   }
 
   /**
    * The name's box ([w] x [h]) for the route drawn through [route]: kept
    * inside [field], clear of the [routes] drawn on the card (its own among
-   * them), the [players]' sprites ([sprite] px across) and the names
-   * already [taken]. [gap]: the space kept round the route's line and its
-   * arrowhead.
+   * them) and the [players]' sprites ([sprite] px across). [gap]: the
+   * space kept round the route's line and its arrowhead.
    */
   fun place(
     route: List<Pair<Float, Float>>,
@@ -45,7 +43,6 @@ object RouteLabel {
     routes: List<List<Pair<Float, Float>>>,
     players: List<Pair<Float, Float>> = emptyList(),
     sprite: Float = 0f,
-    taken: List<Box> = emptyList(),
     gap: Float = 8f,
   ): Box {
     val (ex, ey) = route.last()
@@ -96,7 +93,7 @@ object RouteLabel {
     }
     val boxes = centres.map { (cx, cy) -> inside(Box(cx - w / 2f, cy - h / 2f, cx + w / 2f, cy + h / 2f), field) }
     /* the least covered; of equals, the first (the nearest the route's end, in the order above) */
-    return boxes.withIndex().minWith(compareBy({ cost(it.value, routes, players, sprite, taken, gap) }, { it.index })).value
+    return boxes.withIndex().minWith(compareBy({ cost(it.value, routes, players, sprite, gap) }, { it.index })).value
   }
 
   /** The box moved (not shrunk) inside the field, as far as it fits. */
@@ -106,8 +103,8 @@ object RouteLabel {
     return Box(x, y, x + b.width, y + b.height)
   }
 
-  /** What a box covers: route pixels (sampled every 2 px, the line widened by half the gap), and much more for a player or a name. */
-  fun cost(b: Box, routes: List<List<Pair<Float, Float>>>, players: List<Pair<Float, Float>>, sprite: Float, taken: List<Box>, gap: Float): Int {
+  /** What a box covers: route pixels (sampled every 2 px, the line widened by half the gap), and much more for a player. */
+  fun cost(b: Box, routes: List<List<Pair<Float, Float>>>, players: List<Pair<Float, Float>>, sprite: Float, gap: Float): Int {
     var n = 0
     for (r in routes) for (i in 1 until r.size) {
       val (ax, ay) = r[i - 1]
@@ -119,7 +116,6 @@ object RouteLabel {
       }
     }
     for ((x, y) in players) if (b.contains(x, y, sprite / 2f)) n += 200
-    for (o in taken) if (b.overlaps(o)) n += 1000
     return n
   }
 }
