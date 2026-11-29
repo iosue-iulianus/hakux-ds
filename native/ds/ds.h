@@ -43,6 +43,18 @@ void nc_ds_bind(struct NcVm *vm);
 /* The VM, or NULL before the game has booted. */
 const struct NcVm *nc_ds_vm(void);
 
+/* Guest physical RAM, read only, from the VM's view that is never write
+ * protected (NcVm.phys), its size in *size; NULL (and 0) before boot. */
+const uint8_t *nc_ds_ram(uint32_t *size);
+/* The guest's page table, read only: a u32 a 4 KiB page of the 4 GiB space
+ * (physical address | NC_PTE_VALID, or 0 when unmapped), NC_DS_PAGES of
+ * them; NULL before boot. */
+#define NC_DS_PAGES (1u << 20)
+const uint32_t *nc_ds_pages(void);
+/* The physical address behind guest virtual address va, offset kept, or
+ * UINT32_MAX when it is unmapped, outside RAM, or before boot. */
+uint32_t nc_ds_phys(uint32_t va);
+
 /* Queue presses after any already queued; false (nothing queued) when they
  * don't fit. */
 bool nc_ds_press(const NcDsStep *steps, unsigned n);

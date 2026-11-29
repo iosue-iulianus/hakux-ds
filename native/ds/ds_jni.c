@@ -18,8 +18,10 @@
  * (asReadOnlyBuffer): nothing on the second screen writes to the game. */
 EXPORT JNIEXPORT jobject JNICALL Java_com_rfandango_haku_1x_ds_DsNative_nativeRam(JNIEnv *env, jclass cls)
 {
-    const NcVm *vm = nc_ds_vm();
-    return vm ? (*env)->NewDirectByteBuffer(env, vm->phys, vm->ram_size) : NULL;
+    uint32_t size;
+    const uint8_t *ram = nc_ds_ram(&size);
+    /* the JNI's buffer takes a writable pointer; the app only reads it */
+    return ram ? (*env)->NewDirectByteBuffer(env, (void *)ram, size) : NULL;
 }
 
 /* The guest's page table as a direct buffer (a u32 a 4 KiB page of the 4 GiB
@@ -27,19 +29,15 @@ EXPORT JNIEXPORT jobject JNICALL Java_com_rfandango_haku_1x_ds_DsNative_nativeRa
  * address without a call into the core; null before boot. Read only too. */
 EXPORT JNIEXPORT jobject JNICALL Java_com_rfandango_haku_1x_ds_DsNative_nativePageTable(JNIEnv *env, jclass cls)
 {
-    const NcVm *vm = nc_ds_vm();
-    return vm ? (*env)->NewDirectByteBuffer(env, vm->pte, (jlong)((1ull << 32) / NC_PAGE) * 4) : NULL;
+    const uint32_t *pages = nc_ds_pages();
+    return pages ? (*env)->NewDirectByteBuffer(env, (void *)pages, (jlong)NC_DS_PAGES * 4) : NULL;
 }
 
 /* The physical address behind a guest virtual address, or -1. */
 EXPORT JNIEXPORT jint JNICALL Java_com_rfandango_haku_1x_ds_DsNative_nativePhys(JNIEnv *env, jclass cls, jint va)
 {
-    const NcVm *vm = nc_ds_vm();
-    if (!vm) {
-        return -1;
-    }
-    const uint32_t pa = nc_vm_phys(vm, (uint32_t)va);
-    return pa < vm->ram_size ? (jint)pa : -1;
+    const uint32_t pa = nc_ds_phys((uint32_t)va);
+    return pa == UINT32_MAX ? -1 : (jint)pa;
 }
 
 /* The game's presented frames so far. */

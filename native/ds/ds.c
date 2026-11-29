@@ -45,6 +45,29 @@ const struct NcVm *nc_ds_vm(void)
     return g_vm;
 }
 
+const uint8_t *nc_ds_ram(uint32_t *size)
+{
+    const NcVm *vm = g_vm;
+    *size = vm ? vm->ram_size : 0;
+    return vm ? vm->phys : NULL;
+}
+
+const uint32_t *nc_ds_pages(void)
+{
+    const NcVm *vm = g_vm;
+    return vm ? vm->pte : NULL;
+}
+
+uint32_t nc_ds_phys(uint32_t va)
+{
+    const NcVm *vm = g_vm;
+    if (!vm) {
+        return UINT32_MAX;
+    }
+    const uint32_t pa = nc_vm_phys(vm, va);
+    return pa < vm->ram_size ? pa : UINT32_MAX;
+}
+
 /* The queue: g_q[g_head], ... (g_len of them), the first playing since the
  * game's frame g_t0 once g_started. Frames are the game's presented frames
  * (hle_back_swap_count), so a press lasts as many frames as the game draws,
