@@ -87,6 +87,31 @@ object Split {
     }
   }
 
+  /** The markers whose centres are inside [cell], in the cell's own pixels (its top left at 0, 0). */
+  fun inCard(cell: Rect, marks: List<Mark>): List<Mark> = marks.filter {
+    val mx = it.at.x + it.at.w / 2
+    val my = it.at.y + it.at.h / 2
+    mx >= cell.x && my >= cell.y && mx < cell.x + cell.w && my < cell.y + cell.h
+  }.map { it.copy(at = it.at.copy(x = it.at.x - cell.x, y = it.at.y - cell.y)) }
+
+  /**
+   * A plays screen whose field couldn't be fitted, so its fit is tried
+   * (and logged) once, not every read of the panel (issue #2: about 30
+   * lines a second, device): tried again only when the screen or its first
+   * card's markers change (markers drawn late, a fit then found).
+   */
+  class NoFit {
+    private var state: PlayCall.State? = null
+    private var marks: List<Mark>? = null
+
+    fun retry(s: PlayCall.State, inCard: List<Mark>): Boolean = s != state || inCard != marks
+
+    fun failed(s: PlayCall.State, inCard: List<Mark>) {
+      state = s
+      marks = inCard
+    }
+  }
+
   /**
    * How the game's play art places the field (pixels of a card's art):
    * a player x cm across (mirrored with the flip) at [ox] + x [sx], y cm

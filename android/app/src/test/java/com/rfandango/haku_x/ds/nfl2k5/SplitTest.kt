@@ -112,6 +112,36 @@ class SplitTest {
   }
 
   @Test
+  fun theFirstCardsMarkersInItsOwnPixels() {
+    val cell = Split.Rect(36, 100, 384, 230)
+    val marks = listOf(
+      Split.Mark(PlayCall.Button.A, Split.Rect(50, 150, 30, 30)),   // inside
+      Split.Mark(PlayCall.Button.B, Split.Rect(440, 150, 30, 30)),  // the next card's
+      Split.Mark(PlayCall.Button.X, Split.Rect(20, 150, 30, 30)),   // its centre (35) just left of the card
+    )
+    val inCard = Split.inCard(cell, marks)
+    assertEquals(listOf(Split.Mark(PlayCall.Button.A, Split.Rect(14, 50, 30, 30))), inCard)
+    assertTrue(Split.inCard(cell, emptyList()).isEmpty())
+  }
+
+  @Test
+  fun aFailedFitIsTriedAgainOnlyWhenItsScreenOrMarkersChange() {
+    val noFit = Split.NoFit()
+    val plays = state("s07dd.iff", 0, offense).copy(screen = PlayCall.Screen.PLAYS)
+    assertTrue("never tried: try", noFit.retry(plays, emptyList()))
+    noFit.failed(plays, emptyList())
+    // the same screen, still no markers (issue #2: was tried and logged every read)
+    for (k in 1..30) assertTrue(!noFit.retry(plays, emptyList()))
+    // its markers drawn: try again
+    val drawn = listOf(Split.Mark(PlayCall.Button.A, Split.Rect(14, 50, 30, 30)))
+    assertTrue(noFit.retry(plays, drawn))
+    noFit.failed(plays, drawn)
+    assertTrue(!noFit.retry(plays, drawn))
+    // another screen (the next page of plays): try
+    assertTrue(noFit.retry(plays.copy(page = 1), drawn))
+  }
+
+  @Test
   fun theGamesPlacingFittedFromItsMarkers() {
     // a made card: 0.05 px a cm across from x 100, the line at y 80, 0.04 px a cm in depth
     fun at(x: Int, y: Int) = Split.Rect((100 + x * 0.05f).toInt() - 15, (80 - y * 0.04f).toInt() - 15, 30, 30)

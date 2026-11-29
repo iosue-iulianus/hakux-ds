@@ -113,11 +113,14 @@ class PagePresentation(context: Context, display: Display) : Presentation(contex
   /* a play card's field before its art, read once a plays screen */
   private var fieldBmp: Bitmap? = null
   private var fieldFor: PlayCall.State? = null
+  private val noFit = Split.NoFit()
 
   /** On a plays screen: the game's field for this down, and how its art places players (from the first card's markers). */
   private fun keepField(cards: List<Split.Rect>, marks: List<Split.Mark>) {
     val s = view.playCall ?: return
     if (s.screen == PlayCall.Screen.PACKAGES || s.audible || s == fieldFor || cards.isEmpty()) return
+    val inCard = if (s.screen == PlayCall.Screen.PLAYS) Split.inCard(cards[0], marks) else emptyList()
+    if (s.screen == PlayCall.Screen.PLAYS && !noFit.retry(s, inCard)) return
     val at = IntArray(4)
     var r = DsNative.nativeField(fieldBmp, at)
     if (r < 0) {
@@ -136,18 +139,17 @@ class PagePresentation(context: Context, display: Display) : Presentation(contex
       return
     }
     val cell = cards[0]
-    val inCard = marks.filter {
-      val mx = it.at.x + it.at.w / 2
-      val my = it.at.y + it.at.h / 2
-      mx >= cell.x && my >= cell.y && mx < cell.x + cell.w && my < cell.y + cell.h
-    }.map { it.copy(at = it.at.copy(x = it.at.x - cell.x, y = it.at.y - cell.y)) }
-    val spots = s.cardSpots?.getOrNull(0) ?: s.spots ?: if (s.screen == PlayCall.Screen.PACKAGES) emptyList() else return
+    val spots = s.cardSpots?.getOrNull(0) ?: s.spots ?: if (s.screen == PlayCall.Screen.PACKAGES) emptyList() else {
+      noFit.failed(s, inCard)
+      return
+    }
     /* the field's pixels to the card's: the same clip, maybe another scale */
     val k = bmp.width.toFloat() / cell.w
     /* packages place no players: no fit wanted */
     val calib = if (s.screen == PlayCall.Screen.PACKAGES) null
       else Split.fit(inCard.map { m -> m.copy(at = Split.Rect((m.at.x * k).toInt(), (m.at.y * k).toInt(), (m.at.w * k).toInt(), (m.at.h * k).toInt())) }, spots, s.flipped)
     if (calib == null && s.screen != PlayCall.Screen.PACKAGES) {
+      noFit.failed(s, inCard)
       DsLog.i("split: field ${bmp.width}x${bmp.height} at ${at.toList()}: no fit from ${inCard.size} markers")
       return
     }
