@@ -36,8 +36,9 @@ object PageLayout {
    */
   data class LineLayout(val title: Box, val card: Card, val grid: List<Box>, val keys: List<Box>)
 
-  fun line(w: Float, h: Float, rows: Int, cols: Int, keys: Int, fieldAspect: Float = Framing.PLAY_FIELD_ASPECT): LineLayout {
-    val title = Box(0f, 0f, w, h * TITLE)
+  fun line(w: Float, h: Float, rows: Int, cols: Int, keys: Int, fieldAspect: Float = Framing.PLAY_FIELD_ASPECT, strip: Float = 0f): LineLayout {
+    /* the score strip (NFL-22) over the title band, which gives up its room */
+    val title = Box(0f, strip, w, maxOf(strip + MIN_TITLE, h * TITLE))
     val top = title.bottom + EDGE + GAP
     val keysBottom = h - GAP
     val keysTop = keysBottom - h * KEYS * 0.7f
@@ -69,15 +70,16 @@ object PageLayout {
    * either side of FLIP; the keys along the bottom, where the page's own
    * layout has them. No title band: the panel has the game's.
    */
-  fun panel(w: Float, h: Float, aspect: Float, cards: Int, arrows: Boolean, keys: Int): Layout {
+  fun panel(w: Float, h: Float, aspect: Float, cards: Int, arrows: Boolean, keys: Int, strip: Float = 0f): Layout {
     val keysBottom = h - GAP
-    val keysTop = keysBottom - h * KEYS
+    /* the score strip (NFL-22) across the top: the keys give up its room, the cards keep their size */
+    val keysTop = keysBottom - h * KEYS + strip
     val kw = (w - GAP * (keys + 1)) / keys
     val keyBoxes = (0 until keys).map { i -> Box(GAP + i * (kw + GAP), keysTop, GAP + i * (kw + GAP) + kw, keysBottom) }
     /* the row between panel and keys: at least ROW high */
     val pw = w - 2f * GAP
-    val ph = minOf(pw / aspect, keysTop - 3f * GAP - ROW)
-    val panel = Box(GAP, GAP, GAP + ph * aspect, GAP + ph)
+    val ph = minOf(pw / aspect, keysTop - strip - 3f * GAP - ROW)
+    val panel = Box(GAP, strip + GAP, GAP + ph * aspect, strip + GAP + ph)
     val shift = (w - panel.width) / 2f - GAP          /* centred when the height caps it */
     val box = Box(panel.left + shift, panel.top, panel.right + shift, panel.bottom)
     val cw = box.width / cards
@@ -90,8 +92,41 @@ object PageLayout {
     val third = (w - GAP * 4f) / 3f
     val flip = Box(GAP * 2f + third, rowTop, GAP * 2f + third * 2f, rowBottom)
     val arrowBoxes = if (arrows) listOf(Box(GAP, rowTop, GAP + third, rowBottom), Box(w - GAP - third, rowTop, w - GAP, rowBottom)) else emptyList()
-    return Layout(Box(0f, 0f, w, 0f), cardBoxes, arrowBoxes, keyBoxes, flip)
+    return Layout(Box(0f, strip, w, strip), cardBoxes, arrowBoxes, keyBoxes, flip)
   }
+
+  /**
+   * The pause page and the break pages (NFL-20, NFL-23): the title band; the
+   * two teams side by side (away left, home right, as the game's "AWAY @
+   * HOME"); the situation (quarter, clock, down and spot) in a band; the team
+   * stats' table filling the rest; [key]: RESUME, one key in the middle of the
+   * keys' row.
+   */
+  data class MatchLayout(val title: Box, val teams: List<Box>, val situation: Box, val stats: Box, val key: Box?)
+
+  fun match(w: Float, h: Float, key: Boolean): MatchLayout {
+    val title = Box(0f, 0f, w, h * TITLE)
+    val keysBottom = h - GAP
+    val keysTop = keysBottom - h * KEYS * 0.7f
+    val keyBox = if (key) Box(w / 3f, keysTop, w * 2f / 3f, keysBottom) else null
+    val bottom = if (key) keysTop - GAP else h - GAP
+    val top = title.bottom + EDGE + GAP
+    val teamsH = h * 0.17f
+    /* room between them for the game's @ */
+    val half = (w - 2f * GAP - AT) / 2f
+    val teams = listOf(Box(GAP, top, GAP + half, top + teamsH), Box(w - GAP - half, top, w - GAP, top + teamsH))
+    val situation = Box(GAP, top + teamsH + GAP, w - GAP, top + teamsH + GAP + h * 0.075f)
+    val stats = Box(GAP, situation.bottom + GAP, w - GAP, bottom)
+    return MatchLayout(title, teams, situation, stats, keyBox)
+  }
+
+  /** The gap between the teams on the pause page, for the @. */
+  const val AT = 70f
+
+  /** The score strip's height (NFL-22), across the top of the play-call and line pages in a game. */
+  const val STRIP = 56f
+  /** The line page's title band's least height under the strip. */
+  const val MIN_TITLE = 64f
 
   /** The panel page's middle row's least height. */
   const val ROW = 140f
@@ -115,13 +150,15 @@ object PageLayout {
   fun of(
     w: Float, h: Float, cards: Int, arrows: Boolean, keys: Int, fieldAspect: Float = Framing.PLAY_FIELD_ASPECT,
     formationAspect: Float? = null,
+    strip: Float = 0f,
   ): Layout {
-    val title = Box(0f, 0f, w, h * TITLE)
+    /* the score strip (NFL-22) across the top: everything under it moves down, the keys give up the room */
+    val title = Box(0f, strip, w, strip + h * TITLE)
     /* FLIP at the title band's right, where the game shows its own */
     val flip = Box(w - GAP - 190f, title.top + 20f, w - GAP, title.bottom - 20f)
     val top = title.bottom + EDGE + GAP
     val keysBottom = h - GAP
-    val keysTop = keysBottom - h * KEYS
+    val keysTop = keysBottom - h * KEYS + strip
     val bottom = keysTop - GAP * 2f
     val kw = (w - GAP * (keys + 1)) / keys
     val keyBoxes = (0 until keys).map { i -> Box(GAP + i * (kw + GAP), keysTop, GAP + i * (kw + GAP) + kw, keysBottom) }

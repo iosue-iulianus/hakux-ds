@@ -19,11 +19,14 @@ import android.view.WindowManager
 import com.rfandango.haku_x.NativeCoreActivity
 import com.rfandango.haku_x.ds.nfl2k5.GameArt
 import com.rfandango.haku_x.ds.nfl2k5.Lighting
+import com.rfandango.haku_x.ds.nfl2k5.Match
+import com.rfandango.haku_x.ds.nfl2k5.MatchPage
 import com.rfandango.haku_x.ds.nfl2k5.PICK
 import com.rfandango.haku_x.ds.nfl2k5.PageFlow
 import com.rfandango.haku_x.ds.nfl2k5.PlayCall
 import com.rfandango.haku_x.ds.nfl2k5.PlayCallPage
 import com.rfandango.haku_x.ds.nfl2k5.PreSnap
+import com.rfandango.haku_x.ds.nfl2k5.Resume
 import com.rfandango.haku_x.ds.nfl2k5.Split
 
 /**
@@ -48,12 +51,15 @@ class PagePresentation(context: Context, display: Display) : Presentation(contex
   private var lastPending = 0
   private val dump = RamDump(context)
   private val tape = SnapTape(context)
+  private val debugPress = DebugPress()
   /* the game's activity (this Presentation's own context is the display's) */
   private val activity = context
   private var nfl2k5 = false
   /* what the page shows from moment to moment: the side followed at the line, the hold between screens */
   private val flow = PageFlow()
   private var artShown = 0
+  /* the pause page's RESUME: the game's own presses until its pause ends (NFL-21) */
+  private val resume = Resume()
 
   /* the play-call split: the game's own panel on this page, off the top screen */
   private var splitOn = false
@@ -207,6 +213,7 @@ class PagePresentation(context: Context, display: Display) : Presentation(contex
   /** NFL 2K5's play-call screen, looked at 10 times a second (a few reads). */
   private val watch = object : Runnable {
     override fun run() {
+      debugPress.poll()
       val m = memory
       if (m != null && nfl2k5) {
         val seen = flow.watch(m)
@@ -226,6 +233,12 @@ class PagePresentation(context: Context, display: Display) : Presentation(contex
           if (line?.call != view.line?.call) DsLog.i("at the line: ${line?.call ?: "none"}")
           view.line = line
         }
+        /* the match (the strip, the pause and break pages) and the pause; RESUME's next press, if one is due */
+        if (seen.paused != view.paused) DsLog.i(if (seen.paused) "paused: ${seen.match ?: "no match"}" else "resumed")
+        view.paused = seen.paused
+        view.match = seen.match
+        val press = resume.step(seen.paused, SystemClock.uptimeMillis())
+        if (press != 0) DsLog.i("resume: press ${if (press == Pad.B) "B" else "Start"}: ${if (Pad.press(press)) "queued" else "queue full"}")
         /* the game's lettering and sprites, then each game's end zones, arrive from the disc: redraw with them */
         if (artShown != GameArt.version) {
           artShown = GameArt.version
@@ -315,7 +328,10 @@ class PagePresentation(context: Context, display: Display) : Presentation(contex
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     window?.addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-    view = PageView(context, display.displayId, flow) { name, buttons ->
+    view = PageView(context, display.displayId, flow, onResume = {
+      DsLog.i("resume tapped")
+      resume.start()
+    }) { name, buttons ->
       val ok = Pad.press(buttons)
       DsLog.i("press $name: ${if (ok) "queued" else "queue full"} (game frame ${frame()})")
     }
@@ -353,8 +369,31 @@ private class PageView(
   context: Context,
   private val displayId: Int,
   private val flow: PageFlow,
+  private val onResume: () -> Unit,
   private val onPress: (String, Int) -> Unit,
 ) : View(context) {
+
+  /** The match in a game (null: Practice, the front end): the strip, the pause and break pages. */
+  var match: Match? = null
+    set(v) {
+      if (v != field) {
+        field = v
+        playPage.match = v
+        invalidate()
+      }
+    }
+
+  /** The game is paused: the pause page (NFL-20). */
+  var paused = false
+    set(v) {
+      if (v != field) {
+        field = v
+        invalidate()
+      }
+    }
+  private val matchPage = MatchPage()
+  /* what was drawn last: a tap goes by it */
+  private var drawn: PageFlow.Show? = null
 
   var statsLine = ""
     set(v) {
@@ -477,6 +516,7 @@ private class PageView(
 
   override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
     playPage.size(w, h)
+    matchPage.size(w, h)
     val gap = 16f
     val bw = (w - gap * (buttons.size + 1)) / buttons.size
     val top = h * 0.72f
@@ -493,7 +533,8 @@ private class PageView(
   private val unhold = Runnable { invalidate() }
 
   override fun onDraw(canvas: Canvas) {
-    val show = flow.show(playCall, line, nfl2k5, SystemClock.uptimeMillis())
+    val show = flow.show(playCall, line, nfl2k5, SystemClock.uptimeMillis(), match, paused)
+    drawn = show
     if (flow.holdBegan) {
       removeCallbacks(unhold)
       postDelayed(unhold, PageFlow.HOLD + 20)
@@ -503,6 +544,8 @@ private class PageView(
       is PageFlow.Show.Line -> return if (!show.held && audibles) playPage.draw(canvas, playPage.audibleState(show.line))
         else playPage.drawLine(canvas, show.line)
       PageFlow.Show.Black -> return canvas.drawColor(Color.BLACK) /* the owner: plain black between screens */
+      is PageFlow.Show.Pause -> return matchPage.draw(canvas, show.match, matchPage.title(null, show.match), resume = true)
+      is PageFlow.Show.Breaks -> return matchPage.draw(canvas, show.match, matchPage.title(show.kind, show.match), resume = false)
       PageFlow.Show.Test -> {}
     }
     canvas.drawColor(Color.rgb(0x10, 0x10, 0x14))
@@ -533,6 +576,19 @@ private class PageView(
     }
     val call = playCall
     val atLine = line
+    /* the pause page: its one key, RESUME (NFL-21) */
+    if (drawn is PageFlow.Show.Pause) {
+      val key = matchPage.resumeKey()
+      when (a) {
+        MotionEvent.ACTION_DOWN -> if (key != null && key.contains(e.x, e.y)) {
+          matchPage.pressed = true
+          onResume()
+        }
+        MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> matchPage.pressed = false
+      }
+      invalidate()
+      return true
+    }
     when (a) {
       MotionEvent.ACTION_DOWN -> if (call != null) {
         playPage.pressed = playPage.hit(call, e.x, e.y)

@@ -232,6 +232,30 @@ class PlayCallPage(context: Context) {
     w = width.toFloat()
     h = height.toFloat()
     shown = null
+    lineShown = null
+    matchPage.size(width, height)
+  }
+
+  /**
+   * The match, in a game (null: Practice, or unread): the score strip across
+   * the top of the play-call and line pages (NFL-22), the keys giving up its
+   * room. Its coming or going lays the page out again.
+   */
+  var match: Match? = null
+    set(v) {
+      if ((v == null) != (field == null)) {
+        shown = null
+        lineShown = null
+      }
+      field = v
+    }
+  private val matchPage = MatchPage()
+  private val stripH: Float get() = if (match != null) PageLayout.STRIP else 0f
+
+  /** The strip over whatever the page drew. */
+  private fun drawStrip(c: Canvas) {
+    val m = match ?: return
+    matchPage.strip(c, m, PageLayout.Box(0f, 0f, w, PageLayout.STRIP))
   }
 
   /** The targets for this state, laid out (again only when the state changes). */
@@ -252,11 +276,12 @@ class PlayCallPage(context: Context) {
     val game = panel?.takeIf { !own && !s.audible && !cellsShown && it.width > 0 && it.height > 0 }
     panelShown = game != null
     val page = if (game != null)
-      PageLayout.panel(w, h, game.width.toFloat() / game.height, cards = if (formation) 1 else 3, arrows = formation && s.subs > 1, keys = 3)
+      PageLayout.panel(w, h, game.width.toFloat() / game.height, cards = if (formation) 1 else 3, arrows = formation && s.subs > 1, keys = 3, strip = stripH)
     else PageLayout.of(
       w, h, cards = if (formation) 1 else 3, arrows = formation && s.subs > 1, keys = if (s.audible) 1 else 3,
       fieldAspect = if (gameArt && !formation) artAspect else Framing.PLAY_FIELD_ASPECT,
       formationAspect = if (gameArt && formation) artAspect else null,
+      strip = stripH,
     )
     val t = ArrayList<Target>()
     if (page.arrows.size == 2) {
@@ -276,6 +301,7 @@ class PlayCallPage(context: Context) {
     else listOf(Target("Page up", Pad.UP), Target("Back", Pad.Y), Target("Page down", Pad.DOWN))
     if (s.audible) {
       val back = Target("Back", 0, action = "close").also { set(it.rect, page.keys[0]) }
+      titleTop = page.title.top
       titleBottom = page.title.bottom
       targets = t + back
       return
@@ -283,10 +309,12 @@ class PlayCallPage(context: Context) {
     keys.forEachIndexed { i, k -> set(k.rect, page.keys[i]) }
     /* FLIP (Black), as the game's play-call screen offers it */
     if (s.screen != PlayCall.Screen.PACKAGES) t += Target("FLIP", Pad.BLACK).also { set(it.rect, page.flip) }
+    titleTop = page.title.top
     titleBottom = page.title.bottom
     targets = t + keys
   }
 
+  private var titleTop = 0f
   private var titleBottom = 0f
 
   private fun set(r: RectF, b: PageLayout.Box) = r.set(b.left, b.top, b.right, b.bottom)
@@ -303,11 +331,12 @@ class PlayCallPage(context: Context) {
     c.drawColor(PAGE)
     if (panelShown) {
       drawPanel(c)
+      drawStrip(c)
       return
     }
     /* the title band */
     fill.color = NAVY
-    c.drawRect(0f, 0f, w, titleBottom, fill)
+    c.drawRect(0f, titleTop, w, titleBottom, fill)
     fill.color = Color.BLACK
     c.drawRect(0f, titleBottom, w, titleBottom + PageLayout.EDGE, fill)
     val title = when (s.screen) {
@@ -317,12 +346,13 @@ class PlayCallPage(context: Context) {
     }
     /* on defense, the offense's package under the title (the game's OFFENSE CHOSE box, NFL-19) */
     val opp = s.opponent
-    val titleY = if (opp != null) titleBottom * 0.38f else titleBottom / 2f
+    val band = titleBottom - titleTop
+    val titleY = titleTop + if (opp != null) band * 0.38f else band / 2f
     text(c, title, w / 2f, titleY, if (opp != null) 1.5f else 2.0f, Color.WHITE, w * 0.4f)
     if (opp != null) {
       val (name, n) = opp
       val line = "vs %s   %d TE  %d RB  %d WR".format(name.uppercase(), n[0], n[1], n[2])
-      text(c, line, w / 2f, titleBottom * 0.78f, 1.1f, GOLD, w * 0.55f)
+      text(c, line, w / 2f, titleTop + band * 0.78f, 1.1f, GOLD, w * 0.55f)
     }
     /* the page, as the game shows it: PAGE n and a pip a page */
     val pageText = "PAGE %d".format(s.page + 1)
@@ -333,6 +363,7 @@ class PlayCallPage(context: Context) {
       val down = t === pressed
       if (t.card) drawCard(c, s, t, down) else drawKey(c, t, down)
     }
+    drawStrip(c)
     keepArts(s)
   }
 
@@ -368,8 +399,10 @@ class PlayCallPage(context: Context) {
     val t = ArrayList<Target>()
     val audible = Target("Audible", 0, action = "audible")
     if (!l.defense) {
-      val page = PageLayout.line(w, h, rows = 3, cols = 3, keys = 3, fieldAspect = lineAspect(l))
+      val page = PageLayout.line(w, h, rows = 3, cols = 3, keys = 3, fieldAspect = lineAspect(l), strip = stripH)
       lineCard = page.card
+      titleTop = page.title.top
+      titleBottom = page.title.bottom
       /* the receivers to pick, then the routes and the block for him */
       val receivers = l.spots.orEmpty().filter { it.button != null }.sortedBy { PreSnap.button(it.button!!) }
       val buttons = listOf(PlayCall.Button.A, PlayCall.Button.B, PlayCall.Button.X, PlayCall.Button.Y, PlayCall.Button.L)
@@ -388,8 +421,10 @@ class PlayCallPage(context: Context) {
       val keys = listOf(audible, Target("Flip play", 0, steps = PreSnap.flipPlay), Target("Flip routes", 0, steps = PreSnap.flipRoutes))
       keys.forEachIndexed { i, k -> set(k.rect, page.keys[i]); t += k }
     } else {
-      val page = PageLayout.line(w, h, rows = 3, cols = 4, keys = 1, fieldAspect = lineAspect(l))
+      val page = PageLayout.line(w, h, rows = 3, cols = 4, keys = 1, fieldAspect = lineAspect(l), strip = stripH)
       lineCard = page.card
+      titleTop = page.title.top
+      titleBottom = page.title.bottom
       val rows = listOf(
         PreSnap.Shift.values().map { s -> Target("Line " + s.label, 0, steps = PreSnap.line(s)) },
         PreSnap.Shift.values().map { s -> Target("LB " + (if (s == PreSnap.Shift.PINCH) "In" else s.label), 0, steps = PreSnap.linebackers(s)) },
@@ -399,7 +434,6 @@ class PlayCallPage(context: Context) {
       set(audible.rect, page.keys[0])
       t += audible
     }
-    titleBottom = PageLayout.TITLE * h
     lineTargets = t
   }
 
@@ -468,11 +502,12 @@ class PlayCallPage(context: Context) {
     layoutLine(l)
     c.drawColor(PAGE)
     fill.color = NAVY
-    c.drawRect(0f, 0f, w, titleBottom, fill)
+    c.drawRect(0f, titleTop, w, titleBottom, fill)
     fill.color = Color.BLACK
     c.drawRect(0f, titleBottom, w, titleBottom + PageLayout.EDGE, fill)
+    drawStrip(c)
     val title = if (l.defense) "DEFENSIVE ADJUSTMENTS" else if (asking && selected == null) "TAP A RECEIVER" else "HOT ROUTES"
-    text(c, title, w / 2f, titleBottom / 2f, 1.8f, Color.WHITE, w * 0.6f)
+    text(c, title, w / 2f, (titleTop + titleBottom) / 2f, 1.8f, Color.WHITE, w * 0.6f)
     val card = lineCard ?: return
     val e = PageLayout.EDGE
     fill.color = Color.BLACK
