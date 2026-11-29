@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: A problem in hakuX itself
+    url: https://github.com/rfandango/hakuX/issues
+    about: If it also happens with the second screen off, it's likely hakuX's; report it there too.

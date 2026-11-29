@@ -1,0 +1,55 @@
+name: Bug report
+description: Something in hakuX DS doesn't work as it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. hakuX DS is a fork of hakuX that adds a second screen; for a problem that also happens in hakuX itself (the game crashes or looks wrong with the second screen off), please report it to [hakuX](https://github.com/rfandango/hakuX/issues) as well.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did and what you saw. Which screen, if it's about one of them.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: dropdown
+    id: device
+    attributes:
+      label: Device
+      options:
+        - Retroid Pocket Duo
+        - AYN Thor
+        - Another device (say which below)
+    validations:
+      required: true
+  - type: input
+    id: build
+    attributes:
+      label: Build
+      description: The release you installed (e.g. dev-2), or "a CI build" and its date.
+      placeholder: dev-2
+    validations:
+      required: true
+  - type: input
+    id: game
+    attributes:
+      label: Game
+      placeholder: ESPN NFL 2K5 (USA)
+  - type: textarea
+    id: screens
+    attributes:
+      label: Screenshots
+      description: Of both screens if you can (drag them in here). They help more than anything else.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: If you have them (adb logcat -s hakuX-ds), or anything else worth knowing.
+      render: text

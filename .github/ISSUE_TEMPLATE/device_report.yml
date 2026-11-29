@@ -1,0 +1,44 @@
+name: Device report
+description: hakuX DS on a handheld other than the Retroid Pocket Duo
+labels: [device]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        hakuX DS is built and tested on the Retroid Pocket Duo. Reports from other dual-screen handhelds tell us what works there and what to fix.
+  - type: input
+    id: device
+    attributes:
+      label: Device
+      placeholder: AYN Thor
+    validations:
+      required: true
+  - type: input
+    id: build
+    attributes:
+      label: Build
+      placeholder: dev-2
+    validations:
+      required: true
+  - type: textarea
+    id: screens
+    attributes:
+      label: Which screen shows what
+      description: Where the game is, where the play-calling page is, and whether either is cut off, stretched or misplaced.
+    validations:
+      required: true
+  - type: dropdown
+    id: touch
+    attributes:
+      label: Touch on the page
+      options:
+        - Works
+        - Partly (say below)
+        - Doesn't work
+    validations:
+      required: true
+  - type: textarea
+    id: odd
+    attributes:
+      label: Anything odd
+      description: Speed, crashes, anything that looks wrong. Screenshots of both screens help.
