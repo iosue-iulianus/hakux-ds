@@ -112,6 +112,65 @@ version 1 (the USA `default.xbe`); other releases show the test page.
   under the title (the game's OFFENSE CHOSE box, which the split takes
   off the top screen): its name and its TE, RB and WR counts, in gold.
 
+## In a game: the score, the pause and the breaks
+
+Only in a game (Quick Game so far; Practice keeps a last game's score and
+clock in memory, so it never shows them).
+
+- **NFL-20** The pause page: while the game is paused (Start's menu and
+  the screens under it: Gamecast, Replay, Options) the page shows the
+  match instead of black (`MatchPage`, read by `Match`, tested in
+  `MatchReadTest` and `MatchPageRenderTest`): both teams' codes (from
+  their playbooks' names, read at run time), their scores, their
+  timeouts left (a pip each) and the team with the ball marked; the
+  quarter and the clock; the down and distance and the ball's spot, as
+  the game's scorebug words them ("1st & 10", "OAK 19": yards rounded
+  up, "& Goal" when the line to gain is the goal line); and the team
+  stats (the game's Gamecast Team Stats: first downs, total, passing and
+  rushing yards, third downs made of tried, penalties and their yards).
+  Under Gamecast and Replay the same page (the game draws its own there).
+  Two keys: **DS SETTINGS** (NFL-24) and **RESUME**.
+- **NFL-21** RESUME presses the game's own buttons, never a memory write
+  (`Resume`, tested in `ResumeTest`): B (at Start's menu it resumes, in
+  Gamecast or Options it backs out), then Start (it closes a replay, or
+  resumes from the menu), in turn, about 0.7 s apart, until the game runs
+  again, six presses at most (device, Nov 29, 2026: each button's effect
+  on each screen).
+- **NFL-22** The score strip: on the play-call and line pages, in a game,
+  a strip across the top: the teams' codes and scores (the team with the
+  ball marked), the quarter and clock, the down and distance and the
+  ball's spot. The cards keep their size: the keys give up the room (the
+  line page's title band).
+- **NFL-23** The breaks, in place of black once the last page's hold has
+  run out, never while the ball is live: the **pregame** (period 0: the
+  matchup, AWAY @ HOME, no stats) and a **quarter's end** (the clock at 0:
+  END OF 1ST QUARTER, HALFTIME, END OF 3RD QUARTER, FINAL, END OF
+  REGULATION when tied, END OF OVERTIME), each the pause page's summary
+  with no keys. A break page stays until a screen comes up, the game
+  pauses or the clock moves: the game sets the next period, its clock
+  full, while its break show is still on (device, Nov 29, 2026: END OF 1ST
+  QUARTER and HALFTIME came up on the Duo with the game's own shows, the
+  halftime page held through the whole show; the pregame's tell, period
+  0, is 2K5Remade's, `unverified`). Replays are not
+  built yet: nothing found tells one apart (#14).
+
+- **NFL-24** Settings: DS SETTINGS on the pause page opens the page's
+  own settings (titled DS SETTINGS, the second screen's, not the game's) (`PageSettings`, tested in `PageSettingsTest`), one row a
+  setting with its choices as keys, the one in effect in gold, and BACK
+  to the pause page; a choice holds at once and is kept for the next game
+  (the app's own preferences). The game resuming closes it. The first
+  setting: the **colour scheme**: **Black** by default (the owner, Nov
+  29, 2026: the navy clashed with the game's halftime and break shows;
+  black ground, the game's slate grey and its scorebug gold), or **Navy**
+  (the play-call screen's). It colours every page round its cards: the
+  pause, break and settings pages, the strip, and the play-call, line and
+  audible pages' ground, title band and keys (the owner, Nov 29, 2026:
+  one look throughout), and the formation and package cards' name bars.
+  The play cards keep the game's own colours (NFL-5, NFL-11): their name
+  bars navy for a pass and maroon for a run, which tell the two apart (the
+  defense's calls navy, as the game's); the key player's slate strip; the
+  game's art.
+
 ## Not yet
 
 What isn't built yet is the fork's open issues (`gh issue list -R
@@ -135,8 +194,11 @@ ds/tools/check-nfl2k5.sh --disc ISO --update o-ipro-p1           # approve a gol
   (the game's own picture of that moment) and a `note` saying where its
   truth comes from. `expect` maps a reader (`read`: `PlayCall.read`;
   `line0`, `line1`: `PlayCall.readLine` for a team; `audible0`,
-  `audible1`: the page's `audibleState` of that line) to the fields it
-  must decode, or to `null` (it must read nothing). The fields are
+  `audible1`: the page's `audibleState` of that line; `match`: `Match.read`,
+  its fields away, home, score "3-0", timeouts "3-3", possession (a code),
+  quarter, clock, down, spot, phase, paused, awayStats and homeStats as
+  the pause page lists them) to the fields it must decode, or to `null`
+  (it must read nothing). The fields are
   `Regress.fields` (team, screen, depth, page from 0, pages, sub, subs,
   formation, items, runs, flipped, favorites, audible, players, keyPlayers,
   spots, receivers as `A=10 B=7 ...` places, personnel, cardFormations,
@@ -149,8 +211,11 @@ ds/tools/check-nfl2k5.sh --disc ISO --update o-ipro-p1           # approve a gol
   why: reported, not failed, and the run fails once it decodes right (take
   it out then).
 - **Goldens:** `golden: {"render": "page" | "line0" | "line1" |
-  "audible0" | "audible1", "file", "tolerance", "maxPixels"}`, by default
-  `golden/<id>.png`, exact. Compared only with `--disc` (they are drawn
+  "audible0" | "audible1" | "match", "file", "tolerance", "maxPixels"}`
+  (`match`: the pause page while paused, else the match's break page), by default
+  `golden/<id>.png`, exact. Drawn in the Navy colour scheme (NFL-24;
+  `-Dds.scheme=BLACK` to look at the other): they hold the reading and the
+  layout, not the colours. Compared only with `--disc` (they are drawn
   with the game's art). `--update ID,GLOB` approves renders as goldens:
   look at them first; never all unless asked with `'*'`. A case whose
   render shows a known wrong field has no golden.
@@ -174,8 +239,9 @@ What the page does between moments is `PageFlow`'s (no drawing in it), and
 `SequencePlaybackTest` plays tapes through it moment by moment: the test
 page never shows in NFL 2K5; at the line the page follows the side last
 called for, whichever team index; a gone page is held at most a second,
-then black (a pause, the huddle, the frames between screens); nothing live
-while paused; a new call at the line (an audible) clears the line page's
+then black (the huddle, the frames between screens); in a game the pause
+page at once while paused and the break pages once the hold has run out
+(NFL-20, NFL-23); nothing live while paused; a new call at the line (an audible) clears the line page's
 picks. Synthetic tapes run in CI. Real ones: `debug.hakux.ds.dumpseq
 NAME:COUNT:FRAMES` on the Duo, pulled into a folder of tape folders
 (`ds-test-data/nfl2k5-sequences/NAME/`) and run with `-Dds.sequences`;
@@ -258,6 +324,27 @@ self-test. It reads HXSNAP1, HXSNAP2 and the Duo's raw `.bin` dumps.
 | `0xBDFBE0` | i8 | the way the offense goes in z: -1 or +1 | -1 in every fixture; +1 `unverified` (the hash shift's sign comes from -1 alone) |
 | `0xB34250` | situation | `+4` u32 yards to go, `+0x38` f32 the ball's z, `+0x48` f32 the line to gain's z | `ytg5`, `ytg10`; not read by the fork yet |
 | `0xB306D0`, `0xB30750`, `0xB30770` | UTF-16 | the stadium's, home team's and visitor's field files (`sNN` + `a`/`d`/`n` + `d`/`r`; `NNh..`, `NNa..`) | `s32dd.iff` / `s32ad.iff` in the fixtures |
+
+### The match (`Match`)
+
+All **device** (Nov 29, 2026: the owner's slots 7 and 8, a Quick Game, NE at
+OAK, checked against the game's scorebug and its Gamecast Team Stats;
+fixtures `game-paused-oak19`, `game-gamecast-ne36`, `game-paused-oak1`).
+First named by 2K5Remade's notes (documentation only), except the stats.
+
+| Address / struct | Type | Meaning | Verified |
+|---|---|---|---|
+| `0xA9288C` | u32 | the mode: 3 in a game, 5 in Practice (0 the front end, 1 loading: 2K5Remade's notes, `unverified`); Franchise and Season `unverified` | 3 in every game capture, 5 in all 37 Practice fixtures |
+| `0xA8BE00` | u32 | the pause count (above): 1 under Start's menu and under Gamecast, Replay and Options | `game-*`; 0 in every Practice fixture |
+| `0xE6028C` | ptr | the period's clock: f32 seconds left at `+0x10` (the scorebug rounds up: 168.47 shows 2:49) | `game-paused-oak19` 2:49, `game-gamecast-ne36` 4:37 |
+| `0xE602C4`, `0xE602B0` | u32, f32 | the period (0 the pregame show per 2K5Remade: `unverified`), its length in seconds | 1 and 300 (5-minute quarters) |
+| `0xE602B4` | u32 | the phase: 4 a scrimmage down (0 pregame, 1 safety kick, 2 kickoff, 3 try: 2K5Remade's, `unverified`) | 4 in every capture |
+| `0xE5FC60`, `0xE5FC20` | team objects | away, home: `+8` a pointer to u32 points, u32 timeouts left, u32 challenges; `+0x18` the team's stats (below); `+0x1C` its roster list | NE 3 and OAK 0, 3 timeouts each, OAK's roster under `0xE5FC20` |
+| `0xE60280` | ptr | the team object with the ball | OAK in `game-paused-oak19`, NE in `game-gamecast-ne36` |
+| `0xE602EC` | ptr | the down: `+4` u32 down, `+0x10` vec4 the ball (x, y, z: f32 cm), `+0x20` the line to gain's; the spot rounds up (18.29 yards from the goal shows OAK 19, 0.52 shows OAK 1, 27.77 to go shows 28) | the three captures against their scorebugs |
+| `0xB30810`, `0xB307D0` | UTF-16 | away's, home's playbook file ("NE-pb.iff"): the team code before `-` | `game-*`; Practice holds its teams' too |
+| stats, at team `+0x18` | 0x27C bytes (`0xBF0B5C` away, `0xBF08E0` home here) | `+0x110` i16 rushing yards, `+0x128` i16 passing yards (`+0x12A` the longest pass), `+0x214` u32 first downs, `+0x218`, `+0x21C` u32 third downs tried, made, `+0x240` u32 penalties, `+0x244` f32 their yards, `+0x26C`, `+0x270` pass and run plays, `+0x274` u32 seconds of possession before this drive; Total Yards is passing plus rushing | NE 4, 69, 3, 1 of 2, 1 for 10 and OAK's 6 for 18 (slot 8); NE 1, 15, 0, 1 of 1 (slot 7); turnovers not found (none in any capture) |
+| `0xAC7444` | u32 | 2K5Remade's pause flag: 0 under Start's menu, Gamecast and Replay alike: not ours | `game-*` |
 
 ### The frame and the panel (`ds_frame.c`, `pbdraw.c`, `Split`)
 
@@ -350,6 +437,19 @@ Tried and dropped, or traps already hit: read before trying them again.
   first-down line and no blue line of scrimmage: those are the 3D view's.
 - **The pause menu.** The shown flag stays 1 under Start's menu; without
   the pause count check a tap pressed the pause menu's buttons (`6a05052`).
+- **2K5Remade's pause flag `0xAC7444`.** It stayed 0 on Start's menu, in
+  Gamecast and in a replay on the Duo (Nov 29, 2026); the pause count
+  `0xA8BE00` is the one.
+- **A match without the mode.** Practice keeps a match in memory that
+  passes every range check (1st, 5:00, 0-0, a down at the ball's spot):
+  only the mode `0xA9288C` (5) tells it from a game's kickoff.
+- **One press for RESUME.** Start closes a replay but does nothing in
+  Gamecast; B backs out of Gamecast and resumes from the menu but does
+  nothing in a replay (device, Nov 29, 2026): RESUME presses both in turn
+  while the pause count stays up.
+- **Time of possession from the stats.** `+0x274` holds the seconds before
+  the drive under way; the game's page adds the running drive (OAK's 4
+  showed 0:00:07), so the page leaves it out.
 - **Formations with a slot id of 11** (Ace Trips Open, Hail Mary, Prevent)
   were dropped whole until `635c60a`: slot ids run to 11.
 - **PC harness traps.** RetroArch's screenshots are 240 x 135 unless it

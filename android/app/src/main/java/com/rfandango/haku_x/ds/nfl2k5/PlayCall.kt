@@ -146,6 +146,12 @@ object PlayCall {
   /** The favorites card's name (the game's own lettering of it is on the card's field). */
   const val FAVORITES = "Favorites"
 
+  /**
+   * The game is paused: Start's menu and every screen under it (Gamecast,
+   * Replay, Options: the count stays 1 in each, device, Nov 29, 2026).
+   */
+  fun paused(m: GameMemory): Boolean = m.phys(PAUSED) >= 0 && m.u32(PAUSED) != 0
+
   /** The play-call screen shown now, or null (none up, the game paused, or the memory isn't NFL 2K5's). */
   fun read(m: GameMemory): State? = try {
     if (m.u32(PAUSED) != 0) null
