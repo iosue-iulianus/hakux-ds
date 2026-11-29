@@ -1,11 +1,12 @@
 # hakuX DS: builds the native core and the debug APK on every push to the
 # ds branch, on every pull request into it, and by hand from the Actions
 # tab. The APK (and the unstripped core, for symbolizing crashes) are
-# attached to the run as artifacts. A push to ds changing documentation
-# only (*.md) skips it; a pull request always runs it, since `apk` is a
-# check ds requires and one that never reports would hold the pull request
-# forever. A newer push to a pull request cancels its older run (a run on
-# ds is kept: its APK may become a release).
+# attached to the run as artifacts. A change that can't affect the APK
+# (documentation, the issue and pull request templates, the workflows that
+# only check or report: ds/ci/build-needed.sh) skips the build: the
+# `changes` job decides in seconds, and a skipped `apk` counts as passing
+# for ds's required checks. A newer push to a pull request cancels its
+# older run (a run on ds is kept: its APK may become a release).
 #
 # Signing: the repository secret DS_DEBUG_KEYSTORE_B64 (a debug keystore,
 # base64; store and key password "android", alias "androiddebugkey") signs
@@ -18,7 +19,6 @@ name: hakuX DS
 on:
   push:
     branches: [ds]
-    paths-ignore: ["**.md"]
   pull_request:
     branches: [ds]
   workflow_dispatch:
@@ -28,7 +28,33 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # whether the change can affect the APK (by hand from the Actions tab: always)
+  changes:
+    runs-on: ubuntu-24.04
+    outputs:
+      build: ${{ steps.decide.outputs.build }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
+      - id: decide
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          bash ds/ci/build-needed.sh test > /dev/null
+          if [ "$EVENT" = workflow_dispatch ]; then echo build=true >> "$GITHUB_OUTPUT"; exit 0; fi
+          # a pull request: its merge into ds against ds (the first parent); a push: against the ds before it
+          base=HEAD^1
+          if [ "$EVENT" = push ] && [ -n "$BEFORE" ] && [ "$BEFORE" != 0000000000000000000000000000000000000000 ] \
+             && git fetch -q --depth=1 origin "$BEFORE"; then
+            base=$BEFORE
+          fi
+          bash ds/ci/build-needed.sh "$base" HEAD >> "$GITHUB_OUTPUT"
+
   apk:
+    needs: changes
+    if: needs.changes.outputs.build == 'true'
     runs-on: ubuntu-24.04
     env:
       NDK_VERSION: 29.0.14206865
