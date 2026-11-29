@@ -61,8 +61,25 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      # The native core is reused when nothing it is built from has changed
+      # (ds/ci/core-key.sh: the key covers its sources, the FEX version,
+      # deps.sh, this file and the NDK; its self-test first). An exact match
+      # only: anything else builds it, then keeps it for the next runs.
+      - name: Core key
+        id: core
+        run: |
+          bash ds/ci/core-key.sh test > /dev/null
+          echo "key=$(bash ds/ci/core-key.sh HEAD)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache/restore@v4
+        id: core-cache
+        with:
+          path: core-out
+          key: ${{ steps.core.outputs.key }}
+
       # The FEX fork and the FEX submodules it builds with (android/README.md)
       - name: Submodules
+        if: steps.core-cache.outputs.cache-hit != 'true'
         run: |
           git submodule update --init --depth 1 external/fex
           git -C external/fex submodule update --init --depth 1 External/fmt External/range-v3 \
@@ -76,9 +93,12 @@ jobs:
           java-version: "21"
           cache: gradle
 
-      - name: NDK and Ninja
+      - name: Ninja
+        run: sudo apt-get install -y -q ninja-build
+
+      - name: NDK
+        if: steps.core-cache.outputs.cache-hit != 'true'
         run: |
-          sudo apt-get install -y -q ninja-build
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK_VERSION" > /dev/null
           echo "ANDROID_NDK=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
 
@@ -111,6 +131,9 @@ jobs:
         run: python3 ds/mods/nfl2k5_widescreen.py test
 
       - name: Core
+        if: steps.core-cache.outputs.cache-hit != 'true'
+        env:
+          KEY: ${{ steps.core.outputs.key }}
         run: |
           set -o pipefail
           cmake -S native -B build/native/core -G Ninja \
@@ -120,6 +143,33 @@ jobs:
           ninja -C build/native/core hakuxcore 2>&1 | tee "$RUNNER_TEMP/build.log" | grep -E "error|warning: unused" | head -n 50 || true
           test -f build/native/core/libhakuxcore.so
           bash tools/native/app-libs.sh
+          # kept for the next runs: the app's libraries, the unstripped core, its key
+          mkdir -p core-out
+          cp android/app/src/main/jniLibs/arm64-v8a/*.so core-out/
+          cp build/native/core/libhakuxcore.so core-out/libhakuxcore.unstripped.so
+          echo "$KEY" > core-out/KEY
+          echo "::notice title=Core::built ($KEY)"
+
+      - uses: actions/cache/save@v4
+        if: steps.core-cache.outputs.cache-hit != 'true'
+        with:
+          path: core-out
+          key: ${{ steps.core.outputs.key }}
+
+      # a cached core used only when the key it was kept with is this run's
+      - name: Core from the cache
+        if: steps.core-cache.outputs.cache-hit == 'true'
+        env:
+          KEY: ${{ steps.core.outputs.key }}
+        run: |
+          [ "$(cat core-out/KEY)" = "$KEY" ] || { echo "::error::the cached core's key isn't this run's"; exit 1; }
+          mkdir -p android/app/src/main/jniLibs/arm64-v8a build/native/core
+          for f in core-out/*.so; do
+            [ "$f" = core-out/libhakuxcore.unstripped.so ] || cp "$f" android/app/src/main/jniLibs/arm64-v8a/
+          done
+          cp core-out/libhakuxcore.unstripped.so build/native/core/libhakuxcore.so
+          ls -la android/app/src/main/jniLibs/arm64-v8a
+          echo "::notice title=Core::from the cache ($KEY)"
 
       - name: Signing key
         env:
