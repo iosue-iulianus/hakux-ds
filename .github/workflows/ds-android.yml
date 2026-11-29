@@ -1,6 +1,9 @@
 # hakuX DS: builds the native core and the debug APK on every push to the
-# ds branch, and by hand from the Actions tab. The APK (and the unstripped
-# core, for symbolizing crashes) are attached to the run as artifacts.
+# ds branch, on every pull request into it, and by hand from the Actions
+# tab. The APK (and the unstripped core, for symbolizing crashes) are
+# attached to the run as artifacts. Changes to documentation only (*.md)
+# skip it; a newer push to a pull request cancels its older run (a run on
+# ds is kept: its APK may become a release).
 #
 # Signing: the repository secret DS_DEBUG_KEYSTORE_B64 (a debug keystore,
 # base64; store and key password "android", alias "androiddebugkey") signs
@@ -13,7 +16,15 @@ name: hakuX DS
 on:
   push:
     branches: [ds]
+    paths-ignore: ["**.md"]
+  pull_request:
+    branches: [ds]
+    paths-ignore: ["**.md"]
   workflow_dispatch:
+
+concurrency:
+  group: ds-android-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   apk:
