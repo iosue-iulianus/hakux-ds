@@ -1,8 +1,10 @@
 # hakuX DS: builds the native core and the debug APK on every push to the
 # ds branch, on every pull request into it, and by hand from the Actions
 # tab. The APK (and the unstripped core, for symbolizing crashes) are
-# attached to the run as artifacts. Changes to documentation only (*.md)
-# skip it; a newer push to a pull request cancels its older run (a run on
+# attached to the run as artifacts. A push to ds changing documentation
+# only (*.md) skips it; a pull request always runs it, since `apk` is a
+# check ds requires and one that never reports would hold the pull request
+# forever. A newer push to a pull request cancels its older run (a run on
 # ds is kept: its APK may become a release).
 #
 # Signing: the repository secret DS_DEBUG_KEYSTORE_B64 (a debug keystore,
@@ -19,7 +21,6 @@ on:
     paths-ignore: ["**.md"]
   pull_request:
     branches: [ds]
-    paths-ignore: ["**.md"]
   workflow_dispatch:
 
 concurrency:
