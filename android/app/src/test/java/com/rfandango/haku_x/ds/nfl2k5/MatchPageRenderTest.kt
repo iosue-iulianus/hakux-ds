@@ -93,11 +93,13 @@ class MatchPageRenderTest {
     val page = PlayCallPage(RuntimeEnvironment.getApplication())
     page.size(PageRender.W, PageRender.H)
     page.match = match
+    page.colours = Colours.of(PageSettings.Scheme.BLACK)
     val b = Bitmap.createBitmap(PageRender.W, PageRender.H, Bitmap.Config.ARGB_8888)
     page.draw(Canvas(b), s)
     PageRender.save(b, PageRender.out().resolve("match-strip-plays.png"))
-    /* the strip's dark band across the top, the title's navy under it */
-    assertNotEquals(PAGE_COLOUR, b.getPixel(4, 4))
+    /* Black (NFL-24): the ground black round the cards, the pass bars still the game's navy and the run's maroon */
+    assertEquals(Color.BLACK, b.getPixel(PageRender.W / 2, PageRender.H - 4))
+    assertEquals(Color.rgb(0x57, 0x21, 0x21), b.getPixel(PageRender.W / 2, (PageRender.H * 0.72f).toInt()))
 
     val form = s.copy(screen = PlayCall.Screen.FORMATIONS, depth = 0, items = listOf("I Pro"), formation = null, runs = null, subs = 3)
     val f = Bitmap.createBitmap(PageRender.W, PageRender.H, Bitmap.Config.ARGB_8888)

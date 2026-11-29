@@ -3,7 +3,8 @@ package com.rfandango.haku_x.ds.nfl2k5
 import android.graphics.Color
 
 /**
- * The colours of the page's own pages, by scheme (NFL-24). [band] is the
+ * The colours of the page's own pages and of the play-call and line pages
+ * round their cards, by scheme (NFL-24). [band] is the
  * situation band's ground; [down] and [downInk] the down and spot's box and
  * lettering (Black: the game's scorebug gold box, black figures).
  */
@@ -19,6 +20,8 @@ data class Colours(
   val row: Int,
   val rowAlt: Int,
   val strip: Int,
+  /** the line page's receiver keys, apart from its action keys */
+  val pick: Int,
 ) {
   companion object {
     val GOLD = Color.rgb(0xD7, 0xBF, 0x4F)
@@ -31,13 +34,13 @@ data class Colours(
       PageSettings.Scheme.BLACK -> Colours(
         page = Color.BLACK, title = Color.rgb(0x10, 0x10, 0x12), rule = GOLD,
         band = SLATE, bandInk = Color.WHITE, down = GOLD, downInk = Color.BLACK,
-        panel = SLATE, row = SLATE, rowAlt = SLATE_DARK, strip = Color.BLACK,
+        panel = SLATE, row = SLATE, rowAlt = SLATE_DARK, strip = Color.BLACK, pick = SLATE_DARK,
       )
       /* the play-call screen's navy */
       PageSettings.Scheme.NAVY -> Colours(
         page = PAGE_COLOUR, title = NAVY, rule = Color.BLACK,
         band = NAVY, bandInk = Color.WHITE, down = NAVY, downInk = GOLD,
-        panel = SLATE, row = SLATE, rowAlt = SLATE_DARK, strip = Color.rgb(0x08, 0x08, 0x10),
+        panel = SLATE, row = SLATE, rowAlt = SLATE_DARK, strip = Color.rgb(0x08, 0x08, 0x10), pick = NAVY,
       )
     }
   }

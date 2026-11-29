@@ -51,7 +51,6 @@ class PlayCallPage(context: Context) {
 
   private companion object {
     /* the game's play-call colours */
-    val PAGE = PAGE_COLOUR
     val NAVY = Color.rgb(0x21, 0x21, 0x57)
     val MAROON = Color.rgb(0x57, 0x21, 0x21)
     val SLATE = Color.rgb(0x39, 0x40, 0x4A)
@@ -251,10 +250,14 @@ class PlayCallPage(context: Context) {
     }
   private val matchPage = MatchPage()
 
-  /** The strip's colours: the page's own scheme (NFL-24). */
-  var stripColours: Colours
-    get() = matchPage.colours
+  /**
+   * The page's colour scheme (NFL-24): its ground, title band, the line under
+   * it, its keys and the strip. The cards keep the game's own colours (the
+   * name bars navy for a pass, maroon for a run; the key player's slate strip).
+   */
+  var colours: Colours = Colours.of(PageSettings.Scheme.BLACK)
     set(v) {
+      field = v
       matchPage.colours = v
     }
   private val stripH: Float get() = if (match != null) PageLayout.STRIP else 0f
@@ -335,16 +338,16 @@ class PlayCallPage(context: Context) {
 
   fun draw(c: Canvas, s: PlayCall.State) {
     layout(s)
-    c.drawColor(PAGE)
+    c.drawColor(colours.page)
     if (panelShown) {
       drawPanel(c)
       drawStrip(c)
       return
     }
     /* the title band */
-    fill.color = NAVY
+    fill.color = colours.title
     c.drawRect(0f, titleTop, w, titleBottom, fill)
-    fill.color = Color.BLACK
+    fill.color = colours.rule
     c.drawRect(0f, titleBottom, w, titleBottom + PageLayout.EDGE, fill)
     val title = when (s.screen) {
       PlayCall.Screen.PACKAGES -> "PACKAGE"
@@ -507,10 +510,10 @@ class PlayCallPage(context: Context) {
 
   fun drawLine(c: Canvas, l: PlayCall.Line) {
     layoutLine(l)
-    c.drawColor(PAGE)
-    fill.color = NAVY
+    c.drawColor(colours.page)
+    fill.color = colours.title
     c.drawRect(0f, titleTop, w, titleBottom, fill)
-    fill.color = Color.BLACK
+    fill.color = colours.rule
     c.drawRect(0f, titleBottom, w, titleBottom + PageLayout.EDGE, fill)
     drawStrip(c)
     val title = if (l.defense) "DEFENSIVE ADJUSTMENTS" else if (asking && selected == null) "TAP A RECEIVER" else "HOT ROUTES"
@@ -564,7 +567,7 @@ class PlayCallPage(context: Context) {
     for (t in lineTargets) {
       val down = t === pressed
       val picked = t.select != null && t.select == selected
-      fill.color = if (down || picked) PRESSED else if (t.select != null) NAVY else SLATE
+      fill.color = if (down || picked) PRESSED else if (t.select != null) colours.pick else colours.panel
       c.drawRect(t.rect, fill)
       c.drawRect(t.rect, outline)
       val icon = t.select?.let { buttonIcon(it) }
@@ -810,7 +813,7 @@ class PlayCallPage(context: Context) {
   }
 
   private fun drawKey(c: Canvas, t: Target, down: Boolean) {
-    fill.color = if (down) PRESSED else SLATE
+    fill.color = if (down) PRESSED else colours.panel
     c.drawRect(t.rect, fill)
     c.drawRect(t.rect, outline)
     val scale = if (t.name.length <= 1) 2.2f else 1.7f

@@ -159,12 +159,15 @@ clock in memory, so it never shows them).
   setting with its choices as keys, the one in effect in gold, and BACK
   to the pause page; a choice holds at once and is kept for the next game
   (the app's own preferences). The game resuming closes it. The first
-  setting: the **colour scheme** of the page's own pages (pause, breaks,
-  settings, the strip): **Black** by default (the owner, Nov 29, 2026: the
-  navy clashed with the game's halftime and break shows; black ground,
-  the game's slate grey and its scorebug gold), or **Navy** (the
-  play-call screen's). The play-call and line pages keep the game's own
-  colours (NFL-11).
+  setting: the **colour scheme**: **Black** by default (the owner, Nov
+  29, 2026: the navy clashed with the game's halftime and break shows;
+  black ground, the game's slate grey and its scorebug gold), or **Navy**
+  (the play-call screen's). It colours every page round its cards: the
+  pause, break and settings pages, the strip, and the play-call, line and
+  audible pages' ground, title band and keys (the owner, Nov 29, 2026:
+  one look throughout). The cards keep the game's own colours (NFL-5,
+  NFL-11): the name bars navy for a pass and maroon for a run, which tell
+  the two apart; the key player's slate strip; the game's art.
 
 ## Not yet
 
@@ -208,7 +211,9 @@ ds/tools/check-nfl2k5.sh --disc ISO --update o-ipro-p1           # approve a gol
 - **Goldens:** `golden: {"render": "page" | "line0" | "line1" |
   "audible0" | "audible1" | "match", "file", "tolerance", "maxPixels"}`
   (`match`: the pause page while paused, else the match's break page), by default
-  `golden/<id>.png`, exact. Compared only with `--disc` (they are drawn
+  `golden/<id>.png`, exact. Drawn in the Navy colour scheme (NFL-24;
+  `-Dds.scheme=BLACK` to look at the other): they hold the reading and the
+  layout, not the colours. Compared only with `--disc` (they are drawn
   with the game's art). `--update ID,GLOB` approves renders as goldens:
   look at them first; never all unless asked with `'*'`. A case whose
   render shows a known wrong field has no golden.

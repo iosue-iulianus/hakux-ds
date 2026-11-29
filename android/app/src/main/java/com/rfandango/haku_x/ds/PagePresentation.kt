@@ -405,7 +405,7 @@ private class PageView(
   private fun applySettings() {
     val c = Colours.of(settings.scheme)
     matchPage.colours = c
-    playPage.stripColours = c
+    playPage.colours = c
   }
 
   /** A tap on the pause page or its settings: the key's action. */
