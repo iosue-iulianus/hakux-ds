@@ -193,7 +193,11 @@ check from Settings. Remove the file after.
 - **Never commit game data:** disc images, XBEs, RAM dumps (`.bin`),
   snapshots (`.snap`), savestates, decoded textures or fonts, screenshots
   of the game, goldens rendered with the game's art. Fixtures live outside
-  the repository (see the regression suite).
+  the repository (see the regression suite). CI refuses a pull request that
+  adds them (`ds/ci/no-game-data.sh`: the game's files by name or by their
+  first bytes, images outside `ds/ci/game-data-allow.txt`, files over 2 MB);
+  the project's own images go in the allowlist in the pull request adding
+  them.
 - **Pull requests:** work on an issue goes on its own branch
   (`issue-<N>-<a few words>`) and reaches `ds` by a pull request, filled
   in from `.github/pull_request_template.md`: `Fixes #N` in the pull

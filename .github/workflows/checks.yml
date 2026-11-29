@@ -1,0 +1,26 @@
+# Quick checks on every pull request into ds (seconds; the build and tests
+# are ds-android.yml). No game data: the repository is public, so a pull
+# request adding the game's files, an image outside the allowlist or a big
+# file fails (ds/ci/no-game-data.sh, its self-test first).
+name: Checks
+
+on:
+  pull_request:
+    branches: [ds]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  game-data:
+    runs-on: ubuntu-24.04
+    steps:
+      # the pull request merged into ds, and ds before it (its first parent)
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
+      - name: Self-test
+        run: bash ds/ci/no-game-data.sh test
+      - name: No game data in the pull request
+        run: bash ds/ci/no-game-data.sh HEAD^1 HEAD
