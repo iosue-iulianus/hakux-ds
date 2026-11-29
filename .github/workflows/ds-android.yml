@@ -85,13 +85,19 @@ jobs:
           git -C external/fex submodule update --init --depth 1 External/fmt External/range-v3 \
             External/rpmalloc External/unordered_dense External/xxhash Source/Common/cpp-optparse
 
-      # Gradle's downloads kept between runs (keyed by the build files), among
-      # them Robolectric's Android libraries, 400 MB the tests run offline from
+      # Gradle's downloads kept between runs, among them Robolectric's Android
+      # libraries, 400 MB the tests run offline from. Keyed by the app's own
+      # Gradle files only: by default every Gradle file in the checkout
+      # counts, FEX's submodule too, which a run with a cached core doesn't
+      # check out, and the key missed
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "21"
           cache: gradle
+          cache-dependency-path: |
+            android/**/*.gradle*
+            android/**/gradle-wrapper.properties
 
       - name: Ninja
         run: sudo apt-get install -y -q ninja-build
