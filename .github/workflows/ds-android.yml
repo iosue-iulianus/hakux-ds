@@ -68,10 +68,13 @@ jobs:
           git -C external/fex submodule update --init --depth 1 External/fmt External/range-v3 \
             External/rpmalloc External/unordered_dense External/xxhash Source/Common/cpp-optparse
 
+      # Gradle's downloads kept between runs (keyed by the build files), among
+      # them Robolectric's Android libraries, 400 MB the tests run offline from
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "21"
+          cache: gradle
 
       - name: NDK and Ninja
         run: |
