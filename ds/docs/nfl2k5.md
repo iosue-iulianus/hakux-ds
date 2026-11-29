@@ -91,7 +91,8 @@ version 1 (the USA `default.xbe`); other releases show the test page.
   receiver on the card to pick him (ringed in gold), or drag from him to
   draw his hot route (the drag's direction read as the game's stick reads
   it: up Go, down Stop, out Out, in In and the diagonals), drawn in gold
-  with its name; the route keys and pass block apply to the one picked;
+  with its name (inside the card, clear of every route's line and arrow,
+  the players and the other names: `RouteLabel`); the route keys and pass block apply to the one picked;
   flip the play or its routes; on
   defense the line's, linebackers' and backs' shifts. **Audible** opens the
   three audible plays as cards (each with its own formation, art and key

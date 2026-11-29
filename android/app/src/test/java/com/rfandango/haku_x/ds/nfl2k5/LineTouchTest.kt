@@ -99,4 +99,28 @@ class LineTouchTest {
     assertTrue(inside > 50)
     assertEquals(0, outside)
   }
+
+  @Test
+  fun everyReceiversHotRouteNamedInsideTheCard() {
+    // the issue #4 case: five routes and their names on one card, to look at and kept inside
+    PageRender.gameArt() /* the game's lettering with -Dds.disc, else the page's own */
+    val l = line()
+    val p = page()
+    p.selected = PlayCall.Button.B
+    p.hot[PlayCall.Button.L] = PreSnap.Route.OUT
+    p.hot[PlayCall.Button.X] = PreSnap.Route.CORNER
+    p.hot[PlayCall.Button.B] = PreSnap.Route.SLANT
+    p.hot[PlayCall.Button.Y] = PreSnap.Route.SPEED_UNDER
+    p.hot[PlayCall.Button.A] = PreSnap.Route.SPEED_OUT
+    val bmp = android.graphics.Bitmap.createBitmap(1280, 960, android.graphics.Bitmap.Config.ARGB_8888)
+    p.drawLine(android.graphics.Canvas(bmp), l)
+    PageRender.save(bmp, PageRender.out().resolve("line-hot-all.png"))
+    val field = PageLayout.line(1280f, 960f, rows = 3, cols = 3, keys = 3).card.field
+    val yellow = android.graphics.Color.rgb(0xF5, 0xD5, 0x20)
+    var outside = 0
+    for (y in 0 until 960 step 2) for (x in 0 until 1280 step 2) if (bmp.getPixel(x, y) == yellow) {
+      if (x < field.left - 1 || x > field.right + 1 || y < field.top - 1 || y > field.bottom + 1) outside++
+    }
+    assertEquals(0, outside)
+  }
 }

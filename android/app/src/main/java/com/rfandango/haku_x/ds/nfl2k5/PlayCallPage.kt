@@ -423,15 +423,22 @@ class PlayCallPage(context: Context) {
     layoutLine(l)
     val card = lineCard ?: return emptyMap()
     lineArt(l)?.let { a -> artButtons(a, rect(card.field), l.flipped).takeIf { it.isNotEmpty() }?.let { return it } }
-    val r = card.field
+    return l.spots.orEmpty().filter { it.button != null }.associate { p -> p.button!! to spotAt(l, p) }
+  }
+
+  /** Where a player is drawn on the line card as [drawField] places him. */
+  private fun spotAt(l: PlayCall.Line, p: PlayCall.Spot): Pair<Float, Float> {
+    val r = lineCard?.field ?: return 0f to 0f
     val f = Framing.of(r.width, r.height, false, l.defense)
     val seen = f.sprite * 0.5f * 23f / 32f
-    return l.spots.orEmpty().filter { it.button != null }.associate { p ->
-      val x = if (l.flipped) -p.x else p.x
-      p.button!! to ((r.centerX + x * f.sx).coerceIn(r.left + seen, r.right - seen) to
-        (r.top + f.lineFromTop - f.up(p.y.toFloat())).coerceIn(r.top + seen, r.bottom - seen))
-    }
+    val x = if (l.flipped) -p.x else p.x
+    return (r.centerX + x * f.sx).coerceIn(r.left + seen, r.right - seen) to
+      (r.top + f.lineFromTop - f.up(p.y.toFloat())).coerceIn(r.top + seen, r.bottom - seen)
   }
+
+  /** Every player on the line card: the receivers where they are drawn, the rest where [drawField] places them. */
+  private fun players(l: PlayCall.Line): List<Pair<Float, Float>> =
+    receivers(l).values.toList() + l.spots.orEmpty().filter { it.button == null }.map { spotAt(l, it) }
 
   /** The receiver under a touch on the line card, if any. */
   fun receiverAt(l: PlayCall.Line, x: Float, y: Float): PlayCall.Button? {
@@ -470,28 +477,30 @@ class PlayCallPage(context: Context) {
     val f = Framing.of(card.field.width, card.field.height, false, false)
     val field = rect(card.field)
     val lw = field.width() * 0.009f
-    c.save()
-    c.clipRect(field)
-    for ((b, route) in hot) {
-      val (px, py) = at[b] ?: continue
+    /* each route's points, kept inside the card, its arrowhead with it (a wideout's out ran off the edge) */
+    val m = lw * 3f
+    val drawn = hot.entries.sortedBy { it.key.ordinal }.mapNotNull { (b, route) ->
+      val (px, py) = at[b] ?: return@mapNotNull null
       val out = if (receiverX(l, b) >= 0) 1f else -1f
-      /* kept inside the card, its arrowhead with it (a wideout's out ran off the edge) */
-      val m = lw * 3f
-      val pts = PreSnap.shape(route).map { (x, y) ->
+      route to PreSnap.shape(route).map { (x, y) ->
         (px + out * x * f.sx).coerceIn(field.left + m, field.right - m) to (py - y * f.sy).coerceIn(field.top + m, field.bottom - m)
       }
-      routeLine(c, pts, lw, HOT_YELLOW)
     }
+    c.save()
+    c.clipRect(field)
+    for ((_, pts) in drawn) routeLine(c, pts, lw, HOT_YELLOW)
     c.restore()
-    /* the routes' names, kept inside the card (a wideout's ran off the screen) */
-    for ((b, route) in hot) {
-      val (px, py) = at[b] ?: continue
-      val out = if (receiverX(l, b) >= 0) 1f else -1f
-      val end = PreSnap.shape(route).last().let { (x, y) -> (px + out * x * f.sx).coerceIn(field.left, field.right) to (py - y * f.sy).coerceIn(field.top, field.bottom) }
-      val half = width(route.label, 0.9f) / 2f + 8f
-      val tx = end.first.coerceIn(field.left + half, field.right - half)
-      val ty = (end.second - 22f).coerceIn(field.top + 20f, field.bottom - 12f)
-      text(c, route.label, tx, ty, 0.9f, HOT_YELLOW, field.width() * 0.4f)
+    /* the routes' names inside the card, clear of the routes' lines and arrows, the players and each other (issue #4) */
+    val inCard = RouteLabel.Box(field.left, field.top, field.right, field.bottom)
+    val taken = ArrayList<RouteLabel.Box>()
+    for ((route, pts) in drawn) {
+      val maxW = field.width() * 0.4f
+      val tw = minOf(width(route.label, 0.9f), maxW)
+      val box = RouteLabel.place(
+        pts, tw + 8f, labelHeight(0.9f), inCard, drawn.map { it.second }, players(l), f.sprite, taken, gap = lw * 2.4f,
+      )
+      taken += box
+      text(c, route.label, box.centerX, box.centerY, 0.9f, HOT_YELLOW, maxW)
     }
     drag?.takeIf { it.size > 1 }?.let { d -> routeLine(c, d, lw, HOT_YELLOW, arrow = false) }
     /* the picked receiver ringed; asked for one, all of them */
@@ -1133,6 +1142,9 @@ class PlayCallPage(context: Context) {
     fallback.textSize = 22f * scale
     return fallback.measureText(s)
   }
+
+  /** A line of lettering's height at scale. */
+  private fun labelHeight(scale: Float): Float = GameArt.font?.let { it.line * scale } ?: (22f * scale)
 
   /** s centred on (cx, cy), shrunk to fit max. */
   private fun text(c: Canvas, s: String, cx: Float, cy: Float, scale: Float, colour: Int, max: Float) {
