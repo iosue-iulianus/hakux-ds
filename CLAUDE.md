@@ -142,6 +142,35 @@ Logs: `adb logcat -s hakuX-ds`. The Duo drops every line below error
 level, so the fork logs at error. Screens: `adb exec-out screencap -d
 <display-id> -p` (`dumpsys SurfaceFlinger --display-id` lists them).
 
+## Releases and the updater
+
+The fork's builds look for a newer release of the fork's own
+(`ds/DsUpdates.kt`, hooked into hakuX's `data/Updates.kt`) each time the
+app starts and from Settings, Updates. They never look at hakuX's
+releases, which would install over the player's hakuX. Releases are
+tagged `dev-<N>`, and each build carries its own N (`DS_RELEASE` in
+`android/app/build.gradle.kts`). A release is offered when its N is
+higher than the build's and it has an `.apk` asset. Pre-releases count;
+drafts don't. The downloaded APK must have the installed app's package
+and certificate, or it is refused.
+
+To cut a release (only when the owner asks):
+
+1. Raise `DS_RELEASE` to the new N in its own commit (`ds: release dev-N`)
+   on `ds`, and build the debug APK from that commit (CI's, or
+   `tools/build-local.sh`); check the signer is the fork's key.
+2. Tag that commit `dev-N` and publish a release with the APK as
+   `hakux-ds-dev-N.apk`. Builds at or after the commit carry N, so the
+   release isn't offered to them.
+3. Keep earlier releases: the README's images are their assets.
+
+`dev-1` has no updater: its players install the first release after it by
+hand, once, and that release's notes say so.
+
+To try the update path on a device: put an older number in the debug
+build's `files/debug_update_version` (`echo 0 > ...` with `run-as`), then
+check from Settings. Remove the file after.
+
 ## Session rules
 
 - **Rule first, then code, then tests.** A change to what a game's page
