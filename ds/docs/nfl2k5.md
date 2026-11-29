@@ -165,9 +165,11 @@ clock in memory, so it never shows them).
   (the play-call screen's). It colours every page round its cards: the
   pause, break and settings pages, the strip, and the play-call, line and
   audible pages' ground, title band and keys (the owner, Nov 29, 2026:
-  one look throughout). The cards keep the game's own colours (NFL-5,
-  NFL-11): the name bars navy for a pass and maroon for a run, which tell
-  the two apart; the key player's slate strip; the game's art.
+  one look throughout), and the formation and package cards' name bars.
+  The play cards keep the game's own colours (NFL-5, NFL-11): their name
+  bars navy for a pass and maroon for a run, which tell the two apart (the
+  defense's calls navy, as the game's); the key player's slate strip; the
+  game's art.
 
 ## Not yet
 

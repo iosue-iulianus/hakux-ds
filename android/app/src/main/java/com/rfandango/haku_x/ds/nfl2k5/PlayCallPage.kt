@@ -624,9 +624,14 @@ class PlayCallPage(context: Context) {
       }
     }
     val label = rect(parts.bar)
-    /* the game's bars: maroon for a run, navy for a pass (and for formations, packages, the defense's calls) */
+    /* a play's bar as the game's: maroon for a run, navy for a pass (and the defense's calls); formations' and packages' in the scheme's (NFL-24) */
     val run = s.runs?.getOrNull(targets.filter { it.card }.indexOf(t)) == true
-    fill.color = if (down) PRESSED else if (run) MAROON else NAVY
+    fill.color = when {
+      down -> PRESSED
+      s.screen != PlayCall.Screen.PLAYS -> colours.band
+      run -> MAROON
+      else -> NAVY
+    }
     c.drawRect(label, fill)
     if (s.screen == PlayCall.Screen.FORMATIONS) {
       val nameY = if (s.subs > 1) label.top + 44f else label.centerY() - 4f
