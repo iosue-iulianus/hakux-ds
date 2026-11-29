@@ -165,6 +165,13 @@ level, so the fork logs at error. Screens: `adb exec-out screencap -d
   snapshots (`.snap`), savestates, decoded textures or fonts, screenshots
   of the game, goldens rendered with the game's art. Fixtures live outside
   the repository (see the regression suite).
+- **Pull requests:** work on an issue goes on its own branch
+  (`issue-<N>-<a few words>`) and reaches `ds` by a pull request, filled
+  in from `.github/pull_request_template.md`: `Fixes #N` in the pull
+  request, never in a commit message (it would close the issue the moment
+  the commit reaches `ds`), how it was tested on the host and on the Duo.
+  Merged with a merge commit, not a squash: branches may build on each
+  other's commits.
 - **Style:** readable over clever; small commits, one idea each; no em
   dashes in docs, comments or commit messages; numbers tagged **host** or
   **device** (where they were measured).
