@@ -106,7 +106,7 @@ layout goes to the Duo. Its cases, fields and goldens:
 
 CI (`.github/workflows/ds-android.yml`) runs the C host tests,
 `snapdiff.py test` and the widescreen generator's self-test, builds the core and the debug APK on every push to
-`ds`, runs the unit tests and attaches the APK as an artifact, signed with the fork's debug key (its certificate's SHA-256 is
+`ds` and every pull request into it (not for changes to `*.md` only), runs the unit tests and attaches the APK as an artifact, signed with the fork's debug key (its certificate's SHA-256 is
 printed in the run's Signer step). Pushes need the owner's OK.
 
 ```sh
