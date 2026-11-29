@@ -115,7 +115,7 @@ layout goes to the Duo. Its cases, fields and goldens:
 
 CI (`.github/workflows/ds-android.yml`) runs the C host tests,
 `snapdiff.py test` and the widescreen generator's self-test, builds the core and the debug APK on every push to
-`ds` and every pull request into it (skipped in seconds for a change that can't affect the APK, `ds/ci/build-needed.sh`: documentation, templates, the checking workflows), runs the unit tests and attaches the APK as an artifact, signed with the fork's debug key (its certificate's SHA-256 is
+`ds` and every pull request into it (skipped in seconds for a change that can't affect the APK, `ds/ci/build-needed.sh`: documentation, templates, the checking workflows; the native core reused from a cache when nothing it is built from changed, `ds/ci/core-key.sh`, an exact match only), runs the unit tests and attaches the APK as an artifact, signed with the fork's debug key (its certificate's SHA-256 is
 printed in the run's Signer step). `ds` is protected: changes reach it by
 pull request only, merged with a merge commit once the checks `apk` and
 `game-data` pass (`.github/workflows/checks.yml`, `ds/ci/no-game-data.sh`:
