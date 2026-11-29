@@ -16,7 +16,10 @@ import org.json.JSONObject
  */
 object Regress {
   /** The renders a golden can be of: the play-call page, a team's line page or its audibles. */
-  val RENDERS = listOf("page", "line0", "line1", "audible0", "audible1")
+  val RENDERS = listOf("page", "line0", "line1", "audible0", "audible1", "match")
+
+  /** The readers a case can expect: the renders' and "read" (the play-call page's), less "page". */
+  val READERS = listOf("read", "line0", "line1", "audible0", "audible1", "match")
 
   data class Golden(val render: String, val file: String, val tolerance: Int, val maxPixels: Int)
 
@@ -26,7 +29,7 @@ object Regress {
     val rules: List<String>,
     val gameShot: String?,
     val note: String?,
-    /** reader ("read", "line0", "line1", "audible0", "audible1") to its expected fields, or null: it must read nothing */
+    /** reader ([READERS]) to its expected fields, or null: it must read nothing */
     val expect: Map<String, JSONObject?>,
     val golden: Golden?,
     /** "reader.field" to why it is known to decode wrong: reported, not failed, until it decodes right */
@@ -55,7 +58,7 @@ object Regress {
       require(seen.add(id)) { "case $id twice in ${file.name}" }
       val ex = c.optJSONObject("expect") ?: JSONObject()
       val expect = ex.keys().asSequence().associateWith { k ->
-        require(k == "read" || k in RENDERS.drop(1)) { "case $id: no reader $k (read, line0, line1, audible0, audible1)" }
+        require(k in READERS) { "case $id: no reader $k ($READERS)" }
         if (ex.isNull(k)) null else ex.getJSONObject(k)
       }
       val g = c.optJSONObject("golden")?.let { g ->
@@ -110,6 +113,18 @@ object Regress {
     "ballZ" to s.ballZ?.toDouble(), "ballX" to s.ballX?.toDouble(), "direction" to s.direction,
     "stadium" to s.field?.stadium,
   )
+
+  /** The match (NFL-20, NFL-22), [paused] the pause count's: the scorebug's words, and each team's stats as one line. */
+  fun fields(m: Match, paused: Boolean): Map<String, Any?> = mapOf(
+    "away" to m.away.code, "home" to m.home.code, "score" to "${m.away.score}-${m.home.score}",
+    "timeouts" to "${m.away.timeouts}-${m.home.timeouts}", "possession" to m.possession?.let { m.side(it).code },
+    "quarter" to m.quarter, "clock" to m.clockText, "down" to m.downText, "spot" to m.spot, "phase" to m.phase,
+    "paused" to paused, "awayStats" to m.away.stats?.let(::stats), "homeStats" to m.home.stats?.let(::stats),
+  )
+
+  /** A team's stats as the pause page lists them: "1st 4, yards 72, passing 69, rushing 3, 3rd 1-2, penalties 1-10". */
+  fun stats(s: Match.Stats): String =
+    "1st ${s.firstDowns}, yards ${s.total}, passing ${s.passing}, rushing ${s.rushing}, 3rd ${s.thirdMade}-${s.thirdTried}, penalties ${s.penalties}-${s.penaltyYards}"
 
   fun fields(l: PlayCall.Line): Map<String, Any?> = mapOf(
     "team" to l.team, "defense" to l.defense, "formation" to l.formation, "call" to l.call,

@@ -10,6 +10,7 @@
       "rules": ["NFL-1", "NFL-3", "NFL-4", "NFL-5", "NFL-10", "NFL-15"],
       "note": "Practice, the offense's I Pro plays, page 1. Items, pages, bars and strips read off the game's picture; receivers as the game's play art places them (FormationButtonsTest's I Pro).",
       "expect": {
+        "match": null,
         "read": {
           "team": 0, "screen": "PLAYS", "depth": 1, "page": 0, "pages": 4, "formation": "I Pro",
           "items": ["90 Z Speed Under", "Strong Iso", "50 Double Post"], "runs": [false, true, false],
@@ -285,6 +286,7 @@
       "rules": ["NFL-1", "NFL-16"],
       "note": "At the line (phase 2): no play-call screen; both sides' calls in effect. The offense's audibles are the page its play was called from (flip-plain's picture; A as the game's audible menu shows it in line-aud1); the defense's coverage as the PC session called it (the game shows no defense card at the line).",
       "expect": {
+        "match": null,
         "read": null,
         "line0": {
           "defense": false, "formation": "I Pro", "call": "Weak Iso",
@@ -334,6 +336,48 @@
       "rules": ["NFL-16"],
       "note": "The PC session's right stick + B at the line (FINDINGS, Nov 28: no Hot Route text on the PC, the stick's direction not recorded). B's assignment is the game's hot-route entry 7, its chain one 75 ft leg straight up: Go. The other routes' names are unverified until the Duo.",
       "expect": { "read": null, "line0": { "defense": false, "call": "90 Double Out", "hot": "B=Go" } }
+    },
+    {
+      "id": "game-paused-oak19",
+      "snap": "game-paused-oak19.snap",
+      "gameShot": "game-paused-oak19-game.png",
+      "rules": ["NFL-1", "NFL-20"],
+      "note": "Duo (Nov 29, 2026), the owner's slot 8: a Quick Game, NE at OAK, paused on Start's menu after a play. The scorebug in the picture; the stats off the game's Gamecast Team Stats at the same moment (Pause, Gamecast Stats, R).",
+      "expect": {
+        "read": null, "line0": null, "line1": null,
+        "match": {
+          "away": "NE", "home": "OAK", "score": "3-0", "timeouts": "3-3", "possession": "OAK", "quarter": "1st", "clock": "2:49",
+          "down": "1st & 10", "spot": "OAK 19", "phase": 4, "paused": true,
+          "awayStats": "1st 4, yards 72, passing 69, rushing 3, 3rd 1-2, penalties 1-10", "homeStats": "1st 0, yards 0, passing 0, rushing 0, 3rd 0-0, penalties 0-0"
+        }
+      },
+      "golden": { "render": "match" }
+    },
+    {
+      "id": "game-gamecast-ne36",
+      "snap": "game-gamecast-ne36.snap",
+      "gameShot": "game-gamecast-ne36-game.png",
+      "rules": ["NFL-20"],
+      "note": "Duo (Nov 29, 2026), the owner's slot 7: the same Quick Game earlier, NE's ball, in Gamecast (Play by Play) under Start's menu. The scorebug off slot 7's paused picture; the stats off Gamecast Team Stats at the same moment.",
+      "expect": {
+        "read": null,
+        "match": {
+          "away": "NE", "home": "OAK", "score": "0-0", "timeouts": "3-3", "possession": "NE", "quarter": "1st", "clock": "4:37",
+          "down": "1st & 10", "spot": "NE 36", "paused": true,
+          "awayStats": "1st 1, yards 15, passing 15, rushing 0, 3rd 1-1, penalties 0-0", "homeStats": "1st 0, yards 0, passing 0, rushing 0, 3rd 0-0, penalties 0-0"
+        }
+      }
+    },
+    {
+      "id": "game-paused-oak1",
+      "snap": "game-paused-oak1.snap",
+      "gameShot": "game-paused-oak1-game.png",
+      "rules": ["NFL-20"],
+      "note": "Duo (Nov 29, 2026): slot 8 played on, OAK's delays of game half the distance to its own 1 (0.52 yards: the scorebug rounds up), paused on Start's menu. The scorebug in the picture.",
+      "expect": {
+        "read": null,
+        "match": { "score": "3-0", "possession": "OAK", "clock": "2:49", "down": "1st & 28", "spot": "OAK 1", "paused": true }
+      }
     }
   ]
 }

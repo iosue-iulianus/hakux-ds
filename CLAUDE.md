@@ -150,6 +150,11 @@ Debug switches (`adb shell setprop ...`):
   (physical, 64 MiB) to `files/ramdumps/<name>.bin` in the app's external
   files folder. Raw physical RAM: no page table, so not readable by
   `GameMemory`.
+- `debug.hakux.ds.press STEPS[#tag]` (a new value each time; the tag
+  only makes it new): presses player 1's buttons through the page's own
+  queue, e.g. `DOWN,DOWN,A`, `RS_UP+B`, `START/30` (held 30 frames); at
+  most 91 characters (a property's limit). Android's injected key events
+  never reach the game. For checks without a hand on the controller.
 - `debug.hakux.ds.dumpseq NAME[:COUNT[:FRAMES]]` (a new value each time):
   a snapshot tape, COUNT snapshots (default 10, at most 120) at least
   FRAMES game frames apart (default 30), to `files/ramdumps/NAME/NNN.snap`

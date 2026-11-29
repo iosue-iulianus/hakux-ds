@@ -57,7 +57,7 @@ android {
     versionName = "1.3.0-ds"
     // hakuX DS: the fork's release this source is (its tag dev-<N>), for the
     // updater (ds/DsUpdates.kt): raised in the commit a new release is tagged at
-    buildConfigField("int", "DS_RELEASE", "1")
+    buildConfigField("int", "DS_RELEASE", "3")
 
     ndk {
       abiFilters += listOf("arm64-v8a")
@@ -82,7 +82,7 @@ android {
         it.systemProperty("robolectric.dependency.dir", robolectricJars.get().destinationDir.absolutePath)
         /* the regression suite's switches (ds/tools/check-nfl2k5.sh), passed through when set */
         for (key in listOf("ds.snapshots", "ds.fixtures", "ds.sequences", "ds.only", "ds.updateGolden", "ds.report", "ds.cases", "ds.out", "ds.disc",
-            "ds.panelImage", "ds.panelCells", "ds.size")) {
+            "ds.panelImage", "ds.panelCells", "ds.size", "ds.scheme")) {
           System.getProperty(key)?.let { v -> it.systemProperty(key, v) }
         }
       }

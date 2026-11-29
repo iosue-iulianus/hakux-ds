@@ -17,6 +17,16 @@ object PageRender {
   val W = size?.get(0) ?: 1280
   val H = size?.get(1) ?: 960
 
+  /**
+   * The colour scheme renders are drawn in: Navy unless -Dds.scheme=BLACK.
+   * The goldens hold the reading and the layout; the scheme is NFL-24's own
+   * (its renders in MatchPageRenderTest), so they stay in one scheme.
+   */
+  val scheme: Colours = Colours.of(
+    System.getProperty("ds.scheme")?.let { v -> PageSettings.Scheme.entries.firstOrNull { it.name.equals(v, ignoreCase = true) } }
+      ?: PageSettings.Scheme.NAVY,
+  )
+
   /** The game's art from the disc image named by -Dds.disc, once (renders without it use the page's own lettering). */
   fun gameArt(): Boolean {
     if (GameArt.font != null) return true
@@ -28,6 +38,7 @@ object PageRender {
 
   fun render(s: PlayCall.State): Bitmap {
     val page = PlayCallPage(RuntimeEnvironment.getApplication())
+    page.colours = scheme
     val bmp = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888)
     page.size(W, H)
     page.draw(Canvas(bmp), s)
@@ -36,12 +47,24 @@ object PageRender {
 
   fun renderLine(l: PlayCall.Line, selected: PlayCall.Button? = PlayCall.Button.B): Bitmap {
     val page = PlayCallPage(RuntimeEnvironment.getApplication())
+    page.colours = scheme
     val bmp = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888)
     page.size(W, H)
     page.selected = if (l.defense) null else selected
     page.clock = { 0L } /* the sample route just sent: drawn as asked for */
     if (!l.defense && selected != null) page.hot = PlayCallPage.Hot(selected, PreSnap.Route.SLANT) /* a sample hot route, to look at its mark */
     page.drawLine(Canvas(bmp), l)
+    return bmp
+  }
+
+  /** The pause page (paused) or the break page for the match ([PageFlow.breakOf]; none: the pause page all the same). */
+  fun renderMatch(m: Match, paused: Boolean): Bitmap {
+    val page = MatchPage()
+    page.colours = scheme
+    val bmp = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888)
+    page.size(W, H)
+    val kind = if (paused) null else PageFlow.breakOf(m)
+    page.draw(Canvas(bmp), m, page.title(kind, m), resume = kind == null)
     return bmp
   }
 
