@@ -34,7 +34,7 @@ jobs:
     outputs:
       build: ${{ steps.decide.outputs.build }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 2
       - id: decide
@@ -59,7 +59,7 @@ jobs:
     env:
       NDK_VERSION: 29.0.14206865
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       # The native core is reused when nothing it is built from has changed
       # (ds/ci/core-key.sh: the key covers its sources, the FEX version,
@@ -71,7 +71,7 @@ jobs:
           bash ds/ci/core-key.sh test > /dev/null
           echo "key=$(bash ds/ci/core-key.sh HEAD)" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/cache/restore@v4
+      - uses: actions/cache/restore@v6
         id: core-cache
         with:
           path: core-out
@@ -90,7 +90,7 @@ jobs:
       # Gradle files only: by default every Gradle file in the checkout
       # counts, FEX's submodule too, which a run with a cached core doesn't
       # check out, and the key missed
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "21"
@@ -108,7 +108,7 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK_VERSION" > /dev/null
           echo "ANDROID_NDK=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
 
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: deps
           key: deps-${{ hashFiles('ds/ci/deps.sh', 'tools/native/adrenotools-kgsl-context-priority.patch') }}
@@ -156,7 +156,7 @@ jobs:
           echo "$KEY" > core-out/KEY
           echo "::notice title=Core::built ($KEY)"
 
-      - uses: actions/cache/save@v4
+      - uses: actions/cache/save@v6
         if: steps.core-cache.outputs.cache-hit != 'true'
         with:
           path: core-out
@@ -218,13 +218,13 @@ jobs:
         id: v
         run: echo "name=hakux-ds-$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ${{ steps.v.outputs.name }}-debug-apk
           path: android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ${{ steps.v.outputs.name }}-core-symbols
           path: build/native/core/libhakuxcore.so
