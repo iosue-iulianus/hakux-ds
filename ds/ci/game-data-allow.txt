@@ -1,0 +1,12 @@
+# Files ds/ci/no-game-data.sh lets through that it would otherwise refuse
+# (images, or files over 2 MB): the project's own, never the game's. One
+# shell glob per line (* matches across folders). A new entry is added in
+# the pull request that adds the file, where the owner sees it.
+
+# the app's icons
+android/app/src/main/res/*
+android/app/src/main/ic_launcher-playstore.png
+# the page's own grass, not the game's
+android/app/src/main/assets/ds/grass.jpg
+# the Vulkan validation layer in debug builds (Khronos', 23 MB)
+android/app/src/debug/jniLibs/*
