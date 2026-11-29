@@ -58,6 +58,9 @@ class PageFlow(private val hold: Long = HOLD) {
   private var heldCall: PlayCall.State? = null
   private var heldLine: PlayCall.Line? = null
   private var heldSince = -1L
+  /* a break page kept on (NFL-23) and the clock it waits to see move */
+  private var keptBreak: Show.Breaks? = null
+  private var stillClock: Float? = null
 
   /** Set by [show] when a hold begins: the page redraws once [hold] has run out. */
   var holdBegan = false
@@ -66,6 +69,10 @@ class PageFlow(private val hold: Long = HOLD) {
   /** What to draw at [now] (ms, any steady clock); [match] and [paused] as [watch] read them. */
   fun show(call: PlayCall.State?, line: PlayCall.Line?, nfl2k5: Boolean, now: Long, match: Match? = null, paused: Boolean = false): Show {
     holdBegan = false
+    if (paused || call != null || line != null) {
+      keptBreak = null
+      stillClock = null
+    }
     if (paused && match != null && nfl2k5) {
       /* the pause is no screen change: no hold before it, none after (the next screen comes up afresh) */
       heldCall = null
@@ -95,8 +102,35 @@ class PageFlow(private val hold: Long = HOLD) {
     return when {
       now - heldSince <= hold && c != null -> Show.Call(c, held = true)
       now - heldSince <= hold && l != null -> Show.Line(l, held = true)
-      else -> match?.let { m -> breakOf(m)?.let { Show.Breaks(m, it) } } ?: Show.Black
+      else -> breakPage(match)
     }
+  }
+
+  /**
+   * A break page, or black. The game sets the next period (its clock full)
+   * while its quarter-break show is still on (device, Nov 29, 2026: period 2,
+   * 5:00, a few seconds into the END OF 1ST QUARTER show): a break page stays
+   * until a screen comes up, the game pauses, or the clock moves (the ball
+   * live again).
+   */
+  private fun breakPage(match: Match?): Show {
+    val kind = breakOf(match)
+    if (match != null && kind != null) {
+      return Show.Breaks(match, kind).also {
+        keptBreak = it
+        stillClock = null
+      }
+    }
+    val kept = keptBreak ?: return Show.Black
+    if (match == null) {
+      keptBreak = null
+      return Show.Black
+    }
+    val still = stillClock ?: match.clock.also { stillClock = it }
+    if (match.clock == still) return kept
+    keptBreak = null
+    stillClock = null
+    return Show.Black
   }
 
   companion object {

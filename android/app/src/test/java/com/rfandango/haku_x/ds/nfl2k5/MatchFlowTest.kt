@@ -56,6 +56,37 @@ class MatchFlowTest {
   }
 
   @Test
+  fun aBreakStaysWhileTheNextPeriodWaits() {
+    /* the game sets 2nd, 5:00 a few seconds into its END OF 1ST QUARTER show (device, Nov 29, 2026) */
+    val over = match.copy(clock = 0f)
+    val next = match.copy(period = 2, clock = 300f)
+    val f = PageFlow()
+    val shown = f.show(null, null, true, 0, over)
+    assertEquals(PageFlow.Show.Breaks(over, PageFlow.Break.PERIOD_END), shown)
+    assertEquals(shown, f.show(null, null, true, 100, next))
+    assertEquals(shown, f.show(null, null, true, 5000, next))
+    /* the clock runs (the ball live): black */
+    assertEquals(PageFlow.Show.Black, f.show(null, null, true, 6000, next.copy(clock = 299f)))
+    assertEquals(PageFlow.Show.Black, f.show(null, null, true, 6100, next.copy(clock = 299f)))
+  }
+
+  @Test
+  fun aScreenOrThePauseEndsAKeptBreak() {
+    val over = match.copy(clock = 0f)
+    val next = match.copy(period = 2, clock = 300f)
+    val f = PageFlow()
+    f.show(null, null, true, 0, over)
+    assertEquals(PageFlow.Show.Call(call, held = false), f.show(call, null, true, 100, next))
+    /* the play-call screen gone again: held, then black, not the old break */
+    assertEquals(PageFlow.Show.Call(call, held = true), f.show(null, null, true, 200, next))
+    assertEquals(PageFlow.Show.Black, f.show(null, null, true, 200 + PageFlow.HOLD + 1, next))
+    val g = PageFlow()
+    g.show(null, null, true, 0, over)
+    assertEquals(PageFlow.Show.Pause(next), g.show(null, null, true, 100, next, paused = true))
+    assertEquals(PageFlow.Show.Black, g.show(null, null, true, 200, next))
+  }
+
+  @Test
   fun thePregameShowsTheMatchup() {
     val pre = match.copy(period = 0, clock = 300f)
     assertEquals(PageFlow.Show.Breaks(pre, PageFlow.Break.PREGAME), PageFlow().show(null, null, true, 0, pre))
