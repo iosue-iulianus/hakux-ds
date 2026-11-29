@@ -86,8 +86,11 @@ object Regress {
 
   // ---- what the readers decoded, as plain values to compare ----
 
-  private fun keyPlayers(plays: List<PlayArt.Play?>?, players: List<PlayCall.Player?>?): List<String?>? =
-    plays?.map { p -> p?.let { PlayArt.key(it) }?.let { players?.getOrNull(it) }?.let { "${it.name} ${it.number}" } }
+  private fun keyPlayers(plays: List<PlayArt.Play?>?, players: List<PlayCall.Player?>?, spots: List<PlayCall.Spot>?, flipped: Boolean): List<String?>? =
+    plays?.map { p -> p?.let { PlayArt.keyPlace(it, spots, flipped) }?.let { players?.getOrNull(it) }?.let { "${it.name} ${it.number}" } }
+
+  private fun keyPlayers(s: PlayCall.State): List<String?>? =
+    s.plays?.indices?.map { k -> s.keyPlayer(k)?.let { "${it.name} ${it.number}" } }
 
   /** Each receiver's button and his place among the eleven, "A=10 B=8 ..." in button order. */
   private fun receivers(spots: List<PlayCall.Spot>?): String? = spots?.withIndex()
@@ -98,7 +101,7 @@ object Regress {
     "team" to s.team, "screen" to s.screen.name, "depth" to s.depth, "page" to s.page, "pages" to s.pages,
     "sub" to s.sub, "subs" to s.subs, "formation" to s.formation, "items" to s.items, "runs" to s.runs,
     "flipped" to s.flipped, "favorites" to s.favorites, "audible" to s.audible,
-    "players" to s.players?.count { it != null }, "keyPlayers" to keyPlayers(s.plays, s.players),
+    "players" to s.players?.count { it != null }, "keyPlayers" to keyPlayers(s),
     "spots" to s.spots?.size, "receivers" to receivers(s.spots),
     "personnel" to s.personnel?.map { "${it[0]} TE ${it[1]} RB ${it[2]} WR" },
     "cardFormations" to s.cardFormations,
@@ -109,7 +112,7 @@ object Regress {
   fun fields(l: PlayCall.Line): Map<String, Any?> = mapOf(
     "team" to l.team, "defense" to l.defense, "formation" to l.formation, "call" to l.call,
     "audibles" to l.audibles, "audibleFormations" to l.audibleFormations,
-    "keyPlayer" to keyPlayers(listOf(l.play), l.players)?.single(), "players" to l.players?.count { it != null },
+    "keyPlayer" to keyPlayers(listOf(l.play), l.players, l.spots, l.flipped)?.single(), "players" to l.players?.count { it != null },
     "spots" to l.spots?.size, "receivers" to receivers(l.spots), "flipped" to l.flipped,
     "ballZ" to l.ballZ?.toDouble(), "ballX" to l.ballX?.toDouble(), "direction" to l.direction,
     "stadium" to l.field?.stadium,

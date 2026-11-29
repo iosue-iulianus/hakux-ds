@@ -549,8 +549,7 @@ class PlayCallPage(context: Context) {
       fill.color = SLATE
       c.drawRect(band, fill)
       val i = targets.filter { t -> t.card }.indexOf(t)
-      val key = if (s.screen == PlayCall.Screen.PLAYS) s.plays?.getOrNull(i)?.let { pl -> PlayArt.key(pl) } else null
-      val who = key?.let { k -> s.players?.getOrNull(k) }
+      val who = if (s.screen == PlayCall.Screen.PLAYS) s.keyPlayer(i) else null
       if (who != null) text(c, "%s  %d".format(who.name, who.number), band.centerX(), band.centerY(), band.height() / 50f, GOLD, band.width() - 24f)
     }
     val field = rect(parts.field)
