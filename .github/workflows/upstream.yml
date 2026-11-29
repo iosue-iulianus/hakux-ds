@@ -1,0 +1,27 @@
+# Upstream hakuX: once a day, upstream's master against ds. When upstream
+# has commits ds doesn't, one issue labelled `upstream` lists them (made,
+# or brought up to date); when ds has them all, it is closed
+# (ds/ci/upstream.sh). Reads upstream through GitHub's API; writes only
+# that issue.
+name: Upstream hakuX
+
+on:
+  schedule:
+    - cron: "23 7 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: ds/ci
+      - name: Compare and report
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash ds/ci/upstream.sh
