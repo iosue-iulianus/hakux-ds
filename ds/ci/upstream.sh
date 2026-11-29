@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Upstream hakuX's master against the fork's ds (the daily check,
+# Upstream hakuX's master against the fork's ds (the weekly check,
 # .github/workflows/upstream.yml): when upstream has commits ds doesn't,
 # one open issue labelled `upstream` lists them (made, or its description
 # brought up to date, and a comment with the commits new since the last
-# check: an edit alone notifies no one); when ds has them all, that issue
+# check, at most one a week: an edit alone notifies no one); when ds has them all, that issue
 # is closed. Reads upstream through GitHub's compare API (no checkout) and
 # writes nothing but that issue.
 #
@@ -57,7 +57,7 @@ body=$(
   echo
   echo "## Taking them"
   echo
-  echo "Ordinary work on this issue: a branch from \`ds\`, \`git merge upstream/master\` in it (resolving the fork's changes), built and tested, checked on the Duo, a pull request (\`Fixes #N\`). Then \`gh repo sync $repo -b master\` brings the fork's \`master\` mirror up to date. This description is rewritten by the daily check (\`ds/ci/upstream.sh\`); comment below instead of editing it."
+  echo "Ordinary work on this issue: a branch from \`ds\`, \`git merge upstream/master\` in it (resolving the fork's changes), built and tested, checked on the Duo, a pull request (\`Fixes #N\`). Then \`gh repo sync $repo -b master\` brings the fork's \`master\` mirror up to date. This description is rewritten by the weekly check (\`ds/ci/upstream.sh\`); comment below instead of editing it."
   echo
   echo "<!-- upstream-head: $head -->"
 )

@@ -1,4 +1,4 @@
-# Upstream hakuX: once a day, upstream's master against ds. When upstream
+# Upstream hakuX: once a week (Mondays), upstream's master against ds. When upstream
 # has commits ds doesn't, one issue labelled `upstream` lists them (made,
 # or brought up to date); when ds has them all, it is closed
 # (ds/ci/upstream.sh). Reads upstream through GitHub's API; writes only
@@ -7,7 +7,7 @@ name: Upstream hakuX
 
 on:
   schedule:
-    - cron: "23 7 * * *"
+    - cron: "23 7 * * 1"
   workflow_dispatch:
 
 permissions:
