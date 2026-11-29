@@ -457,7 +457,7 @@ class PlayCallPage(context: Context) {
   fun receivers(l: PlayCall.Line): Map<PlayCall.Button, Pair<Float, Float>> {
     layoutLine(l)
     val card = lineCard ?: return emptyMap()
-    if (l.hot.isEmpty()) lineArt(l)?.let { a -> artButtons(a, rect(card.field), l.flipped).takeIf { it.isNotEmpty() }?.let { return it } }
+    lineArt(l)?.let { a -> artButtons(a, rect(card.field), l.flipped).takeIf { it.isNotEmpty() }?.let { return it } }
     return l.spots.orEmpty().filter { it.button != null }.associate { p -> p.button!! to spotAt(l, p) }
   }
 
@@ -510,8 +510,8 @@ class PlayCallPage(context: Context) {
     val e = PageLayout.EDGE
     fill.color = Color.BLACK
     c.drawRect(card.box.left - e, card.box.top - e, card.box.right + e, card.box.bottom + e, fill)
-    /* the game's art of the play, unless the game holds a new assignment for a receiver: then the page's own, without his old one */
-    val kept = lineArt(l)?.takeIf { l.hot.isEmpty() }
+    /* the game's art of the play as kept, the new route drawn over it (leaving the old one out is #61); else the page's own, without it */
+    val kept = lineArt(l)
     if (kept != null) drawArt(c, kept, rect(card.field), l.flipped) else drawField(c, lineState(l), rect(card.field), 0)
     /* the hot routes called, drawn as the game draws its routes (its line, shadow and arrowhead) in yellow, and a route being drawn */
     val at = receivers(l)

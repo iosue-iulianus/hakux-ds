@@ -100,8 +100,9 @@ version 1 (the USA `default.xbe`); other releases show the test page.
   memory, `PlayCall.Line.hot`), drawn in gold as the game will run it (its
   own legs) with its name (inside the card, clear of the route's line and
   arrow and the players: `RouteLabel`; a pass block named "Pass Block" at
-  him), and the card's art then the page's own, with the receiver's
-  original route left out. A route sent and not yet read back is drawn
+  him), over the game's own art of the card as kept, its original route
+  still drawn under it (leaving it out needs the card's draws: #61); the
+  page's own art, without that route, only where no game art was kept. A route sent and not yet read back is drawn
   as asked for at most 1.5 s; if the game hasn't taken it by then it goes
   and the title says HOT ROUTE NOT TAKEN until the next. One hot route a
   play, as the game's: a new one, for any receiver, replaces the one
@@ -298,6 +299,15 @@ Tried and dropped, or traps already hit: read before trying them again.
   rightmost) fitted the Duo's three checks (`369e4c9`) but was wrong on
   Gun: Pair Slot Left and the empty backfields. They are places among the
   eleven players (`635c60a`), checked on every offensive formation.
+- **A replaced route erased from the kept card art** (#8, Nov 29, 2026).
+  At the line the game no longer draws its card, so the page shows the
+  art kept in play calling with the old route baked in. Masking the
+  route along its computed path and filling it from the turf either side
+  looked clean on a PC picture, but on the Duo a Quick Game's cards had
+  no markers to place it by: the measured camera was a few pixels off,
+  and the fill smeared the receiver's own marker. The owner judged it too
+  blurry. Switching the card to the page's own art was rejected too (the
+  card must stay the game's). The way is the card's own draws: #61.
 - **A signature scan for the play-call block.** It looked like heap at
   `0x83F39860`; it is the XBE's `.bss` at `0xB71860` seen through the
   0x80000000 window onto physical RAM. Every address here is fixed.
