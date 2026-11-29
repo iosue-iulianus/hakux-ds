@@ -20,6 +20,26 @@ val hasReleaseKeystore = hasKeystoreProperties &&
     !keystoreProperties.getProperty(it).isNullOrBlank()
   }
 
+/*
+ * hakuX DS: Robolectric's Android libraries (a jar each SDK level the
+ * tests run on: 35, which most ask for, and 36, the default), resolved by
+ * Gradle like any dependency (retried, cached) and run offline: Robolectric
+ * downloaded them from Maven Central at test time, 400 MB a run, and on CI
+ * that download sometimes failed (#46). The versions are the ones
+ * Robolectric 4.16 asks for: raise them with Robolectric (an offline run
+ * names a missing one).
+ */
+val robolectricAndroid = listOf("15-robolectric-13954326-i7", "16-robolectric-13921718-i7")
+val robolectricJars = tasks.register<Sync>("robolectricJars") {
+  /* a configuration each: in one, Gradle would keep only the newest version */
+  for (version in robolectricAndroid) {
+    from(configurations.detachedConfiguration(dependencies.create("org.robolectric:android-all-instrumented:$version")).apply {
+      isTransitive = false
+    })
+  }
+  into(layout.buildDirectory.dir("robolectric"))
+}
+
 android {
   namespace = "com.rfandango.haku_x"
   compileSdk = 36
@@ -56,6 +76,10 @@ android {
       all {
         it.maxHeapSize = "2g"
         it.systemProperty("robolectric.graphicsMode", "NATIVE")
+        /* Robolectric's Android libraries from Gradle, never downloaded at test time (#46) */
+        it.dependsOn(robolectricJars)
+        it.systemProperty("robolectric.offline", "true")
+        it.systemProperty("robolectric.dependency.dir", robolectricJars.get().destinationDir.absolutePath)
         /* the regression suite's switches (ds/tools/check-nfl2k5.sh), passed through when set */
         for (key in listOf("ds.snapshots", "ds.fixtures", "ds.sequences", "ds.only", "ds.updateGolden", "ds.report", "ds.cases", "ds.out", "ds.disc",
             "ds.panelImage", "ds.panelCells", "ds.size")) {
