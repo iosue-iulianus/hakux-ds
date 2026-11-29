@@ -11,7 +11,7 @@
 set -euo pipefail
 
 # never in the APK; anything else (ds-android.yml itself included) builds
-no_build='^(.*\.md|\.github/ISSUE_TEMPLATE/.*|\.github/workflows/(upstream|checks)\.yml|ds/ci/(upstream|no-game-data|build-needed)\.sh|ds/ci/game-data-allow\.txt|ds/docs/.*|LICENSE|COPYING)$'
+no_build='^(.*\.md|\.github/ISSUE_TEMPLATE/.*|\.github/dependabot\.yml|\.github/workflows/(upstream|checks|release)\.yml|ds/ci/(upstream|no-game-data|build-needed|release)\.sh|ds/ci/game-data-allow\.txt|ds/tools/pr-check\.sh|ds/docs/.*|LICENSE|COPYING)$'
 
 # the verdict for a list of paths, one a line
 decide() {
@@ -46,6 +46,8 @@ selftest() {
   want false ".github/pull_request_template.md"
   want false ".github/workflows/upstream.yml" "ds/ci/upstream.sh"
   want false ".github/workflows/checks.yml" "ds/ci/no-game-data.sh" "ds/ci/game-data-allow.txt"
+  want false ".github/workflows/release.yml" "ds/ci/release.sh" ".github/dependabot.yml" "ds/tools/pr-check.sh"
+  want true "ds/ci/core-key.sh"
   want true ".github/workflows/ds-android.yml"
   want true "README.md" "android/app/src/main/java/com/rfandango/haku_x/ds/Pad.kt"
   want true "native/ds/ds.c"

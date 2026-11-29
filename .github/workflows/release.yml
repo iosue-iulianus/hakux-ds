@@ -1,0 +1,42 @@
+# A release from its tag (#41): pushing the tag dev-N on ds's release
+# commit publishes CI's own APK for that commit as the pre-release dev-N,
+# after the checks in ds/ci/release.sh (DS_RELEASE is N, the commit is on
+# ds, N above every earlier release, the APK signed with the fork's key).
+# By hand from the Actions tab: a dry run of the same checks for a commit,
+# its notes printed, nothing published.
+name: Release
+
+on:
+  push:
+    tags: ["dev-*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "The release to try (dev-N); a dry run, nothing is published"
+        required: true
+      commit:
+        description: "The commit it would be (default: ds)"
+        required: false
+        default: ds
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.commit || github.ref }}
+
+      - name: Self-test
+        run: bash ds/ci/release.sh test
+
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+          DRY: ${{ github.event_name == 'workflow_dispatch' && '--dry-run' || '' }}
+        run: bash ds/ci/release.sh "$TAG" HEAD $DRY

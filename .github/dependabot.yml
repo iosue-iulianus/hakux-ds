@@ -1,0 +1,17 @@
+# Dependabot keeps the GitHub Actions our workflows use current (#43): a
+# pull request a week at most, every action's update in one, checked by CI
+# like any other. Only the actions: Gradle's and the native libraries'
+# versions are hakuX's (upstream's) to move.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    labels: [tooling]
+    commit-message:
+      prefix: "ds:"
+    groups:
+      actions:
+        patterns: ["*"]
