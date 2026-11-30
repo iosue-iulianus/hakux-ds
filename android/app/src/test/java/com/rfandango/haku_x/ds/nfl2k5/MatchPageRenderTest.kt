@@ -111,4 +111,29 @@ class MatchPageRenderTest {
     page.drawLine(Canvas(l), line)
     PageRender.save(l, PageRender.out().resolve("match-strip-line.png"))
   }
+
+  @Test
+  fun theLastPlay() {
+    /* NFL-25: the strip, LAST PLAY, the call's card, its result beside it */
+    PageRender.gameArt()
+    val page = PlayCallPage(RuntimeEnvironment.getApplication())
+    page.size(PageRender.W, PageRender.H)
+    page.match = match
+    page.colours = Colours.of(PageSettings.Scheme.BLACK)
+    val line = PlayCall.Line(team = 0, defense = false, formation = "I Pro", call = "Strong Iso", play = null, spots = iPro, audibles = emptyList(), players = null, flipped = false)
+    val b = Bitmap.createBitmap(PageRender.W, PageRender.H, Bitmap.Config.ARGB_8888)
+    page.drawLastPlay(Canvas(b), line, LastPlay.Result("12 YARD GAIN", firstDown = true, next = "1st & 10, OAK 31"))
+    PageRender.save(b, PageRender.out().resolve("match-last-play.png"))
+    /* the result's panel beside the card, in the scheme's colour */
+    assertEquals(page.colours.panel, b.getPixel(PageRender.W - 30, PageRender.H / 2))
+
+    val defense = listOf(
+      Spot(0, -300, 100), Spot(1, -100, 100), Spot(2, 100, 100), Spot(3, 300, 100), Spot(4, -500, 400), Spot(5, 0, 400),
+      Spot(6, 500, 400), Spot(7, -1200, 700), Spot(8, 1200, 700), Spot(9, -500, 1400), Spot(10, 500, 1400),
+    )
+    val d = PlayCall.Line(team = 1, defense = true, formation = "4-3", call = "2 Hard", play = null, spots = defense, audibles = emptyList(), players = null, flipped = false)
+    val db = Bitmap.createBitmap(PageRender.W, PageRender.H, Bitmap.Config.ARGB_8888)
+    page.drawLastPlay(Canvas(db), d, LastPlay.Result("TOUCHDOWN NE", firstDown = false, next = "EXTRA POINT"))
+    PageRender.save(db, PageRender.out().resolve("match-last-play-defense.png"))
+  }
 }

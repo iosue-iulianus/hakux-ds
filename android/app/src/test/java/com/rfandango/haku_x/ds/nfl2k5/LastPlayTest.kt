@@ -1,0 +1,152 @@
+package com.rfandango.haku_x.ds.nfl2k5
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * The last play (NFL-25): its result from the match before the snap and
+ * after the whistle (LastPlay), and when the page shows it (PageFlow).
+ * Matches built in the test; the real tapes play through SequencePlaybackTest.
+ */
+class LastPlayTest {
+  private val yd = Match.YARD
+  private val no = Match.Side("NO", 0, 3, null)
+  private val dal = Match.Side("DAL", 7, 3, null)
+
+  /** DAL (home) with the ball, going -z, 2nd & 10 at the DAL 30 (z 20 yards from midfield on its own side). */
+  private val before = Match(
+    2, 300f, 4, no, dal, 1, 2, 10, false, "DAL 30",
+    ball = 20 * yd, way = -1,
+  )
+
+  private fun after(gain: Float, down: Int = 3, possession: Int? = 1, home: Int = 7, away: Int = 0, phase: Int = 4) =
+    before.copy(
+      phase = phase, possession = possession, down = down, toGo = 4, spot = "DAL 36",
+      ball = before.ball!! - gain * yd, away = no.copy(score = away), home = dal.copy(score = home),
+    )
+
+  @Test
+  fun aGainCountsTheOffensesWay() {
+    val r = LastPlay.result(before, after(6f))
+    assertEquals("6 YARD GAIN", r.headline)
+    assertFalse(r.firstDown)
+    assertEquals("3rd & 4, DAL 36", r.next)
+  }
+
+  @Test
+  fun aLossAndNoGain() {
+    assertEquals("2 YARD LOSS", LastPlay.result(before, after(-2f)).headline)
+    assertEquals("NO GAIN", LastPlay.result(before, after(0f)).headline)
+    /* the other way: an offense going +z gains when z grows */
+    val up = before.copy(ball = -20 * yd, way = 1)
+    assertEquals("9 YARD GAIN", LastPlay.result(up, up.copy(ball = -11 * yd, down = 3)).headline)
+  }
+
+  @Test
+  fun aNewFirstDownForTheSameOffense() {
+    val r = LastPlay.result(before, after(12f, down = 1))
+    assertEquals("12 YARD GAIN", r.headline)
+    assertTrue(r.firstDown)
+  }
+
+  @Test
+  fun aScoreIsToldByThePoints() {
+    /* by the whistle the game has set the try and added the points (device, Nov 30, 2026) */
+    val td = LastPlay.result(before, after(0f, home = 13, phase = LastPlay.TRY))
+    assertEquals("TOUCHDOWN DAL", td.headline)
+    assertFalse(td.firstDown)
+    assertEquals("EXTRA POINT", td.next)
+    assertEquals("TOUCHDOWN NO", LastPlay.result(before, after(0f, possession = 0, away = 6, phase = LastPlay.TRY)).headline)
+    assertEquals("FIELD GOAL DAL", LastPlay.result(before, after(0f, home = 10, possession = 0)).headline)
+    assertEquals("SAFETY NO", LastPlay.result(before, after(0f, away = 2)).headline)
+  }
+
+  @Test
+  fun theTry() {
+    val tryPlay = before.copy(phase = LastPlay.TRY, home = dal.copy(score = 13))
+    assertEquals("EXTRA POINT GOOD", LastPlay.result(tryPlay, tryPlay.copy(phase = 2, home = dal.copy(score = 14))).headline)
+    assertEquals("2-POINT CONVERSION GOOD", LastPlay.result(tryPlay, tryPlay.copy(phase = 2, home = dal.copy(score = 15))).headline)
+    assertEquals("NO GOOD", LastPlay.result(tryPlay, tryPlay.copy(phase = 2)).headline)
+  }
+
+  @Test
+  fun theBallChangingHands() {
+    assertEquals("NO BALL", LastPlay.result(before, after(3f, down = 1, possession = 0)).headline)
+    assertFalse(LastPlay.result(before, after(3f, down = 1, possession = 0)).firstDown)
+  }
+
+  @Test
+  fun noSpotsNoYards() {
+    assertNull(LastPlay.yards(before.copy(ball = null), after(4f)))
+    assertEquals("", LastPlay.result(before.copy(ball = null), after(4f)).headline)
+  }
+
+  /* PageFlow: when the last play shows */
+
+  private val line = PlayCall.Line(
+    team = 1, defense = false, formation = "I Pro", call = "Strong Iso", play = null, spots = null,
+    audibles = emptyList(), players = null, flipped = false,
+  )
+  private val call = PlayCall.State(
+    team = 1, screen = PlayCall.Screen.FORMATIONS, page = 0, pages = 1, depth = 0, sub = 0, subs = 1,
+    formation = null, items = listOf("I Pro"), spots = null,
+  )
+
+  /** The line page, then the snap and the play (black), then the whistle at [whistle] ms. */
+  private fun snapped(f: PageFlow, whistle: Long = 5000): PageFlow.Show {
+    f.show(null, line, true, 0, before, phase = 2)
+    f.show(null, null, true, 100, before, phase = 3)
+    assertEquals(PageFlow.Show.Black, f.show(null, null, true, 100 + PageFlow.HOLD + 1, before, phase = 4))
+    return f.show(null, null, true, whistle, after(6f), phase = 5)
+  }
+
+  @Test
+  fun afterTheWhistleTheLastPlay() {
+    val f = PageFlow()
+    val s = snapped(f)
+    assertEquals(PageFlow.Show.Last(line, LastPlay.result(before, after(6f)), after(6f)), s)
+    /* through the after-play scenes (where the replays run) */
+    assertTrue(f.show(null, null, true, 9000, after(6f), phase = 6) is PageFlow.Show.Last)
+    /* until the next screen */
+    assertEquals(PageFlow.Show.Call(call, held = false), f.show(call, null, true, 12000, after(6f), phase = 1))
+    assertFalse(f.show(null, null, true, 12000 + PageFlow.HOLD + 1, after(6f), phase = 6) is PageFlow.Show.Last)
+  }
+
+  @Test
+  fun noSnapNoLastPlay() {
+    /* a flag before the snap (a delay of game): the line goes, no snap was seen */
+    val f = PageFlow()
+    f.show(null, line, true, 0, before, phase = 2)
+    assertTrue(f.show(null, null, true, 100, before, phase = 5) is PageFlow.Show.Line) /* held first */
+    assertEquals(PageFlow.Show.Black, f.show(null, null, true, 100 + PageFlow.HOLD + 1, before, phase = 5))
+  }
+
+  @Test
+  fun aPauseThenTheLastPlayAgain() {
+    val f = PageFlow()
+    snapped(f)
+    assertTrue(f.show(null, null, true, 6000, after(6f), paused = true, phase = 6) is PageFlow.Show.Pause)
+    assertTrue(f.show(null, null, true, 7000, after(6f), phase = 6) is PageFlow.Show.Last)
+  }
+
+  @Test
+  fun aQuarterEndShowsItsBreak() {
+    val f = PageFlow()
+    f.show(null, line, true, 0, before, phase = 2)
+    f.show(null, null, true, 100, before, phase = 3)
+    val over = after(6f).copy(clock = 0f)
+    assertEquals(PageFlow.Show.Breaks(over, PageFlow.Break.PERIOD_END), f.show(null, null, true, 5000, over, phase = 5))
+  }
+
+  @Test
+  fun notOutsideAGame() {
+    /* Practice and Situation have no match (the owner, Nov 30, 2026): black after the whistle as before */
+    val f = PageFlow()
+    f.show(null, line, true, 0, null, phase = 2)
+    f.show(null, null, true, 100, null, phase = 3)
+    assertEquals(PageFlow.Show.Black, f.show(null, null, true, 5000, null, phase = 5))
+  }
+}

@@ -239,6 +239,8 @@ class PagePresentation(context: Context, display: Display) : Presentation(contex
         if (seen.paused != view.paused) DsLog.i(if (seen.paused) "paused: ${seen.match ?: "no match"}" else "resumed")
         view.paused = seen.paused
         view.match = seen.match
+        if (seen.phase != view.phase) DsLog.i("play phase: ${seen.phase}")
+        view.phase = seen.phase
         val press = resume.step(seen.paused, SystemClock.uptimeMillis())
         if (press != 0) DsLog.i("resume: press ${if (press == Pad.B) "B" else "Start"}: ${if (Pad.press(press)) "queued" else "queue full"}")
         /* the game's lettering and sprites, then each game's end zones, arrive from the disc: redraw with them */
@@ -382,6 +384,15 @@ private class PageView(
       if (v != field) {
         field = v
         playPage.match = v
+        invalidate()
+      }
+    }
+
+  /** The play's phase (PlayCall.phase): the last play after the whistle (NFL-25). */
+  var phase: Int? = null
+    set(v) {
+      if (v != field) {
+        field = v
         invalidate()
       }
     }
@@ -570,7 +581,7 @@ private class PageView(
   private val unhold = Runnable { invalidate() }
 
   override fun onDraw(canvas: Canvas) {
-    val show = flow.show(playCall, line, nfl2k5, SystemClock.uptimeMillis(), match, paused)
+    val show = flow.show(playCall, line, nfl2k5, SystemClock.uptimeMillis(), match, paused, phase)
     drawn = show
     if (flow.holdBegan) {
       removeCallbacks(unhold)
@@ -584,6 +595,7 @@ private class PageView(
       is PageFlow.Show.Pause -> return if (settingsOpen) matchPage.drawSettings(canvas, settings)
         else matchPage.draw(canvas, show.match, matchPage.title(null, show.match), resume = true)
       is PageFlow.Show.Breaks -> return matchPage.draw(canvas, show.match, matchPage.title(show.kind, show.match), resume = false)
+      is PageFlow.Show.Last -> return playPage.drawLastPlay(canvas, show.line, show.result)
       PageFlow.Show.Test -> {}
     }
     canvas.drawColor(Color.rgb(0x10, 0x10, 0x14))

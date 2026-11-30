@@ -552,6 +552,26 @@ class PlayCallPage(context: Context) {
     }
     text(c, title, w / 2f, (titleTop + titleBottom) / 2f, 1.8f, Color.WHITE, w * 0.6f)
     val card = lineCard ?: return
+    drawCallCard(c, l, card, live = true)
+    for (t in lineTargets) {
+      val down = t === pressed
+      val picked = t.select != null && t.select == selected
+      fill.color = if (down || picked) PRESSED else if (t.select != null) colours.pick else colours.panel
+      c.drawRect(t.rect, fill)
+      c.drawRect(t.rect, outline)
+      val icon = t.select?.let { buttonIcon(it) }
+      if (icon != null) {
+        val k = minOf(t.rect.height(), t.rect.width()) * 0.8f
+        c.drawBitmap(icon, null, RectF(t.rect.centerX() - k / 2f, t.rect.centerY() - k / 2f, t.rect.centerX() + k / 2f, t.rect.centerY() + k / 2f), image)
+      } else {
+        val dim = t.steps?.isEmpty() == true /* a route with no receiver picked */
+        wrapped(c, t.name, t.rect, 1.15f, if (dim) SLATE_TEXT else Color.WHITE)
+      }
+    }
+  }
+
+  /** The call's card as the line page draws it (the game's art or the page's own, the hot routes the game holds, the bar); [live]: also the route being sent or drawn and the pick. */
+  private fun drawCallCard(c: Canvas, l: PlayCall.Line, card: PageLayout.Card, live: Boolean) {
     val e = PageLayout.EDGE
     fill.color = Color.BLACK
     c.drawRect(card.box.left - e, card.box.top - e, card.box.right + e, card.box.bottom + e, fill)
@@ -595,20 +615,22 @@ class PlayCallPage(context: Context) {
       val pts = legs.map { (x, y) -> place(px, py, side * (x - spot.x), y - spot.y) }
       mark(pts, g.route?.label ?: "", route = true)
     }
-    /* a route sent and not yet held by the game: as asked for, until it is or its time is up */
-    hot?.takeIf { h -> !taken(l, h) && clock() - h.at < CONFIRM }?.let { (b, route) ->
-      val (px, py) = at[b] ?: return@let
-      val out = if (receiverX(l, b) >= 0) 1f else -1f
-      mark(PreSnap.shape(route).map { (x, y) -> place(px, py, out * x, y) }, route.label, route = true)
-    }
-    drag?.takeIf { it.size > 1 }?.let { d -> routeLine(c, d, lw, HOT_YELLOW, arrow = false) }
-    /* the picked receiver ringed; asked for one, all of them */
-    val ringed = selected?.let { listOf(it) } ?: if (asking && !l.defense) at.keys.toList() else emptyList()
-    for (b in ringed) at[b]?.let { (px, py) ->
-      markWhite.strokeWidth = 4f
-      markWhite.color = GOLD
-      c.drawCircle(px, py, f.sprite * 0.45f, markWhite)
-      markWhite.color = Color.WHITE
+    if (live) {
+      /* a route sent and not yet held by the game: as asked for, until it is or its time is up */
+      hot?.takeIf { h -> !taken(l, h) && clock() - h.at < CONFIRM }?.let { (b, route) ->
+        val (px, py) = at[b] ?: return@let
+        val out = if (receiverX(l, b) >= 0) 1f else -1f
+        mark(PreSnap.shape(route).map { (x, y) -> place(px, py, out * x, y) }, route.label, route = true)
+      }
+      drag?.takeIf { it.size > 1 }?.let { d -> routeLine(c, d, lw, HOT_YELLOW, arrow = false) }
+      /* the picked receiver ringed; asked for one, all of them */
+      val ringed = selected?.let { listOf(it) } ?: if (asking && !l.defense) at.keys.toList() else emptyList()
+      for (b in ringed) at[b]?.let { (px, py) ->
+        markWhite.strokeWidth = 4f
+        markWhite.color = GOLD
+        c.drawCircle(px, py, f.sprite * 0.45f, markWhite)
+        markWhite.color = Color.WHITE
+      }
     }
     run {
       /* the call in effect on the card's bar: maroon for a run, as the game's */
@@ -616,21 +638,33 @@ class PlayCallPage(context: Context) {
       c.drawRect(rect(card.bar), fill)
       text(c, l.call ?: "", card.bar.centerX, card.bar.centerY, 1.4f, Color.WHITE, card.bar.width - 30f)
     }
-    for (t in lineTargets) {
-      val down = t === pressed
-      val picked = t.select != null && t.select == selected
-      fill.color = if (down || picked) PRESSED else if (t.select != null) colours.pick else colours.panel
-      c.drawRect(t.rect, fill)
-      c.drawRect(t.rect, outline)
-      val icon = t.select?.let { buttonIcon(it) }
-      if (icon != null) {
-        val k = minOf(t.rect.height(), t.rect.width()) * 0.8f
-        c.drawBitmap(icon, null, RectF(t.rect.centerX() - k / 2f, t.rect.centerY() - k / 2f, t.rect.centerX() + k / 2f, t.rect.centerY() + k / 2f), image)
-      } else {
-        val dim = t.steps?.isEmpty() == true /* a route with no receiver picked */
-        wrapped(c, t.name, t.rect, 1.15f, if (dim) SLATE_TEXT else Color.WHITE)
-      }
-    }
+  }
+
+  /**
+   * The last play (NFL-25): the strip, LAST PLAY, the call's card as the line
+   * page had it at the snap (no keys: nothing to press), and its result
+   * beside it: the headline, FIRST DOWN in gold, the next down.
+   */
+  fun drawLastPlay(c: Canvas, l: PlayCall.Line, r: LastPlay.Result) {
+    layoutLine(l)
+    c.drawColor(colours.page)
+    fill.color = colours.title
+    c.drawRect(0f, titleTop, w, titleBottom, fill)
+    fill.color = colours.rule
+    c.drawRect(0f, titleBottom, w, titleBottom + PageLayout.EDGE, fill)
+    drawStrip(c)
+    text(c, "LAST PLAY", w / 2f, (titleTop + titleBottom) / 2f, 1.8f, Color.WHITE, w * 0.6f)
+    val card = lineCard ?: return
+    drawCallCard(c, l, card, live = false)
+    val box = RectF(card.box.right + PageLayout.GAP * 1.5f, card.box.top, w - PageLayout.GAP, card.box.bottom)
+    fill.color = colours.panel
+    c.drawRect(box, fill)
+    c.drawRect(box, outline)
+    val pad = PageLayout.GAP
+    val third = box.height() / 3f
+    wrapped(c, r.headline, RectF(box.left + pad, box.top + pad, box.right - pad, box.top + third * 1.4f), 1.6f, Color.WHITE)
+    if (r.firstDown) text(c, "FIRST DOWN", box.centerX(), box.top + third * 1.8f, 1.3f, GOLD, box.width() - 2f * pad)
+    r.next?.let { wrapped(c, it, RectF(box.left + pad, box.top + third * 2.1f, box.right - pad, box.bottom - pad), 1.2f, Color.WHITE) }
   }
 
   private fun drawCard(c: Canvas, s: PlayCall.State, t: Target, down: Boolean) {

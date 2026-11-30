@@ -34,6 +34,10 @@ data class Match(
   val goal: Boolean,
   /** the ball's spot as the scorebug words it ("OAK 19", "50"), null with no down */
   val spot: String?,
+  /** the ball's spot along the field (z, cm from midfield), null with no down: the last play's yards (NFL-25) */
+  val ball: Float? = null,
+  /** the way the offense goes in z (+1 or -1, toward its line to gain), null with no down */
+  val way: Int? = null,
 ) {
   data class Side(val code: String, val score: Int, val timeouts: Int, val stats: Stats?)
 
@@ -133,6 +137,8 @@ data class Match(
       var toGo: Int? = null
       var goal = false
       var spot: String? = null
+      var ballZ: Float? = null
+      var way: Int? = null
       if (phase == 4 && downs != 0 && possession != null) {
         val d = m.u32(downs + 4)
         val ball = m.f32(downs + 0x18)
@@ -143,10 +149,12 @@ data class Match(
           goal = abs(line) >= GOAL - 1f
           val offense = if (possession == 0) away.code else home.code
           val defense = if (possession == 0) home.code else away.code
-          spot = spot(ball, if (line > ball) 1 else -1, offense, defense)
+          way = if (line > ball) 1 else -1
+          spot = spot(ball, way, offense, defense)
+          ballZ = ball
         }
       }
-      return Match(period, clock, phase, away, home, possession, down, toGo, goal, spot)
+      return Match(period, clock, phase, away, home, possession, down, toGo, goal, spot, ballZ, way)
     }
 
     private fun side(m: GameMemory, team: Int, book: Int): Side? {

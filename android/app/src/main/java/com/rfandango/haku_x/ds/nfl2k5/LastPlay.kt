@@ -1,0 +1,65 @@
+package com.rfandango.haku_x.ds.nfl2k5
+
+import kotlin.math.roundToInt
+
+/**
+ * The last play's result (NFL-25), from the match as the line page last
+ * read it (before the snap) and the match after the whistle. Pure, tested
+ * (LastPlayTest). The game moves its down to the next spot by the whistle
+ * (device, Nov 30, 2026: a touchdown's try already set, the points added),
+ * so a score is told by the points, the ball changing hands by the team
+ * with it, and only then the yards by the ball's spot.
+ */
+object LastPlay {
+  /** What the page says: [headline] the result, [firstDown] when it made one, [next] the next down as the scorebug words it. */
+  data class Result(val headline: String, val firstDown: Boolean, val next: String?)
+
+  fun result(before: Match, after: Match): Result {
+    val next = next(after)
+    val off = before.possession ?: return Result("", false, next)
+    val def = 1 - off
+    val offCode = before.side(off).code
+    val defCode = before.side(def).code
+    val gained = after.side(off).score - before.side(off).score
+    val allowed = after.side(def).score - before.side(def).score
+    val tryPlay = before.phase == TRY
+    val headline = when {
+      gained >= 6 -> "TOUCHDOWN $offCode"
+      allowed >= 6 -> "TOUCHDOWN $defCode"
+      gained == 3 -> "FIELD GOAL $offCode"
+      tryPlay && gained == 1 -> "EXTRA POINT GOOD"
+      tryPlay && gained == 2 -> "2-POINT CONVERSION GOOD"
+      allowed == 2 -> "SAFETY $defCode"
+      tryPlay -> "NO GOOD"
+      after.possession != null && after.possession != off -> "${after.side(after.possession).code} BALL"
+      else -> yards(before, after)?.let { y ->
+        when {
+          y > 0 -> "$y YARD GAIN"
+          y < 0 -> "${-y} YARD LOSS"
+          else -> "NO GAIN"
+        }
+      } ?: ""
+    }
+    val sameOffense = gained == 0 && allowed == 0 && !tryPlay && after.possession == off
+    val firstDown = sameOffense && after.down == 1 && before.down != null && (yards(before, after) ?: 0) > 0
+    return Result(headline, firstDown, next)
+  }
+
+  /** Yards from the ball's spot before the snap to after the whistle, the offense's way; null without both spots. */
+  fun yards(before: Match, after: Match): Int? {
+    val b = before.ball ?: return null
+    val a = after.ball ?: return null
+    val way = before.way ?: return null
+    return ((a - b) * way / Match.YARD).roundToInt()
+  }
+
+  /** The next down as the scorebug words it ("3rd & 4, DAL 31"), the try, or null. */
+  private fun next(m: Match): String? = when {
+    m.phase == TRY -> "EXTRA POINT"
+    m.downText != null && m.spot != null -> "${m.downText}, ${m.spot}"
+    else -> m.downText
+  }
+
+  /** The match's phase on a try (device, Nov 30, 2026: 3 from a touchdown's whistle). */
+  const val TRY = 3
+}

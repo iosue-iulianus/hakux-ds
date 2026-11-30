@@ -160,6 +160,13 @@ object PlayCall {
    */
   fun paused(m: GameMemory): Boolean = m.phys(PAUSED) >= 0 && m.u32(PAUSED) != 0
 
+  /** The play's phase (1 play calling, 2 at the line, 3 the snap, 4 the play, 5 the whistle, 6 the after-play scenes), or null. */
+  fun phase(m: GameMemory): Int? = try {
+    if (m.phys(PHASE) < 0) null else m.u32(PHASE)
+  } catch (e: IllegalArgumentException) {
+    null
+  }
+
   /** The play-call screen shown now, or null (none up, the game paused, or the memory isn't NFL 2K5's). */
   fun read(m: GameMemory): State? = try {
     if (m.u32(PAUSED) != 0) null
