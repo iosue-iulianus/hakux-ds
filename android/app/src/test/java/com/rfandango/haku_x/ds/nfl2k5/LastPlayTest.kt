@@ -60,7 +60,7 @@ class LastPlayTest {
     assertFalse(td.firstDown)
     assertEquals("EXTRA POINT", td.next)
     assertEquals("TOUCHDOWN NO", LastPlay.result(before, after(0f, possession = 0, away = 6, phase = LastPlay.TRY)).headline)
-    assertEquals("FIELD GOAL DAL", LastPlay.result(before, after(0f, home = 10, possession = 0)).headline)
+    assertEquals("87 YARD FIELD GOAL DAL", LastPlay.result(before, after(0f, home = 10, possession = 0)).headline) /* from its own 30: 70 + 17 */
     assertEquals("SAFETY NO", LastPlay.result(before, after(0f, away = 2)).headline)
   }
 
@@ -76,6 +76,17 @@ class LastPlayTest {
     /* no spot, no yards; a try has none */
     assertEquals("TOUCHDOWN DAL", LastPlay.result(before.copy(ball = null), after(0f, home = 13, phase = LastPlay.TRY)).headline)
     assertNull(LastPlay.touchdownYards(before.copy(phase = LastPlay.TRY)))
+  }
+
+  @Test
+  fun aFieldGoalsDistanceIsTheSpotPlus17() {
+    /* PC, Dec 1, 2026: "37 Yard Attempt" from the JAX 20 (DAL here going -z from the NO 20) */
+    val no20 = before.copy(ball = -30 * yd, down = 4, spot = "NO 20")
+    assertEquals(37, LastPlay.fieldGoalYards(no20))
+    assertEquals("37 YARD FIELD GOAL DAL", LastPlay.result(no20, after(0f, home = 10, possession = 0), fieldGoal = true).headline)
+    /* a miss scores nothing: from the Field Goal formation only */
+    assertEquals("37 YARD FIELD GOAL NO GOOD", LastPlay.result(no20, after(0f, down = 1, possession = 0), fieldGoal = true).headline)
+    assertEquals("NO BALL", LastPlay.result(no20, after(0f, down = 1, possession = 0)).headline)
   }
 
   @Test

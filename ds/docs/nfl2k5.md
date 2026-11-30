@@ -176,7 +176,11 @@ clock in memory, so it never shows them).
   the other side's call), and its result beside it: a score ("38 YARD
   TOUCHDOWN DAL": the offense's, its yards from the spot before the snap
   to the goal line, counted as the scorebug counts the spot; "TOUCHDOWN
-  NO" on a return, whose start the page can't see; "FIELD GOAL", "SAFETY", "EXTRA POINT GOOD", "NO GOOD" on a try),
+  NO" on a return, whose start the page can't see; "37 YARD FIELD
+  GOAL JAX", the game's own distance: the spot plus 17, the end zone and the
+  hold, PC, Dec 1, 2026: "37 Yard Attempt" from the JAX 20; a kick from the
+  Field Goal formation that scores nothing "37 YARD FIELD GOAL NO GOOD";
+  "SAFETY", "EXTRA POINT GOOD", "NO GOOD" on a try),
   else the ball changing hands ("NO BALL"; "TURNOVER, NO BALL" when the
   offense's Turnovers count went up, a fumble lost or an interception, so a
   punt or downs stays plain; "TURNOVER, TOUCHDOWN NO" for one returned for a

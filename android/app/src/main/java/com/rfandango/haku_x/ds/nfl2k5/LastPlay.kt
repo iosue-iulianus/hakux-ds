@@ -15,7 +15,8 @@ object LastPlay {
   /** What the page says: [headline] the result, [firstDown] when it made one, [next] the next down as the scorebug words it. */
   data class Result(val headline: String, val firstDown: Boolean, val next: String?)
 
-  fun result(before: Match, after: Match): Result {
+  /** [fieldGoal]: the play was called from the Field Goal formation (a miss scores nothing). */
+  fun result(before: Match, after: Match, fieldGoal: Boolean = false): Result {
     val next = next(after)
     val off = before.possession ?: return Result("", false, next)
     val def = 1 - off
@@ -28,11 +29,12 @@ object LastPlay {
     val headline = when {
       gained >= 6 -> touchdownYards(before)?.let { "$it YARD TOUCHDOWN $offCode" } ?: "TOUCHDOWN $offCode"
       allowed >= 6 -> if (turnover) "TURNOVER, TOUCHDOWN $defCode" else "TOUCHDOWN $defCode"
-      gained == 3 -> "FIELD GOAL $offCode"
+      gained == 3 -> fieldGoalYards(before)?.let { "$it YARD FIELD GOAL $offCode" } ?: "FIELD GOAL $offCode"
       tryPlay && gained == 1 -> "EXTRA POINT GOOD"
       tryPlay && gained == 2 -> "2-POINT CONVERSION GOOD"
       allowed == 2 -> "SAFETY $defCode"
       tryPlay -> "NO GOOD"
+      fieldGoal && gained == 0 && allowed == 0 -> fieldGoalYards(before)?.let { "$it YARD FIELD GOAL NO GOOD" } ?: "FIELD GOAL NO GOOD"
       after.possession != null && after.possession != off -> (if (turnover) "TURNOVER, " else "") + "${after.side(after.possession).code} BALL"
       else -> yards(before, after)?.let { y ->
         when {
@@ -67,6 +69,13 @@ object LastPlay {
     return Match.yards(Match.GOAL - ball * way).takeIf { it in 1..100 }
   }
 
+  /**
+   * A field goal's distance as the game gives it: the spot (as the scorebug
+   * counts it) plus 17, the end zone's 10 and the hold's 7 (PC, Dec 1, 2026:
+   * "37 Yard Attempt" from the JAX 20, the ball exactly 20.0 yards out).
+   */
+  fun fieldGoalYards(before: Match): Int? = touchdownYards(before)?.let { it + FIELD_GOAL_ADDS }
+
   /** Yards from the ball's spot before the snap to after the whistle, the offense's way; null without both spots. */
   fun yards(before: Match, after: Match): Int? {
     val b = before.ball ?: return null
@@ -84,4 +93,10 @@ object LastPlay {
 
   /** The match's phase on a try (device, Nov 30, 2026: 3 from a touchdown's whistle). */
   const val TRY = 3
+
+  /** The end zone and the hold, on top of the spot (the game's "37 Yard Attempt" from the 20). */
+  const val FIELD_GOAL_ADDS = 17
+
+  /** The Field Goal formation's name, as the game's playbooks give it (the USA release). */
+  const val FIELD_GOAL = "Field Goal"
 }

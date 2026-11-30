@@ -137,7 +137,7 @@ class PageFlow(private val hold: Long = HOLD) {
     val l = lastLine ?: return null
     val before = lineMatch ?: return null
     if (!snapped || match == null || phase !in AFTER) return null
-    return Show.Last(l, LastPlay.result(before, match), match)
+    return Show.Last(l, LastPlay.result(before, match, fieldGoal = l.formation.equals(LastPlay.FIELD_GOAL, ignoreCase = true)), match)
   }
 
   /**
