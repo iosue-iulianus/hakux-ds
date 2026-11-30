@@ -107,6 +107,69 @@ class PlayCallReadTest {
     assertEquals(listOf(72, 68, 67, 71, 63), s.players!!.subList(1, 6).map { it!!.number })
   }
 
+  /**
+   * Team struct [team]'s roster list and depth charts (each chart a list of
+   * indices into [roster]), and the roster list's address at the caller's -4.
+   */
+  private fun depthCharts(ram: GuestRam, team: Int, caller: Int, list: Int, roster: List<Int>, charts: Map<Int, List<Int>>) {
+    roster.forEachIndexed { i, rec -> ram.u32(list + 4 * i, rec) }
+    ram.u32(team, list)
+    ram.u32(caller - 4, list)
+    var at = team + 0xC
+    for (c in 0..28) {
+      ram.u32(team + 0x9C + 4 * c, at)
+      charts[c]?.forEach { ram.u8(at++, it) }
+    }
+  }
+
+  @Test
+  fun aBrowsedFormationsPlayersFromItsPackageAndTheDepthCharts() {
+    // NFL-15: the plays screen of a formation other than the one on the field (o-split-p1: Split Jokers browsed,
+    // Base Bunch in effect): its players are the package's, by the depth charts, not the on-field arrays'
+    val ram = guest(screen = 1, items = listOf(records, records + 0x60, records + 0xC0))
+    for (k in 0 until 3) play(ram, records + 0x60 * k, "Play $k", run = false)
+    ram.u32(0xB70B4C + 0x30, formation(ram, book + 0x134 + 0xB4 * 10, "Split Jokers"))
+    val roster = 0x00B30000
+    val people = listOf("Brady" to 12, "Light" to 72, "Ashworth" to 68, "Koppen" to 67, "Hochstein" to 71, "Andruzzi" to 63,
+      "Fauria" to 88, "Graham" to 82, "Branch" to 83, "Brown" to 80, "McCrary" to 44, "Dillon" to 28)
+    val recs = people.mapIndexed { i, (n, num) -> rosterRecord(ram, roster + 0x54 * i, n, num, if (i == 0) 0 else 9) }
+    // the charts by roster index: QB 0, HB 1, FB 2, TE 3, WR 4 and 5, T 6 and 7, G 8 and 9, C 10
+    depthCharts(ram, 0xB336F4, 0xB70B4C, 0x00B30864, recs, mapOf(
+      0 to listOf(0), 1 to listOf(11), 2 to listOf(10), 3 to listOf(6, 7), 4 to listOf(8, 9), 5 to listOf(9, 8),
+      6 to listOf(1, 2), 7 to listOf(2, 1), 8 to listOf(4, 5), 9 to listOf(5, 4), 10 to listOf(3),
+    ))
+    // Jokers: QB, T, T, C, G, G, TE 2, WR 1, TE 1, FB, HB
+    val jokers = 0x00B7F38C
+    ram.u32(jokers, name(ram, "Jokers"))
+    listOf(0x00, 0x05, 0x25, 0x06, 0x07, 0x27, 0x28, 0x09, 0x08, 0x0B, 0x0A).forEachIndexed { i, c -> ram.u8(jokers + 5 + i, c) }
+    // the lineup on the field: Base Bunch's (Brown at place 7)
+    listOf(0, 1, 2, 3, 4, 5, 6, 9, 8, 10, 11).forEachIndexed { p, i -> ram.u32(0xB3F62C - 0x50 * p, recs[i]) }
+    ram.u32(0xB3F2BC, rosterRecord(ram, roster + 0x54 * 20, "Daniels", 93, 16))
+    assertEquals("the on-field arrays without a package", PlayCall.Player("Brown", 80), PlayCall.read(ram.memory())!!.players!![7])
+    ram.u32(0xB70B4C + 0x2C, jokers)
+    val s = PlayCall.read(ram.memory())!!
+    assertEquals(listOf("Brady", "Light", "Ashworth", "Koppen", "Hochstein", "Andruzzi", "Graham", "Branch", "Fauria", "McCrary", "Dillon"),
+      s.players!!.map { it!!.name })
+    // a package naming a player no chart holds: the on-field arrays again
+    ram.u8(jokers + 5 + 7, 0x89)
+    ram.u8(jokers + 5 + 8, 0x48)
+    ram.u8(jokers + 5 + 9, 0x2B)
+    assertEquals(PlayCall.Player("Brown", 80), PlayCall.read(ram.memory())!!.players!![7])
+  }
+
+  @Test
+  fun aPackageCodesChartAndEntry() {
+    // one chart (the quarterback, 0x00): its k-th; two (the wide receivers, 0x09: charts 4 and 5): A's k / 2 for an even k, B's for an odd
+    assertEquals(0 to 2, PlayCall.chartOf(0x40))
+    assertEquals(4 to 0, PlayCall.chartOf(0x09))
+    assertEquals(5 to 0, PlayCall.chartOf(0x29))
+    assertEquals(4 to 1, PlayCall.chartOf(0x49))
+    assertEquals(5 to 1, PlayCall.chartOf(0x69))
+    assertEquals(19 to 0, PlayCall.chartOf(0x10)) // the free safety
+    assertEquals(20 to 0, PlayCall.chartOf(0x11)) // the strong safety
+    assertNull(PlayCall.chartOf(0x1F))
+  }
+
   @Test
   fun aFlippedPlay() {
     val ram = guest(screen = 1, items = listOf(records, records + 0x60, records + 0xC0))
@@ -137,6 +200,45 @@ class PlayCallReadTest {
     assertEquals(true, l.play!!.run)
     ram.u32(0xB65C20, 1)
     assertNull("not at the line", PlayCall.readLine(ram.memory(), 0))
+  }
+
+  @Test
+  fun theHotRoutesTheGameHoldsAtTheLine() {
+    // NFL-16, read back: each player's struct (the word 0x1C below his place in the on-field array) +0x41C points at
+    // the (code, chain) entry he runs: the play's own, or the game's hot-route table (0x50A150 + 8 r)
+    val ram = GuestRam()
+    ram.u32(0xA8BE00, 0)
+    ram.u32(0xB65C20, 2)
+    val calls = 0xAABCD0
+    ram.u32(calls + 0x18, formation(ram, book + 0x134, "I Pro"))
+    val call = play(ram, records, "90 Double Out", run = false)
+    ram.u32(calls + 0x1C, call)
+    val roster = 0x00B30000
+    for (k in 0 until 11) {
+      ram.u32(0xB3F62C - 0x50 * k, rosterRecord(ram, roster + 0x54 * k, "P$k", k, if (k == 0) 0 else 3))
+      val struct = 0x00BF1A60 + 0x590 * k
+      ram.u32(0xB3F62C - 0x50 * k - 0x1C, struct)
+      ram.u32(struct + 0x41C, call + 8 + 8 * k)
+    }
+    assertEquals(emptyMap<Int, PlayCall.Hot>(), PlayCall.readLine(ram.memory(), 0)!!.hot)
+    // B (place 7) given Go: the table's entry 7, its chain a start and one 75 ft leg up
+    val go = 0x00AABBF8
+    ram.u32(0x50A150 + 8 * 7, 0x11012).u32(0x50A150 + 8 * 7 + 4, go)
+    ram.u8(go, 0x01).u8(go + 1, 0x08).u32(go + 4, 0x80400301.toInt())
+    ram.u8(go + 8, 0x12).u8(go + 9, 0x0E).u32(go + 12, 0x8BF00010.toInt())
+    ram.u32(0x00BF1A60 + 0x590 * 7 + 0x41C, 0x50A150 + 8 * 7)
+    // and Y (place 6) a pass block: entry 8
+    ram.u32(0x50A150 + 8 * 8, 0x14012).u32(0x50A150 + 8 * 8 + 4, 0x00AABC08)
+    ram.u8(0x00AABC08, 0x11).u8(0x00AABC09, 0x0E)
+    ram.u32(0x00BF1A60 + 0x590 * 6 + 0x41C, 0x50A150 + 8 * 8)
+    val hot = PlayCall.readLine(ram.memory(), 0)!!.hot
+    assertEquals(setOf(6, 7), hot.keys)
+    assertEquals(PreSnap.Route.GO, hot.getValue(7).route)
+    assertEquals(listOf(PlayArt.Node(0x12, 0x0E, 0x8BF00010.toInt())), hot.getValue(7).legs)
+    assertTrue(hot.getValue(6).block)
+    // an entry past the table's pass block (the defense's) is no hot route
+    ram.u32(0x00BF1A60 + 0x590 * 6 + 0x41C, 0x50A150 + 8 * 9)
+    assertEquals(setOf(7), PlayCall.readLine(ram.memory(), 0)!!.hot.keys)
   }
 
   @Test

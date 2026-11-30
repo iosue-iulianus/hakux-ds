@@ -72,6 +72,27 @@ class PlayArtTest {
   }
 
   @Test
+  fun aFlippedPlaysKeyPlayerIsTheOneTheGameSwapsIn() {
+    // NFL-15: the pass to the flanker (place 7); flipped, the game names the player at his mirror partner's place
+    // (I Pro's places 7 and 8: flip-flipped, the game's Glenn 83 for Johnson 19)
+    val qb = listOf(start, Node(0x03, 0, 0), Node(0x06, 2, 0x00051422))
+    val none = List(11) { 0x01B11013 } /* every code's bits 20-23 0xB: no stand-in of the play's own */
+    val p = play(chains = mapOf(0 to qb)).copy(codes = none)
+    assertEquals(7, PlayArt.keyPlace(p, iPro, flipped = false))
+    assertEquals(8, PlayArt.keyPlace(p, iPro, flipped = true))
+    // the play's own stand-in comes first
+    val own = p.copy(codes = none.toMutableList().also { it[7] = 0x01911013 })
+    assertEquals(9, PlayArt.keyPlace(own, iPro, flipped = true))
+    // a player with no partner (0xB) stays himself, as does a key with no formation read
+    val alone = iPro.toMutableList().also { it[7] = it[7].copy(slot = 0xB) }
+    assertEquals(7, PlayArt.keyPlace(p, alone, flipped = true))
+    assertEquals(7, PlayArt.keyPlace(p, null, flipped = true))
+    // the tight end (place 6) is his own partner: a pass to him names him flipped too
+    val te = play(chains = mapOf(0 to listOf(start, Node(0x03, 0, 0), Node(0x06, 2, 0x00051412)))).copy(codes = none)
+    assertEquals(6, PlayArt.keyPlace(te, iPro, flipped = true))
+  }
+
+  @Test
   fun aRunsCarrierToHisTargetInRed() {
     // Strong Iso: the handoff (op 0x13) to place 10, his run to 3 ft short of the line (op 0x15: 0x803D849F)
     val qb = listOf(start, Node(0x03, 0, 0), Node(0x13, 2, 0x0A))

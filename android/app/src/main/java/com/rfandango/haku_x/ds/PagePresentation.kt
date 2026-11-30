@@ -654,7 +654,8 @@ private class PageView(
             DsLog.i("line: ${t.name}: ${if (ok) "queued" else "queue full"}")
             /* a route key: the route drawn for the receiver picked, as a drag's is */
             val sel = playPage.selected
-            if (ok && t.route != null && sel != null) playPage.hot = PlayCallPage.Hot(sel, t.route)
+            /* redrawn once its wait is over: taken, or not (NFL-16) */
+            if (ok && t.route != null && sel != null) postInvalidateDelayed(playPage.send(sel, t.route) + 50)
             if (audibles) audibles = false /* an audible called: back to the line */
           }
         }
@@ -672,7 +673,7 @@ private class PageView(
           if (route != null) {
             val ok = Pad.press(*PreSnap.hotRoute(b, playPage.receiverX(atLine, b), route).toTypedArray())
             DsLog.i("line: hot route ${route.label} for $b: ${if (ok) "queued" else "queue full"}")
-            playPage.hot = PlayCallPage.Hot(b, route)
+            if (ok) postInvalidateDelayed(playPage.send(b, route) + 50)
           }
         }
         dragFrom = null

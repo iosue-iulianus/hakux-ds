@@ -50,6 +50,9 @@ class PlayCallPage(context: Context) {
   }
 
   private companion object {
+    /** ms a sent hot route waits for the game to hold it (NFL-16) */
+    const val CONFIRM = 1500L
+
     /* the game's play-call colours */
     val NAVY = Color.rgb(0x21, 0x21, 0x57)
     val MAROON = Color.rgb(0x57, 0x21, 0x21)
@@ -386,11 +389,17 @@ class PlayCallPage(context: Context) {
   private var lineTargets: List<Target> = emptyList()
   private var lineCard: PageLayout.Card? = null
 
-  /** The line's state as a plays card, to draw its field with the cards' own code. */
+  /**
+   * The line's state as a plays card, to draw its field with the cards' own
+   * code; the receivers the game holds a hot route or pass block for drawn
+   * without their original assignment (their new one is drawn over it).
+   */
   private fun lineState(l: PlayCall.Line) = PlayCall.State(
     team = l.team, screen = PlayCall.Screen.PLAYS, page = 0, pages = 1, depth = 1, sub = 0, subs = 1,
     formation = l.formation, items = listOf(l.call ?: ""), spots = l.spots,
-    runs = listOf(l.play?.run == true), plays = listOf(l.play), players = l.players, flipped = l.flipped,
+    runs = listOf(l.play?.run == true),
+    plays = listOf(l.play?.let { p -> if (l.hot.isEmpty()) p else p.copy(chains = p.chains.mapIndexed { i, c -> if (i in l.hot) emptyList() else c }) }),
+    players = l.players, flipped = l.flipped,
     ballZ = l.ballZ, direction = l.direction, ballX = l.ballX, field = l.field,
   )
 
@@ -450,15 +459,34 @@ class PlayCallPage(context: Context) {
   /** A route key tapped with no receiver picked: the title asks for one and every receiver is ringed, until one is. */
   var asking = false
 
-  /** A hot route called: [receiver]'s new [route]. */
-  data class Hot(val receiver: PlayCall.Button, val route: PreSnap.Route)
+  /** A hot route sent: [receiver]'s new [route], sent at [at] ([clock]'s ms). */
+  data class Hot(val receiver: PlayCall.Button, val route: PreSnap.Route, val at: Long = 0L)
 
   /**
-   * The hot route called this play (the page's own mark, in gold), and the
-   * drag in progress. One a play, as the game's (NFL-16): a new one
-   * replaces it, the receiver before back on his own route.
+   * The hot route sent this play, and the drag in progress. It is drawn as
+   * asked for until the game holds it (then the game's is drawn), for at
+   * most [CONFIRM] ms; after that, not taken (NFL-16). One a play, as the
+   * game's: a new one replaces it.
    */
   var hot: Hot? = null
+
+  /** The time, ms, for a sent hot route's wait (the page's clock; a test's own). */
+  var clock: () -> Long = { android.os.SystemClock.uptimeMillis() }
+
+  /** A hot route sent for [receiver] now; the ms after which, not held by the game, it is not taken. */
+  fun send(receiver: PlayCall.Button, route: PreSnap.Route): Long {
+    hot = Hot(receiver, route, clock())
+    return CONFIRM
+  }
+
+  /** Whether [hot] has had its time and the game holds no such route for its receiver. */
+  fun notTaken(l: PlayCall.Line): Boolean {
+    val h = hot ?: return false
+    return clock() - h.at >= CONFIRM && !taken(l, h)
+  }
+
+  private fun taken(l: PlayCall.Line, h: Hot): Boolean =
+    l.hot.any { (place, g) -> l.spots?.getOrNull(place)?.button == h.receiver && g.route == h.route }
   var drag: List<Pair<Float, Float>>? = null
 
   /** The line card's field: the game's art's shape when it is shown. */
@@ -516,12 +544,18 @@ class PlayCallPage(context: Context) {
     fill.color = colours.rule
     c.drawRect(0f, titleBottom, w, titleBottom + PageLayout.EDGE, fill)
     drawStrip(c)
-    val title = if (l.defense) "DEFENSIVE ADJUSTMENTS" else if (asking && selected == null) "TAP A RECEIVER" else "HOT ROUTES"
+    val title = when {
+      l.defense -> "DEFENSIVE ADJUSTMENTS"
+      asking && selected == null -> "TAP A RECEIVER"
+      notTaken(l) -> "HOT ROUTE NOT TAKEN"
+      else -> "HOT ROUTES"
+    }
     text(c, title, w / 2f, (titleTop + titleBottom) / 2f, 1.8f, Color.WHITE, w * 0.6f)
     val card = lineCard ?: return
     val e = PageLayout.EDGE
     fill.color = Color.BLACK
     c.drawRect(card.box.left - e, card.box.top - e, card.box.right + e, card.box.bottom + e, fill)
+    /* the game's art of the play as kept, the new route drawn over it (leaving the old one out is #61); else the page's own, without it */
     val kept = lineArt(l)
     if (kept != null) drawArt(c, kept, rect(card.field), l.flipped) else drawField(c, lineState(l), rect(card.field), 0)
     /* the hot routes called, drawn as the game draws its routes (its line, shadow and arrowhead) in yellow, and a route being drawn */
@@ -529,25 +563,43 @@ class PlayCallPage(context: Context) {
     val f = Framing.of(card.field.width, card.field.height, false, false)
     val field = rect(card.field)
     val lw = field.width() * 0.009f
-    hot?.let { (b, route) ->
-      val (px, py) = at[b] ?: return@let
-      val out = if (receiverX(l, b) >= 0) 1f else -1f
-      /* kept inside the card, its arrowhead with it (a wideout's out ran off the edge) */
-      val m = lw * 3f
-      val pts = PreSnap.shape(route).map { (x, y) ->
-        (px + out * x * f.sx).coerceIn(field.left + m, field.right - m) to (py - y * f.sy).coerceIn(field.top + m, field.bottom - m)
+    /* kept inside the card, its arrowhead with it (a wideout's out ran off the edge) */
+    val m = lw * 3f
+    fun place(px: Float, py: Float, dx: Float, dy: Float) =
+      (px + dx * f.sx).coerceIn(field.left + m, field.right - m) to (py - dy * f.sy).coerceIn(field.top + m, field.bottom - m)
+    fun mark(pts: List<Pair<Float, Float>>, label: String, route: Boolean) {
+      if (route) {
+        c.save()
+        c.clipRect(field)
+        routeLine(c, pts, lw, HOT_YELLOW)
+        c.restore()
       }
-      c.save()
-      c.clipRect(field)
-      routeLine(c, pts, lw, HOT_YELLOW)
-      c.restore()
       /* its name inside the card, clear of its line and arrow and the players (issue #4) */
       val maxW = field.width() * 0.4f
       val box = RouteLabel.place(
-        pts, minOf(width(route.label, 0.9f), maxW) + 8f, labelHeight(0.9f),
+        pts, minOf(width(label, 0.9f), maxW) + 8f, labelHeight(0.9f),
         RouteLabel.Box(field.left, field.top, field.right, field.bottom), listOf(pts), players(l), f.sprite, gap = lw * 2.4f,
       )
-      text(c, route.label, box.centerX, box.centerY, 0.9f, HOT_YELLOW, maxW)
+      text(c, label, box.centerX, box.centerY, 0.9f, HOT_YELLOW, maxW)
+    }
+    /* what the game holds: each receiver's hot route as it will run it (its own legs), or his pass block */
+    for ((place, g) in l.hot) {
+      val spot = l.spots?.getOrNull(place) ?: continue
+      val (px, py) = spot.button?.let { at[it] } ?: spotAt(l, spot)
+      val side = if (l.flipped) -1f else 1f
+      if (g.block || g.legs.isEmpty()) {
+        mark(listOf(px to py), if (g.block) "Pass Block" else g.route?.label ?: "", route = false)
+        continue
+      }
+      val legs = PlayArt.route(g.legs, spot.x.toFloat(), spot.y.toFloat())
+      val pts = legs.map { (x, y) -> place(px, py, side * (x - spot.x), y - spot.y) }
+      mark(pts, g.route?.label ?: "", route = true)
+    }
+    /* a route sent and not yet held by the game: as asked for, until it is or its time is up */
+    hot?.takeIf { h -> !taken(l, h) && clock() - h.at < CONFIRM }?.let { (b, route) ->
+      val (px, py) = at[b] ?: return@let
+      val out = if (receiverX(l, b) >= 0) 1f else -1f
+      mark(PreSnap.shape(route).map { (x, y) -> place(px, py, out * x, y) }, route.label, route = true)
     }
     drag?.takeIf { it.size > 1 }?.let { d -> routeLine(c, d, lw, HOT_YELLOW, arrow = false) }
     /* the picked receiver ringed; asked for one, all of them */
@@ -594,8 +646,7 @@ class PlayCallPage(context: Context) {
       fill.color = SLATE
       c.drawRect(band, fill)
       val i = targets.filter { t -> t.card }.indexOf(t)
-      val key = if (s.screen == PlayCall.Screen.PLAYS) s.plays?.getOrNull(i)?.let { pl -> PlayArt.key(pl) } else null
-      val who = key?.let { k -> s.players?.getOrNull(k) }
+      val who = if (s.screen == PlayCall.Screen.PLAYS) s.keyPlayer(i) else null
       if (who != null) text(c, "%s  %d".format(who.name, who.number), band.centerX(), band.centerY(), band.height() / 50f, GOLD, band.width() - 24f)
     }
     val field = rect(parts.field)

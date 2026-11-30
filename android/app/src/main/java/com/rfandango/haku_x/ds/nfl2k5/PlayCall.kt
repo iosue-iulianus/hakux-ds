@@ -50,9 +50,10 @@ object PlayCall {
   /**
    * A player's place in the formation, in the game's centimetres: x across
    * (drawn as the game's play art does: its sign turned), y from the line
-   * (negative behind it). [slot] is the record's role id (its high nibble):
-   * 0 the quarterback (or the defense's first), 1 to 5 the offensive line,
-   * then the others (up to 11 seen: Ace Trips Open, Hail Mary).
+   * (negative behind it). [slot] is the record's high nibble: the place of
+   * this player's mirror partner on a flipped play, 0xB none (the game's
+   * 0x163C00, [PlayArt.keyPlace]). The line's partners are the line, so it
+   * also tells the quarterback (0) and the offensive line (1 to 5).
    */
   data class Spot(val slot: Int, val x: Int, val y: Int, val button: Button? = null)
 
@@ -130,6 +131,13 @@ object PlayCall {
 
     override fun hashCode(): Int = items.hashCode() * 31 + page
 
+    /** Card [card]'s key player, as the game's strip names him (NFL-15): his place by [PlayArt.keyPlace], his name from [players]. */
+    fun keyPlayer(card: Int): Player? {
+      val play = plays?.getOrNull(card) ?: return null
+      val place = PlayArt.keyPlace(play, cardSpots?.getOrNull(card) ?: spots, flipped) ?: return null
+      return players?.getOrNull(place)
+    }
+
     /**
      * The player's favorites: the formation screen's last page holds a card
      * with no item (the game's FAVORITES; A opens it), and behind it a plays
@@ -202,7 +210,7 @@ object PlayCall {
       personnel = personnel,
       runs = runs,
       plays = plays,
-      players = players(m, record),
+      players = if (screen == Screen.PLAYS && record != 0) lineup(m, caller, m.u32(caller + PACKAGE)) ?: players(m, record) else players(m, record),
       flipped = m.u8(caller + FLIPPED) != 0,
       ballZ = ball(m),
       ballX = ballAcross(m),
@@ -280,7 +288,57 @@ object PlayCall {
     val direction: Int = -1,
     val ballX: Float? = null,
     val field: EndZones.Field? = null,
+    /** the hot routes and pass blocks the game holds for the offense's receivers, by place (NFL-16) */
+    val hot: Map<Int, Hot> = emptyMap(),
   )
+
+  /**
+   * A hot route or pass block the game holds for a receiver at the line:
+   * [kind] its entry in the game's table (0x50A150 + 8 kind), [legs] its
+   * route's legs (op 0x12) as the game will run them.
+   */
+  data class Hot(val kind: Int, val legs: List<PlayArt.Node>) {
+    /** the route it is (the stick's eight), or null for a pass block */
+    val route: PreSnap.Route? get() = HOT_ROUTES.getOrNull(kind)
+    val block: Boolean get() = kind == PASS_BLOCK
+  }
+
+  /*
+   * The game's hot routes (found on the PC, Nov 29, 2026): a table of
+   * (code, chain) entries in the play records' own format at HOT_TABLE,
+   * one each for Speed Under, Speed Out, In, Out, Slant, Quick Corner, Stop
+   * and Go, then the pass block (its stick map at 0xAABC94: up Go, up-in
+   * Slant, in In, down-in Speed Under, down Stop, down-out Speed Out, out
+   * Out, up-out Quick Corner). Go on the PC (`hot-pass-after`); the rest
+   * from the table: unverified until the Duo. A player runs the entry his
+   * player struct's +0x41C points at; the struct's pointer is the word 0x1C
+   * below his place in the on-field array.
+   */
+  private const val HOT_TABLE = 0x50A150
+  private const val PASS_BLOCK = 8
+  private val HOT_ROUTES = listOf(
+    PreSnap.Route.SPEED_UNDER, PreSnap.Route.SPEED_OUT, PreSnap.Route.IN, PreSnap.Route.OUT,
+    PreSnap.Route.SLANT, PreSnap.Route.CORNER, PreSnap.Route.STOP, PreSnap.Route.GO,
+  )
+  private const val PLAYER_STRUCT = 0x1C
+  private const val ASSIGNMENT = 0x41C
+
+  /** The offense's hot routes and pass blocks the game holds now, by place. */
+  private fun hotRoutes(m: GameMemory): Map<Int, Hot> {
+    val base = onField(m, defense = false) ?: return emptyMap()
+    val out = LinkedHashMap<Int, Hot>()
+    for (k in 0 until 11) {
+      val at = base - ONFIELD_STEP * k - PLAYER_STRUCT
+      if (m.phys(at) < 0) continue
+      val struct = m.u32(at)
+      if (struct == 0 || m.phys(struct + ASSIGNMENT) < 0) continue
+      val entry = m.u32(struct + ASSIGNMENT) - HOT_TABLE
+      if (entry < 0 || entry % 8 != 0 || entry / 8 > PASS_BLOCK) continue
+      if (m.phys(HOT_TABLE + entry + 4) < 0) continue
+      out[k] = Hot(entry / 8, chain(m, m.u32(HOT_TABLE + entry + 4)).filter { it.op == 0x12 })
+    }
+    return out
+  }
 
   /** Team [team]'s call at the line, or null (not at the line, paused, or not NFL 2K5's memory). */
   fun readLine(m: GameMemory, team: Int): Line? = try {
@@ -327,6 +385,7 @@ object PlayCall {
       ballX = ballAcross(m),
       direction = direction(m),
       field = field(m),
+      hot = if (defense) emptyMap() else hotRoutes(m),
     )
   }
 
@@ -347,13 +406,57 @@ object PlayCall {
     val b = ByteArray(FORMATION)
     if (!m.read(record, b)) return null
     val defense = formationSpots(b)?.all { it.y >= 0 } ?: return null
-    for (base in ONFIELD) {
-      if (m.phys(base) < 0 || m.phys(base - ONFIELD_STEP * 10) < 0) continue
-      val qb = m.u32(base)
-      if (qb == 0 || m.phys(qb + 0x35) < 0) continue
-      if ((m.u8(qb + 0x35) == 0) == !defense) return (0 until 11).map { player(m, m.u32(base - ONFIELD_STEP * it)) }
+    val base = onField(m, defense) ?: return null
+    return (0 until 11).map { player(m, m.u32(base - ONFIELD_STEP * it)) }
+  }
+
+  /** The on-field array of the offense (its place 0 a quarterback) or the defense, or null. */
+  private fun onField(m: GameMemory, defense: Boolean): Int? = ONFIELD.firstOrNull { base ->
+    if (m.phys(base) < 0 || m.phys(base - ONFIELD_STEP * 10) < 0) return@firstOrNull false
+    val qb = m.u32(base)
+    qb != 0 && m.phys(qb + 0x35) >= 0 && (m.u8(qb + 0x35) == 0) == !defense
+  }
+
+  /*
+   * The lineup the game builds for a personnel package (found on the PC,
+   * Nov 29, 2026, from its code at 0xE8410 and 0xE7530): the package record's
+   * +5 + i is place i's player as a code, low 5 bits the position, high 3 the
+   * depth k. Each position has one or two depth charts (the game's table at
+   * 0x4F5930); with one, the player is its k-th; with two, chart A's k / 2
+   * for an even k and chart B's k / 2 for an odd. A team struct holds its
+   * roster list at +0 and its charts from +0x9C (chart c's first byte; it
+   * ends where c + 1 starts), each byte an index into the roster list. The
+   * caller's -4 is its team's roster list, which names its struct.
+   */
+  private val TEAMS = intArrayOf(0xB336F4, 0xB33A28)
+  private const val PACKAGE = 0x2C
+  private const val CHARTS = 0x9C
+  private const val CHART_COUNT = 28
+  private val POSITION_CHARTS = arrayOf(
+    0 to 0, 23 to 23, 24 to 24, 25 to 25, 26 to 27, 6 to 7, 10 to 10, 8 to 9, 3 to 3, 4 to 5,
+    1 to 1, 2 to 2, 11 to 12, 13 to 14, 17 to 18, 15 to 16, 19 to 19, 20 to 20, 21 to 22,
+  )
+
+  /** Which chart and which entry of it a package code's player is: null for a position the table hasn't. */
+  internal fun chartOf(code: Int): Pair<Int, Int>? {
+    val (a, b) = POSITION_CHARTS.getOrNull(code and 0x1F) ?: return null
+    val k = code ushr 5
+    return if (a == b) a to k else (if (k and 1 == 0) a else b) to (k ushr 1)
+  }
+
+  private fun lineup(m: GameMemory, caller: Int, pkg: Int): List<Player?>? {
+    if (pkg == 0 || m.phys(pkg + 0xF) < 0 || m.phys(caller - 4) < 0) return null
+    val roster = m.u32(caller - 4)
+    if (roster == 0) return null
+    val team = TEAMS.firstOrNull { m.phys(it + CHARTS + 4 * CHART_COUNT) >= 0 && m.u32(it) == roster } ?: return null
+    val players = (0 until 11).map { i ->
+      val (chart, j) = chartOf(m.u8(pkg + 5 + i)) ?: return null
+      val start = m.u32(team + CHARTS + 4 * chart)
+      val end = m.u32(team + CHARTS + 4 * (chart + 1))
+      if (j >= end - start || m.phys(start + j) < 0) null
+      else m.u8(start + j).takeIf { it != 0xFF }?.let { idx -> roster + 4 * idx }?.takeIf { m.phys(it) >= 0 }?.let { player(m, m.u32(it)) }
     }
-    return null
+    return players.takeIf { p -> p.count { it != null } >= 9 }
   }
 
   private fun player(m: GameMemory, rec: Int): Player? {
@@ -369,21 +472,22 @@ object PlayCall {
    */
   private fun play(m: GameMemory, rec: Int): PlayArt.Play? {
     if (rec == 0 || m.phys(rec) < 0) return null
-    val chains = (0 until 11).map { k ->
-      val p = m.u32(rec + 12 + 8 * k)
-      val nodes = ArrayList<PlayArt.Node>()
-      if (p != 0 && m.phys(p) >= 0) {
-        for (i in 0 until MAX_NODES) {
-          val a = p + 8 * i
-          if (m.phys(a) < 0) break
-          val flags = m.u8(a + 1)
-          nodes += PlayArt.Node(m.u8(a), flags, m.u32(a + 4))
-          if (flags and 2 != 0) break
-        }
-      }
-      nodes
+    val chains = (0 until 11).map { k -> chain(m, m.u32(rec + 12 + 8 * k)) }
+    return PlayArt.Play(name(m, rec) ?: "", m.u32(rec + 4), chains, (0 until 11).map { m.u32(rec + 8 + 8 * it) })
+  }
+
+  /** A chain of 8-byte instructions from [p], to the one with bit 1 of its flags set (at most [MAX_NODES]). */
+  private fun chain(m: GameMemory, p: Int): List<PlayArt.Node> {
+    val nodes = ArrayList<PlayArt.Node>()
+    if (p == 0 || m.phys(p) < 0) return nodes
+    for (i in 0 until MAX_NODES) {
+      val a = p + 8 * i
+      if (m.phys(a) < 0) break
+      val flags = m.u8(a + 1)
+      nodes += PlayArt.Node(m.u8(a), flags, m.u32(a + 4))
+      if (flags and 2 != 0) break
     }
-    return PlayArt.Play(name(m, rec) ?: "", m.u32(rec + 4), chains)
+    return nodes
   }
 
   private const val MAX_NODES = 40

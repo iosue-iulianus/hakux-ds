@@ -45,9 +45,6 @@
           "formation": "Split Jokers", "items": ["90 X Lob Fade", "Weak Dive", "50 Strong Outs"],
           "runs": [false, true, false], "pages": 4, "keyPlayers": ["Branch 83", "Dillon 28", "Branch 83"]
         }
-      },
-      "known": {
-        "read.keyPlayers": "the on-field arrays hold the lineup on the field (Base Bunch's), not the browsed formation's: the place maps to Brown 80"
       }
     },
     {
@@ -75,9 +72,6 @@
           "formation": "Gun: Trips Left", "items": ["50 H Swing Weak", "Weak Draw", "50 Over-n-Under"],
           "runs": [false, true, false], "pages": 3, "keyPlayers": ["Dillon 28", "Dillon 28", "Branch 83"]
         }
-      },
-      "known": {
-        "read.keyPlayers": "the on-field arrays hold Base Bunch's lineup: the third card's place maps to McCrary 44"
       }
     },
     {
@@ -209,9 +203,6 @@
           "formation": "I Pro", "items": ["90 Double Out", "Weak Iso", "50 X/Z Verticals"], "flipped": true,
           "keyPlayers": ["Glenn 83", "Jones 21", "Glenn 83"]
         }
-      },
-      "known": {
-        "read.keyPlayers": "a flipped play's key receiver is the mirrored one; the reader keeps the unflipped place (Johnson 19)"
       }
     },
     {
@@ -245,9 +236,6 @@
           "formation": "Pair Slot", "items": ["90 Y Speed Out", "Weak Dive", "50 TE Out-n-In"],
           "runs": [false, true, false], "keyPlayers": ["Wilson 40", "Holmes 31", "Gonzalez 88"], "ballZ": -3657.6
         }
-      },
-      "known": {
-        "read.keyPlayers": "the first card's place maps to Richardson 49 in the on-field arrays; the game names Wilson 40"
       }
     },
     {
@@ -274,9 +262,6 @@
       "note": "Home 30, 5 to go: Pair Slot's plays (the game's cards draw no first-down line).",
       "expect": {
         "read": { "formation": "Pair Slot", "keyPlayers": ["Wilson 40", "Holmes 31", "Gonzalez 88"], "ballZ": 1828.8 }
-      },
-      "known": {
-        "read.keyPlayers": "as field-a10-plays: Richardson 49 where the game names Wilson 40"
       }
     },
     {
@@ -327,7 +312,15 @@
       "gameShot": "hot-pass-before-game.png",
       "rules": ["NFL-16"],
       "note": "At the line with 90 Double Out called.",
-      "expect": { "read": null, "line0": { "defense": false, "call": "90 Double Out", "keyPlayer": "Johnson 19" } }
+      "expect": { "read": null, "line0": { "defense": false, "call": "90 Double Out", "keyPlayer": "Johnson 19", "hot": "" } }
+    },
+    {
+      "id": "hot-pass-after",
+      "snap": "hot-pass-after.snap",
+      "gameShot": "hot-pass-after-game.png",
+      "rules": ["NFL-16"],
+      "note": "The PC session's right stick + B at the line (FINDINGS, Nov 28: no Hot Route text on the PC, the stick's direction not recorded). B's assignment is the game's hot-route entry 7, its chain one 75 ft leg straight up: Go. The other routes' names are unverified until the Duo.",
+      "expect": { "read": null, "line0": { "defense": false, "call": "90 Double Out", "hot": "B=Go" } }
     },
     {
       "id": "game-paused-oak19",
