@@ -56,12 +56,26 @@ class LastPlayTest {
   fun aScoreIsToldByThePoints() {
     /* by the whistle the game has set the try and added the points (device, Nov 30, 2026) */
     val td = LastPlay.result(before, after(0f, home = 13, phase = LastPlay.TRY))
-    assertEquals("TOUCHDOWN DAL", td.headline)
+    assertEquals("70 YARD TOUCHDOWN DAL", td.headline) /* from the DAL 30 */
     assertFalse(td.firstDown)
     assertEquals("EXTRA POINT", td.next)
     assertEquals("TOUCHDOWN NO", LastPlay.result(before, after(0f, possession = 0, away = 6, phase = LastPlay.TRY)).headline)
     assertEquals("FIELD GOAL DAL", LastPlay.result(before, after(0f, home = 10, possession = 0)).headline)
     assertEquals("SAFETY NO", LastPlay.result(before, after(0f, away = 2)).headline)
+  }
+
+  @Test
+  fun aTouchdownsYardsFromTheSpotBeforeTheSnap() {
+    /* DAL going -z from the NO 38: 12 yards on NO's side of midfield */
+    val no38 = before.copy(ball = -12 * yd, spot = "NO 38")
+    assertEquals("38 YARD TOUCHDOWN DAL", LastPlay.result(no38, after(0f, home = 13, phase = LastPlay.TRY)).headline)
+    /* rounded up as the scorebug counts the spot: 37.3 yards out is the NO 38 */
+    assertEquals(38, LastPlay.touchdownYards(before.copy(ball = -12.7f * yd)))
+    /* the other way */
+    assertEquals(5, LastPlay.touchdownYards(before.copy(ball = 45 * yd, way = 1)))
+    /* no spot, no yards; a try has none */
+    assertEquals("TOUCHDOWN DAL", LastPlay.result(before.copy(ball = null), after(0f, home = 13, phase = LastPlay.TRY)).headline)
+    assertNull(LastPlay.touchdownYards(before.copy(phase = LastPlay.TRY)))
   }
 
   @Test

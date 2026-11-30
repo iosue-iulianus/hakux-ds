@@ -26,7 +26,7 @@ object LastPlay {
     val tryPlay = before.phase == TRY
     val turnover = turnover(before, after, off)
     val headline = when {
-      gained >= 6 -> "TOUCHDOWN $offCode"
+      gained >= 6 -> touchdownYards(before)?.let { "$it YARD TOUCHDOWN $offCode" } ?: "TOUCHDOWN $offCode"
       allowed >= 6 -> if (turnover) "TURNOVER, TOUCHDOWN $defCode" else "TOUCHDOWN $defCode"
       gained == 3 -> "FIELD GOAL $offCode"
       tryPlay && gained == 1 -> "EXTRA POINT GOOD"
@@ -52,6 +52,19 @@ object LastPlay {
     val b = before.side(off).stats?.turnovers ?: return false
     val a = after.side(off).stats?.turnovers ?: return false
     return a > b
+  }
+
+  /**
+   * An offense's touchdown's yards: from the ball's spot before the snap to
+   * the goal line it goes toward, rounded up as the scorebug counts the spot
+   * (a touchdown from the NO 38 is 38 yards, the game's "for 38 yards.
+   * TOUCHDOWN!"); null without the spot or on a try.
+   */
+  fun touchdownYards(before: Match): Int? {
+    if (before.phase == TRY) return null
+    val ball = before.ball ?: return null
+    val way = before.way ?: return null
+    return Match.yards(Match.GOAL - ball * way).takeIf { it in 1..100 }
   }
 
   /** Yards from the ball's spot before the snap to after the whistle, the offense's way; null without both spots. */
