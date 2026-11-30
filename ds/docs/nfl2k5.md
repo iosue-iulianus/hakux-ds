@@ -165,8 +165,26 @@ clock in memory, so it never shows them).
   full, while its break show is still on (device, Nov 29, 2026: END OF 1ST
   QUARTER and HALFTIME came up on the Duo with the game's own shows, the
   halftime page held through the whole show; the pregame's tell, period
-  0, is 2K5Remade's, `unverified`). Replays are not
-  built yet: nothing found tells one apart (#14).
+  0, is 2K5Remade's, `unverified`). A break page comes before the last
+  play (NFL-25).
+- **NFL-25** The last play: in a game, from the whistle until the next
+  play-call or line screen, the page shows the play just run (`LastPlay`,
+  tested in `LastPlayTest`; `PageFlow`, in `PageFlowTest` and the
+  sequence tests): the score strip, LAST PLAY, the player's own call's
+  card as the line page drew it at the snap (its hot route too; on
+  defense the defensive call, never the offense's: the game never shows
+  the other side's call), and its result beside it: a score ("TOUCHDOWN
+  DAL", "FIELD GOAL", "SAFETY", "EXTRA POINT GOOD", "NO GOOD" on a try),
+  else the ball changing hands ("NO BALL"), else the yards from the ball's
+  spot before the snap to after the whistle ("6 YARD GAIN", "2 YARD LOSS",
+  "NO GAIN"; a penalty's yards count in it), FIRST DOWN when the same
+  offense has a new first down, and the next down as the scorebug words
+  it ("3rd & 4, DAL 31"). Only after a snap seen from the line page;
+  nothing from the snap to the whistle (the owner, Nov 29, 2026). This is
+  where the game's automatic replays run (device, Nov 30, 2026: a
+  touchdown's replay inside the after-play phases, `td4`; nothing in
+  memory marks a replay itself), so the page needs no replay marker (the
+  owner, Nov 30, 2026: after every down, not only replays).
 
 - **NFL-24** Settings: DS SETTINGS on the pause page opens the page's
   own settings (titled DS SETTINGS, the second screen's, not the game's) (`PageSettings`, tested in `PageSettingsTest`), one row a
@@ -289,7 +307,7 @@ self-test. It reads HXSNAP1, HXSNAP2 and the Duo's raw `.bin` dumps.
 |---|---|---|---|
 | `0x10000`, `+0x118`, cert `+8`, cert `+0xAC` | XBE header | "XBEH"; the certificate's address; title id 53450030; version 1 | every fixture; device (the page's RAM check) |
 | `0xA8BE00` | u32 | the pause count: above 0 while Start's menu is up (the play-call screen stays "shown" under it) | device (Nov 27: the page left at Start, came back on resume); no paused fixture yet |
-| `0xB65C20` | u32 | the phase: 1 play calling, 2 at the line before the snap (3 to 5 the snap, the play, the whistle: `unverified`) | 1 in every play-call fixture, 2 in `line-*`, `hot-*` |
+| `0xB65C20` | u32 | the play's phase: 1 play calling (0 too at times), 2 at the line before the snap, 3 the snap, 4 the play, 5 after the whistle (the celebration), 6 the after-play scenes and the game's replays | 1 in every play-call fixture, 2 in `line-*`, `hot-*`; 3 to 6 **device** (Nov 30, 2026: tapes `td2`, a stopped down, 5 for about 3 s then 6 for 5 s; `td4`, a touchdown, 5 for 13 s, 6 from the game's wipe through its replay, 14 s, lined up with screenshots) |
 | `0xB70B2C` | u32 | 1 while this team's play-call screen is up | every play-call fixture (team 0 offense, team 1 defense) |
 | `0xB70090` | u32 | the screen's depth: 0 the first (formations, or a game's packages), 1 plays (the defense's line call), 2 the defense's coverage | `o-form-ipro` 0, `o-ipro-p1` 1, `d-43-line` 1, `d-43-cover` 2 |
 | `0xB700A8` | u32 | items shown: 1 a formation, 3 plays or packages | every play-call fixture |
@@ -355,11 +373,11 @@ First named by 2K5Remade's notes (documentation only), except the stats.
 
 | Address / struct | Type | Meaning | Verified |
 |---|---|---|---|
-| `0xA9288C` | u32 | the mode: 3 in a game, 5 in Practice (0 the front end, 1 loading: 2K5Remade's notes, `unverified`); Franchise and Season `unverified` | 3 in every game capture, 5 in all 37 Practice fixtures |
+| `0xA9288C` | u32 | the mode: 3 in a game, 5 in Practice and in Situation (0 the front end, 1 loading: 2K5Remade's notes, `unverified`); Franchise and Season `unverified`; kept at the main menu | 3 in every game capture, 5 in all 37 Practice fixtures; Situation 5 on the Duo and the PC (Nov 30, 2026) |
 | `0xA8BE00` | u32 | the pause count (above): 1 under Start's menu and under Gamecast, Replay and Options | `game-*`; 0 in every Practice fixture |
 | `0xE6028C` | ptr | the period's clock: f32 seconds left at `+0x10` (the scorebug rounds up: 168.47 shows 2:49) | `game-paused-oak19` 2:49, `game-gamecast-ne36` 4:37 |
 | `0xE602C4`, `0xE602B0` | u32, f32 | the period (0 the pregame show per 2K5Remade: `unverified`), its length in seconds | 1 and 300 (5-minute quarters) |
-| `0xE602B4` | u32 | the phase: 4 a scrimmage down (0 pregame, 1 safety kick, 2 kickoff, 3 try: 2K5Remade's, `unverified`) | 4 in every capture |
+| `0xE602B4` | u32 | the phase: 4 a scrimmage down, 3 the try (0 pregame, 1 safety kick, 2 kickoff: 2K5Remade's, `unverified`) | 4 in every capture; 3 after a touchdown, already at its whistle (device, `td4`) |
 | `0xE5FC60`, `0xE5FC20` | team objects | away, home: `+8` a pointer to u32 points, u32 timeouts left, u32 challenges; `+0x18` the team's stats (below); `+0x1C` its roster list | NE 3 and OAK 0, 3 timeouts each, OAK's roster under `0xE5FC20` |
 | `0xE60280` | ptr | the team object with the ball | OAK in `game-paused-oak19`, NE in `game-gamecast-ne36` |
 | `0xE602EC` | ptr | the down: `+4` u32 down, `+0x10` vec4 the ball (x, y, z: f32 cm), `+0x20` the line to gain's; the spot rounds up (18.29 yards from the goal shows OAK 19, 0.52 shows OAK 1, 27.77 to go shows 28) | the three captures against their scorebugs |
@@ -487,6 +505,18 @@ Tried and dropped, or traps already hit: read before trying them again.
   Gamecast; B backs out of Gamecast and resumes from the menu but does
   nothing in a replay (device, Nov 29, 2026): RESUME presses both in turn
   while the pause count stays up.
+- **A replay marker.** The menu replay's differences from the pause
+  (`0xA9BEE0`, `0xA9BEF0`, `0xBB6DB0` at 1) stay 0 through the game's
+  automatic replay, and a diff of a replay lined up with screenshots
+  against the other after-play moments gives only values that switch in
+  plays and play calling too (device, Nov 30, 2026, #56). The last play
+  (NFL-25) shows through the after-play phases instead, which hold the
+  replays.
+- **Situation mode as a game.** It reads mode 5, as Practice, and no flag
+  told the two apart (PC: Situation against all 37 Practice fixtures,
+  bytes and words over the XBE's data; `0xA6A9C4..F8` differ only between
+  the PC and the Duo). The owner: Situation stays as Practice, with no
+  match pages (Nov 30, 2026).
 - **Time of possession from the stats.** `+0x274` holds the seconds before
   the drive under way; the game's page adds the running drive (OAK's 4
   showed 0:00:07), so the page leaves it out.
