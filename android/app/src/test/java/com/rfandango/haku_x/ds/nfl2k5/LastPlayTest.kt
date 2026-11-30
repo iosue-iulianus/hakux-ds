@@ -78,6 +78,22 @@ class LastPlayTest {
     assertFalse(LastPlay.result(before, after(3f, down = 1, possession = 0)).firstDown)
   }
 
+  /** The offense's (DAL's) Turnovers count, as Gamecast's (device, Nov 30, 2026). */
+  private fun turnovers(m: Match, n: Int) = m.copy(home = m.home.copy(stats = Match.Stats(0, 0, 0, 0, 0, 0, 0, turnovers = n)))
+
+  @Test
+  fun aTurnoverByTheOffensesCount() {
+    /* a fumble or an interception: DAL's giveaways go from 1 to 2 */
+    val r = LastPlay.result(turnovers(before, 1), turnovers(after(3f, down = 1, possession = 0), 2))
+    assertEquals("TURNOVER, NO BALL", r.headline)
+    assertFalse(r.firstDown)
+    /* returned for a touchdown */
+    assertEquals("TURNOVER, TOUCHDOWN NO",
+      LastPlay.result(turnovers(before, 1), turnovers(after(0f, possession = 0, away = 6, phase = LastPlay.TRY), 2)).headline)
+    /* a punt or downs: the count stays */
+    assertEquals("NO BALL", LastPlay.result(turnovers(before, 1), turnovers(after(3f, down = 1, possession = 0), 1)).headline)
+  }
+
   @Test
   fun noSpotsNoYards() {
     assertNull(LastPlay.yards(before.copy(ball = null), after(4f)))

@@ -8,7 +8,8 @@ import kotlin.math.roundToInt
  * (LastPlayTest). The game moves its down to the next spot by the whistle
  * (device, Nov 30, 2026: a touchdown's try already set, the points added),
  * so a score is told by the points, the ball changing hands by the team
- * with it, and only then the yards by the ball's spot.
+ * with it (a turnover by the offense's Turnovers count going up: not a punt
+ * or downs), and only then the yards by the ball's spot.
  */
 object LastPlay {
   /** What the page says: [headline] the result, [firstDown] when it made one, [next] the next down as the scorebug words it. */
@@ -23,15 +24,16 @@ object LastPlay {
     val gained = after.side(off).score - before.side(off).score
     val allowed = after.side(def).score - before.side(def).score
     val tryPlay = before.phase == TRY
+    val turnover = turnover(before, after, off)
     val headline = when {
       gained >= 6 -> "TOUCHDOWN $offCode"
-      allowed >= 6 -> "TOUCHDOWN $defCode"
+      allowed >= 6 -> if (turnover) "TURNOVER, TOUCHDOWN $defCode" else "TOUCHDOWN $defCode"
       gained == 3 -> "FIELD GOAL $offCode"
       tryPlay && gained == 1 -> "EXTRA POINT GOOD"
       tryPlay && gained == 2 -> "2-POINT CONVERSION GOOD"
       allowed == 2 -> "SAFETY $defCode"
       tryPlay -> "NO GOOD"
-      after.possession != null && after.possession != off -> "${after.side(after.possession).code} BALL"
+      after.possession != null && after.possession != off -> (if (turnover) "TURNOVER, " else "") + "${after.side(after.possession).code} BALL"
       else -> yards(before, after)?.let { y ->
         when {
           y > 0 -> "$y YARD GAIN"
@@ -43,6 +45,13 @@ object LastPlay {
     val sameOffense = gained == 0 && allowed == 0 && !tryPlay && after.possession == off
     val firstDown = sameOffense && after.down == 1 && before.down != null && (yards(before, after) ?: 0) > 0
     return Result(headline, firstDown, next)
+  }
+
+  /** The offense ([off]) gave the ball away on the play: its Turnovers count went up (device, Nov 30, 2026: Gamecast's). */
+  fun turnover(before: Match, after: Match, off: Int): Boolean {
+    val b = before.side(off).stats?.turnovers ?: return false
+    val a = after.side(off).stats?.turnovers ?: return false
+    return a > b
   }
 
   /** Yards from the ball's spot before the snap to after the whistle, the offense's way; null without both spots. */

@@ -44,16 +44,17 @@ class MatchReadTest {
     r.u32(away + 8, awayScore).u32(awayScore, awayPoints).u32(awayScore + 4, 3)
     r.u32(home + 8, homeScore).u32(homeScore, homePoints).u32(homeScore + 4, 2)
     r.u32(away + 0x18, awayStats).u32(home + 0x18, homeStats)
-    stats(r, awayStats, first = 4, pass = 69, rush = 3, tried = 2, made = 1, pens = 1, penYards = 10f)
-    stats(r, homeStats, first = 0, pass = 0, rush = 0, tried = 0, made = 0, pens = 6, penYards = 18f)
+    /* each block holds the rushing yards its team allowed: NE's 3 are in OAK's */
+    stats(r, awayStats, first = 4, pass = 69, rushAllowed = 0f, tried = 2, made = 1, pens = 1, penYards = 10f)
+    stats(r, homeStats, first = 0, pass = 0, rushAllowed = 3f, tried = 0, made = 0, pens = 6, penYards = 18f)
     r.u32(0xE60280, possession)
     r.u32(0xE602EC, downs).u32(downs + 4, down).f32(downs + 0x18, ball).f32(downs + 0x28, line)
     r.utf16(0xB30810, "NE-pb.iff").utf16(0xB307D0, "OAK-pb.iff")
     return r
   }
 
-  private fun stats(r: GuestRam, at: Int, first: Int, pass: Int, rush: Int, tried: Int, made: Int, pens: Int, penYards: Float) {
-    r.u32(at + 0x214, first).u16(at + 0x128, pass).u16(at + 0x110, rush)
+  private fun stats(r: GuestRam, at: Int, first: Int, pass: Int, rushAllowed: Float, tried: Int, made: Int, pens: Int, penYards: Float) {
+    r.u32(at + 0x214, first).u16(at + 0x128, pass).f32(at + 0x20C, rushAllowed)
     r.u32(at + 0x218, tried).u32(at + 0x21C, made).u32(at + 0x240, pens).f32(at + 0x244, penYards)
   }
 
@@ -83,10 +84,31 @@ class MatchReadTest {
   }
 
   @Test
-  fun negativeRushingYardsReadSigned() {
+  fun negativeRushingYards() {
     val r = guest()
-    r.u16(awayStats + 0x110, -4)
+    r.f32(homeStats + 0x20C, -4f)
     assertEquals(-4, Match.read(r.memory())!!.away.stats!!.rushing)
+  }
+
+  @Test
+  fun rushingIsWhatTheOpponentAllowedNotTheOldI16() {
+    /* device, Nov 30, 2026: the i16 at +0x110 held 1 and -1 where Gamecast showed NO 29 and DAL 40 */
+    val r = guest()
+    r.u16(awayStats + 0x110, 1).u16(homeStats + 0x110, -1)
+    r.f32(homeStats + 0x20C, 29f).f32(awayStats + 0x20C, 40f)
+    val m = Match.read(r.memory())!!
+    assertEquals(29, m.away.stats!!.rushing)
+    assertEquals(40, m.home.stats!!.rushing)
+  }
+
+  @Test
+  fun turnoversAsGamecastCountsThem() {
+    /* device, Nov 30, 2026: a byte at +0xF2, NO 2 and DAL 4 (+0xF3 the takeaways) */
+    val r = guest()
+    r.u8(awayStats + 0xF2, 2).u8(awayStats + 0xF3, 4).u8(homeStats + 0xF2, 4).u8(homeStats + 0xF3, 2)
+    val m = Match.read(r.memory())!!
+    assertEquals(2, m.away.stats!!.turnovers)
+    assertEquals(4, m.home.stats!!.turnovers)
   }
 
   @Test

@@ -50,6 +50,8 @@ data class Match(
     val thirdTried: Int,
     val penalties: Int,
     val penaltyYards: Int,
+    /** the game's Turnovers: the team's own giveaways (the last play's TURNOVER, NFL-25) */
+    val turnovers: Int = 0,
   ) {
     /** the game's Total Yards: passing and rushing (72 = 69 + 3 on its page) */
     val total: Int get() = passing + rushing
@@ -95,7 +97,10 @@ data class Match(
     /* the team's stats (the Gamecast page's) */
     private const val FIRST_DOWNS = 0x214 /* u32 */
     private const val PASSING = 0x128 /* i16 yards */
-    private const val RUSHING = 0x110 /* i16 yards */
+    /* f32: the yards the team allowed, rushing (its opponent's Rushing Yards; device, Nov 30, 2026: NO 29 and DAL
+     * 40 as Gamecast showed them, where the i16 at +0x110 held 1 and -1; NE's 3 in the NE-OAK captures) */
+    private const val RUSHING_ALLOWED = 0x20C
+    private const val TURNOVERS = 0xF2 /* u8: the team's own giveaways (device, Nov 30, 2026: NO 2, DAL 4 as Gamecast); +0xF3 its takeaways */
     private const val THIRD_TRIED = 0x218 /* u32 */
     private const val THIRD_MADE = 0x21C /* u32 */
     private const val PENALTIES = 0x240 /* u32 */
@@ -125,8 +130,8 @@ data class Match(
       if (period !in 0..12 || !(clock >= 0f && clock < 4000f) || !(length > 0f && length < 4000f)) return null
       val phase = m.u32(PHASE)
       if (phase !in 0..4) return null
-      val away = side(m, AWAY, AWAY_BOOK) ?: return null
-      val home = side(m, HOME, HOME_BOOK) ?: return null
+      val away = side(m, AWAY, AWAY_BOOK, HOME) ?: return null
+      val home = side(m, HOME, HOME_BOOK, AWAY) ?: return null
       val possession = when (m.u32(POSSESSION)) {
         AWAY -> 0
         HOME -> 1
@@ -157,29 +162,31 @@ data class Match(
       return Match(period, clock, phase, away, home, possession, down, toGo, goal, spot, ballZ, way)
     }
 
-    private fun side(m: GameMemory, team: Int, book: Int): Side? {
+    /** A team's side; its rushing yards are what [opponent] allowed. */
+    private fun side(m: GameMemory, team: Int, book: Int, opponent: Int): Side? {
       val score = m.u32(team + SCORE)
       if (score == 0) return null
       val points = m.u32(score)
       val timeouts = m.u32(score + 4)
       if (points !in 0..250 || timeouts !in 0..9) return null
       val code = code(m.utf16(book, 16)) ?: return null
-      return Side(code, points, timeouts, stats(m, m.u32(team + STATS)))
+      return Side(code, points, timeouts, stats(m, m.u32(team + STATS), m.u32(opponent + STATS)))
     }
 
-    private fun stats(m: GameMemory, at: Int): Stats? = try {
-      if (at == 0) null else {
+    private fun stats(m: GameMemory, at: Int, opponent: Int): Stats? = try {
+      if (at == 0 || opponent == 0) null else {
         val s = Stats(
           firstDowns = m.u32(at + FIRST_DOWNS),
           passing = m.u16(at + PASSING).toShort().toInt(),
-          rushing = m.u16(at + RUSHING).toShort().toInt(),
+          rushing = m.f32(opponent + RUSHING_ALLOWED).let { if (it > -500f && it < 2000f) Math.round(it) else -1000 },
           thirdMade = m.u32(at + THIRD_MADE),
           thirdTried = m.u32(at + THIRD_TRIED),
           penalties = m.u32(at + PENALTIES),
           penaltyYards = m.f32(at + PENALTY_YARDS).let { if (it >= 0f && it < 2000f) Math.round(it) else -1 },
+          turnovers = m.u8(at + TURNOVERS),
         )
         val ok = s.firstDowns in 0..200 && s.passing in -500..2000 && s.rushing in -500..2000 &&
-          s.thirdTried in 0..100 && s.thirdMade in 0..s.thirdTried && s.penalties in 0..100 && s.penaltyYards >= 0
+          s.thirdTried in 0..100 && s.thirdMade in 0..s.thirdTried && s.penalties in 0..100 && s.penaltyYards >= 0 && s.turnovers in 0..50
         if (ok) s else null
       }
     } catch (e: IllegalArgumentException) {

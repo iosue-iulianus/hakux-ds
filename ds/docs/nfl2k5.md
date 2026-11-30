@@ -175,7 +175,10 @@ clock in memory, so it never shows them).
   defense the defensive call, never the offense's: the game never shows
   the other side's call), and its result beside it: a score ("TOUCHDOWN
   DAL", "FIELD GOAL", "SAFETY", "EXTRA POINT GOOD", "NO GOOD" on a try),
-  else the ball changing hands ("NO BALL"), else the yards from the ball's
+  else the ball changing hands ("NO BALL"; "TURNOVER, NO BALL" when the
+  offense's Turnovers count went up, a fumble lost or an interception, so a
+  punt or downs stays plain; "TURNOVER, TOUCHDOWN NO" for one returned for a
+  score), else the yards from the ball's
   spot before the snap to after the whistle ("6 YARD GAIN", "2 YARD LOSS",
   "NO GAIN"; a penalty's yards count in it), FIRST DOWN when the same
   offense has a new first down, and the next down as the scorebug words
@@ -382,7 +385,7 @@ First named by 2K5Remade's notes (documentation only), except the stats.
 | `0xE60280` | ptr | the team object with the ball | OAK in `game-paused-oak19`, NE in `game-gamecast-ne36` |
 | `0xE602EC` | ptr | the down: `+4` u32 down, `+0x10` vec4 the ball (x, y, z: f32 cm), `+0x20` the line to gain's; the spot rounds up (18.29 yards from the goal shows OAK 19, 0.52 shows OAK 1, 27.77 to go shows 28) | the three captures against their scorebugs |
 | `0xB30810`, `0xB307D0` | UTF-16 | away's, home's playbook file ("NE-pb.iff"): the team code before `-` | `game-*`; Practice holds its teams' too |
-| stats, at team `+0x18` | 0x27C bytes (`0xBF0B5C` away, `0xBF08E0` home here) | `+0x110` i16 rushing yards, `+0x128` i16 passing yards (`+0x12A` the longest pass), `+0x214` u32 first downs, `+0x218`, `+0x21C` u32 third downs tried, made, `+0x240` u32 penalties, `+0x244` f32 their yards, `+0x26C`, `+0x270` pass and run plays, `+0x274` u32 seconds of possession before this drive; Total Yards is passing plus rushing | NE 4, 69, 3, 1 of 2, 1 for 10 and OAK's 6 for 18 (slot 8); NE 1, 15, 0, 1 of 1 (slot 7); turnovers not found (none in any capture) |
+| stats, at team `+0x18` | 0x27C bytes (`0xBF0B5C` away, `0xBF08E0` home here) | `+0xF2` u8 turnovers (the team's giveaways), `+0xF3` u8 its takeaways, `+0x208`, `+0x20C` f32 the passing and rushing yards it allowed (the opponent's Rushing Yards is its `+0x20C`), `+0x128` i16 passing yards (`+0x12A` the longest pass), `+0x214` u32 first downs, `+0x218`, `+0x21C` u32 third downs tried, made, `+0x240` u32 penalties, `+0x244` f32 their yards, `+0x26C`, `+0x270` pass and run plays, `+0x274` u32 seconds of possession before this drive; Total Yards is passing plus rushing | NE 4, 69, 3, 1 of 2, 1 for 10 and OAK's 6 for 18 (slot 8); NE 1, 15, 0, 1 of 1 (slot 7); device, Nov 30, 2026 (NO at DAL, `stats1`, against Gamecast): turnovers NO 2, DAL 4, rushing NO 29 and DAL 40 from the allowed floats (the i16 at `+0x110` held 1 and -1 there) |
 | `0xAC7444` | u32 | 2K5Remade's pause flag: 0 under Start's menu, Gamecast and Replay alike: not ours | `game-*` |
 
 ### The frame and the panel (`ds_frame.c`, `pbdraw.c`, `Split`)
@@ -517,6 +520,10 @@ Tried and dropped, or traps already hit: read before trying them again.
   bytes and words over the XBE's data; `0xA6A9C4..F8` differ only between
   the PC and the Duo). The owner: Situation stays as Practice, with no
   match pages (Nov 30, 2026).
+- **Rushing yards at `+0x110`.** The i16 matched the NE-OAK captures (3,
+  0) but held 1 and -1 where Gamecast showed NO 29 and DAL 40 (device,
+  Nov 30, 2026); the yards are the opponent's rushing allowed (f32
+  `+0x20C`), which match both games.
 - **Time of possession from the stats.** `+0x274` holds the seconds before
   the drive under way; the game's page adds the running drive (OAK's 4
   showed 0:00:07), so the page leaves it out.

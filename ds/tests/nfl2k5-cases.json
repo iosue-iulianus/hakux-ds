@@ -354,6 +354,20 @@
       }
     },
     {
+      "id": "game-gamecast-nodal",
+      "snap": "game-gamecast-nodal.snap",
+      "gameShot": "game-gamecast-nodal-game.png",
+      "rules": ["NFL-20"],
+      "note": "Duo (Nov 30, 2026), the owner's Quick Game, NO at DAL, paused in Gamecast's Team Stats (3rd quarter, 1:52). Every value off that picture; turnovers NO 2, DAL 4 further down the same list. The rushing yards are each side's opponent's allowed float: the i16 at +0x110 read 1 and -1 here.",
+      "expect": {
+        "read": null,
+        "match": {
+          "away": "NO", "home": "DAL", "score": "27-21", "quarter": "3rd", "clock": "1:52", "paused": true,
+          "awayStats": "1st 4, yards 179, passing 150, rushing 29, 3rd 2-6, penalties 0-0", "homeStats": "1st 4, yards 89, passing 49, rushing 40, 3rd 2-4, penalties 0-0"
+        }
+      }
+    },
+    {
       "id": "game-paused-oak1",
       "snap": "game-paused-oak1.snap",
       "gameShot": "game-paused-oak1-game.png",
