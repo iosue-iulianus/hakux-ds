@@ -63,9 +63,15 @@ version 1 (the USA `default.xbe`); other releases show the test page.
   them with (the formation record's own list, `FormationButtonsTest`), a
   run's players as white squares, the defense as x's.
 - **NFL-15** Jersey numbers in the formation card's rings, and the key
-  player ("Dillon 28", the game's gold) in each play card's strip: the
-  players on the field from the game's own two arrays of eleven
-  (`PlayCall.players`, tested in `PlayCallReadTest`).
+  player ("Dillon 28", the game's gold) in each play card's strip, as the
+  game picks them: on the plays screens the lineup the game builds for the
+  formation shown, from its personnel package and the team's own depth
+  charts (so a browsed formation names its own players, not the lineup on
+  the field); elsewhere, and if that can't be read, the players on the
+  field from the game's two arrays of eleven (`PlayCall.players`, tested
+  in `PlayCallReadTest`). On a flipped play the key player is the one the
+  game swaps in: the key place's mirror partner, as the game's own
+  mapping gives it (`PlayArt.keyPlace`, tested in `PlayArtTest`).
 - **NFL-14** The play's art as the game draws it (`PlayArt`, tested in
   `PlayArtTest`): routes (their last leg at most 18 ft, an arrow at the
   end), the key player's route or run in red (the quarterback's pass
@@ -292,7 +298,8 @@ self-test. It reads HXSNAP1, HXSNAP2 and the Duo's raw `.bin` dumps.
 | caller `+0x10`, `+0x11` | u8, u8 | page, last page (pages = last + 1) | `o-form-ipro` 2 of 11, `d-form-43` 1 of 8, `d-43-cover` 1 of 5 |
 | caller `+0x12`, `+0x13` | u8, u8 | the formation within the page, the last one | `o-form-ipro` 1 of 3, `field-a10` 1 of 13 |
 | caller `+0x18` | u8 | 1 while the play is flipped (Black) | `flip-flipped` 1, `flip-plain` and `flip-back` 0 |
-| caller `+0x2C` | u32 ptr | the personnel group | `d-43-line` ("4-3") |
+| caller `-4` | u32 ptr | this caller's team's roster list (it names the team struct whose `+0` holds it) | every fixture (caller 0 the first team struct, caller 1 the second) |
+| caller `+0x2C` | u32 ptr | the personnel group (package record) the plays' lineup is built from; 0 on the formation screen until one is picked | `o-split-p1` (Jokers), `o-gun-trips-p1` (Kings), `field-a10-plays` (Ace), `d-43-line` ("4-3") | `d-43-line` ("4-3") |
 | caller `+0x30` | u32 ptr | the formation the plays belong to (its record) | every plays fixture |
 | caller `+0x34`, `+0x38` | u32 ptr | the play called, the defense's line call | `unverified` (not read by the fork) |
 | playbook `+0x134 + 0xB4 i` | 0xB4-byte records | the playbook's formations (FINDINGS counts the same `+0x128` from the object's `+0xC`); up to 42 a team | `o-form-ipro` (offense: the item is the record), `d-form-43` (defense: found by name) |
@@ -305,10 +312,11 @@ self-test. It reads HXSNAP1, HXSNAP2 and the Duo's raw `.bin` dumps.
 | | `+5` | personnel | `unverified` |
 | | `+8..+0xC` | the receivers for A, B, X, Y, L, each as a place 0 to 10 among the eleven players; 0xFF on defense | all 25 offensive formations of a playbook, Hail Mary, Clock, Punt, Field Goal (PC pictures); `o-gun-open-p1`, `o-ipro-p1` |
 | | `+0xE..+0x17` | ten bytes (`08 06 09 07 0a 01 04 03 05 02` in all but Gun: Pair Slot Left) | `unverified`: meaning unknown |
-| | `+0x1A + 14 i` | player i: byte 0 always 0, byte 1's high nibble the slot (0 the quarterback, 1 to 5 the line, up to 11), three i16 x at `+2`, three i16 y at `+8` (cm; x drawn negated, y negative behind the line); the first variant is the one the cards draw | `d-43-line` (4-3's eleven against the game's card); the second and third variants' meaning `unverified` |
+| | `+0x1A + 14 i` | player i: byte 0 always 0, byte 1's high nibble the place of the player's mirror partner on a flipped play, 0xB none (the game's 0x163C00; on every formation seen the line's partners are the line, so 0 is the quarterback and 1 to 5 the line), three i16 x at `+2`, three i16 y at `+8` (cm; x drawn negated, y negative behind the line); the first variant is the one the cards draw | `d-43-line` (4-3's eleven against the game's card); the second and third variants' meaning `unverified` |
 | play, 0x60 bytes | `+0` | name | every plays fixture |
 | | `+4` u32, `+5` bit 7 | flags; bit 7 of `+5` set on a run (runs 0x80..0x86, passes 0x20..0x64) | the maroon bars in `o-*-p1`, `cowboys-st-p*`, `field-a10-plays` |
 | | `+8 + 8 k`, `+12 + 8 k` | place k's code (u32) and its chain's pointer | every plays fixture |
+| | code bits 20-23 | on a flipped play, the place that stands in for place k (0xB: the formation's mirror partner instead; the game's 0x163C00) | `flip-flipped` (all 0xB there: Johnson 19's place 7 to Glenn 83's place 8 by the formation) |
 | chain node, 8 bytes | `+0` op, `+1` flags, `+4` u32 operand | a chain ends at the node whose flags have bit 1; at most 40 read | every plays fixture |
 | op 0x06 | operand bits 4-7, plus 5 | the pass's key receiver's place (the strip's name, the red route) | the strips in `o-ipro-p1`, `o-bunch-p1`, `o-split-p1`, `o-gun-open-p1`, `o-gun-trips-p1`, `cowboys-st-p1..3`, `field-a10-plays` |
 | op 0x13 | operand bits 0-3 | a handoff's carrier's place (a run's key player) | the run strips in the same fixtures |
@@ -316,7 +324,9 @@ self-test. It reads HXSNAP1, HXSNAP2 and the Duo's raw `.bin` dumps.
 | ops 0x11, 0x15, 0x16, 0x1A | see `PlayArt` | block, run target, hole, motion | PC pictures |
 | ops 0x0D, 0x0E, 0x0B | see `PlayArt` | zone, man, rush lane (17 lanes) | `d-43-cover`, `d-nickel-cover` against the game's cards |
 | op 0x1B | (byte 3 - 0x80), (byte 2 - 0x40) feet | an alignment: `unverified` (the safeties sit shallower in the game's cards) | |
-| package record | `+5..+0xF` | a code a player: low 5 bits the position (0x08 TE, 0x09 WR, 0x0A HB, 0x0B FB), high 3 the depth | device (Nov 27 Quick Game); no fixture (Practice has no package screen) |
+| package record, 0x10 bytes | `+5..+0xF` | place i's player as a code: low 5 bits the position (0x00 QB, 0x05 T, 0x06 C, 0x07 G, 0x08 TE, 0x09 WR, 0x0A HB, 0x0B FB; 0x0C DE, 0x0D DT, 0x0E ILB, 0x0F OLB, 0x10 FS, 0x11 SS, 0x12 CB; 0x01 to 0x04 the kickers' and returners'), high 3 the depth k | the lineup built from it equals both on-field arrays in all 28 fixtures; the counts device (Nov 27 Quick Game) |
+| position to charts | table at XBE `0x4F5930`, two u32 a position | the position's two depth charts (A, B): one chart for QB 0, HB 1, FB 2, TE 3, C 10, FS 19, SS 20, K 23, P 24, 0x03 25; two for 0x04 (26, 27), T (6, 7), G (8, 9), WR (4, 5), DE (11, 12), DT (13, 14), OLB (15, 16), ILB (17, 18), CB (21, 22). Depth k is chart A's k on one chart; on two, chart A's k / 2 for an even k, chart B's k / 2 for an odd (the game's 0xE7530) | the disc (host); every fixture |
+| team struct | `0xB336F4`, `0xB33A28` | the two teams: `+0` the roster list (u32 record pointers), `+0x9C + 4 c` chart c's first byte (chart c ends where c + 1 starts), each byte an index into the roster list (0xFF none) | every fixture |
 
 ### At the line and on the field
 
@@ -326,10 +336,10 @@ self-test. It reads HXSNAP1, HXSNAP2 and the Duo's raw `.bin` dumps.
 | place k's assignment | u32 ptr at (the on-field array's place k, the word `0x1C` below it) `+0x41C` | the (code, chain) entry the player runs: the play's `+8 + 8 k` at the line, or the game's hot-route table `0x50A150 + 8 r` (`.rdata`, the play's format; its chains at `0xAABB50`, 0x18 bytes each) | `line-before`, `hot-pass-before` (all eleven the play's), `hot-pass-after` (place 7, B: r 7 after up + B) |
 | hot-route table | `0x50A150 + 8 r` | r 0 Speed Under, 1 Speed Out, 2 In, 3 Out, 4 Slant, 5 Quick Corner, 6 Stop, 7 Go, 8 pass block (9 on the defense's); the stick's directions map to them at `0xAABC94` (up, up-in, in, down-in, down, down-out, out, up-out, then the block) | r 7 Go `hot-pass-after`; the rest from the table's legs (`PlayArt`'s leg types) and the stick map: `unverified` until the Duo |
 | same `+0x84 + 12 k` | 3 x 12 bytes | the audibles on X, A, B: (play, play again, formation) | `line-before`, `line-aud1`, `line-aud2` (offense 90 Double Out, Weak Iso, 50 X/Z Verticals; defense Blaze Twist 0, 2 Hard, Double Indian 0) |
-| `0xB3F62C`, `0xB3F2BC` | 11 x 0x50-byte objects each, place i at base - 0x50 i | the players on the field, each object's `+0` a roster record; the offense's array is the one whose place 0 is a quarterback | `d-43-line` (all 22 against the 2004 rosters); key players right in `o-ipro-p1`, `o-bunch-p1`, `o-gun-open-p1`, `cowboys-st-p1..3`, `flip-plain`. **Wrong** (the suite's `known`): the arrays are the lineup on the field, not a browsed formation's (`o-split-p1`, `o-gun-trips-p1`: Base Bunch in effect), nor Pair Slot's (`field-a10-plays`, `ytg5-plays`: Richardson 49 for the game's Wilson 40); a flipped play's key receiver is the mirrored one (`flip-flipped`: the game's Glenn 83, the reader's Johnson 19) |
+| `0xB3F62C`, `0xB3F2BC` | 11 x 0x50-byte objects each, place i at base - 0x50 i | the players on the field, each object's `+0` a roster record; the offense's array is the one whose place 0 is a quarterback | `d-43-line` (all 22 against the 2004 rosters); key players right in `o-ipro-p1`, `o-bunch-p1`, `o-gun-open-p1`, `cowboys-st-p1..3`, `flip-plain`. The lineup on the field, not a browsed formation's (`o-split-p1`, `o-gun-trips-p1`: Base Bunch in effect; `field-a10-plays`, `ytg5-plays`: Pro's Richardson 49 for Ace's Wilson 40): the plays screens build theirs from the package and the depth charts (above) |
 | roster record, 0x54 bytes | `+0x10`, `+0x14` | first, last name (u32 ptr to UTF-16) | `d-43-line` |
 | | `+0x20` u16 | jersey number: bits 3 to 9 (`>> 3 & 0x7F`) | `d-43-line`; the strips in every offense fixture |
-| | `+0x29` | depth chart byte | PC (Nov 28); not read by the fork |
+| | `+0x28` u16 | depth: bits 10-12 the player's rank in his position's chart A, bits 13-15 in chart B (the game's 0xE83A0) | every fixture; the fork reads the charts instead |
 | | `+0x35` | position: 0 QB, then K, P, WR, CB, FS, SS, RB, FB, TE, OLB, ILB, C, G, T, DT, DE (0x10) | QB = 0 read by the fork; the rest `d-43-line` (22 players) |
 | `0xBDFBF0` | vec4 f32 | the spot the play art builds from: x across (cm from the middle), z along (cm from midfield) | z: `field-a10` -3657.6, `field-h40` 914.4, `field-m50` 0, the rest 1828.8 (Home 30); x 281.94 on a hash: device only (every fixture is 0) |
 | `0xBDFBE0` | i8 | the way the offense goes in z: -1 or +1 | -1 in every fixture; +1 `unverified` (the hash shift's sign comes from -1 alone) |
@@ -386,6 +396,16 @@ Tried and dropped, or traps already hit: read before trying them again.
   rightmost) fitted the Duo's three checks (`369e4c9`) but was wrong on
   Gun: Pair Slot Left and the empty backfields. They are places among the
   eleven players (`635c60a`), checked on every offensive formation.
+- **Key players from the players on the field alone.** The two on-field
+  arrays hold the lineup in effect, so a browsed formation named whoever
+  stood at the key's place in another lineup, and a flipped play named the
+  unflipped place (the suite's `known` until Nov 29, 2026: `o-split-p1`,
+  `o-gun-trips-p1`, `field-a10-plays`, `ytg5-plays`, `flip-flipped`). The
+  plays screens build the game's own lineup from the caller's package and
+  the depth charts, and map a flipped key as the game does (NFL-15). Not
+  yet on the formation screen: its caller has no package until one is
+  picked (a game's package screen comes first; Practice has none), and a
+  formation record's `+5` is not a package id.
 - **A replaced route erased from the kept card art** (#8, Nov 29, 2026).
   At the line the game no longer draws its card, so the page shows the
   art kept in play calling with the old route baked in. Masking the

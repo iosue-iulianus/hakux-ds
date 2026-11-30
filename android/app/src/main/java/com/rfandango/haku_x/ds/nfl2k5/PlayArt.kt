@@ -52,7 +52,12 @@ object PlayArt {
   }
 
   /** A play: its name, flags (the record's +4), and each place's instructions. */
-  data class Play(val name: String, val flags: Int, val chains: List<List<Node>>) {
+  /**
+   * A play record: its name, flags (+4) and, by place, its instructions'
+   * chains and its codes (+8 + 8 k: bits 20-23 the place that stands in for
+   * this one on a flipped play, 0xB none; [keyPlace]).
+   */
+  data class Play(val name: String, val flags: Int, val chains: List<List<Node>>, val codes: List<Int> = emptyList()) {
     val run: Boolean get() = (flags ushr 8) and 0x80 != 0
   }
 
@@ -80,6 +85,25 @@ object PlayArt {
     }
     return carrier(play)
   }
+
+  /**
+   * The key player's place as the game names him in the card's strip: [key],
+   * and on a flipped play the place that stands in for it (the game's
+   * 0x163C00): the play's code's bits 20-23 for that place, else the
+   * formation's mirror partner ([PlayCall.Spot.slot]), else the place
+   * itself (0xB is "none" in both). On I Pro the flip swaps the wide
+   * receivers' places 7 and 8 (`flip-flipped`: the game's Glenn 83).
+   */
+  fun keyPlace(play: Play, spots: List<PlayCall.Spot>?, flipped: Boolean): Int? {
+    val k = key(play) ?: return null
+    if (!flipped) return k
+    val code = play.codes.getOrNull(k)?.let { (it ushr 20) and 0xF } ?: NONE
+    if (code != NONE) return code.takeIf { it in 0..10 } ?: k
+    val partner = spots?.getOrNull(k)?.slot ?: NONE
+    return if (partner != NONE && partner in 0..10) partner else k
+  }
+
+  private const val NONE = 0xB
 
   /** The handoff's carrier (op 0x13's field 0), or the player whose instructions run (0x15/0x16). */
   fun carrier(play: Play): Int? {
