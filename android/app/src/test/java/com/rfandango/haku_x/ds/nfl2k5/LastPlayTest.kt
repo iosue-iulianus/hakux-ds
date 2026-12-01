@@ -104,6 +104,40 @@ class LastPlayTest {
   }
 
   @Test
+  fun theKickerOnAKick() {
+    val no36 = before.copy(ball = -14 * yd, down = 4, spot = "NO 36")
+    val good = LastPlay.result(no36, after(0f, home = 10, possession = 0), fieldGoal = true, kicker = "Cundiff 3")
+    assertEquals("Cundiff 3", good.player)
+    assertEquals(listOf("53 YARD", "FIELD GOAL", "DAL"), good.lines)
+    assertEquals("Cundiff 3", LastPlay.result(no36, after(0f, down = 1, possession = 0), fieldGoal = true, kicker = "Cundiff 3").player)
+    val tryPlay = before.copy(phase = LastPlay.TRY, home = dal.copy(score = 13))
+    assertEquals("Cundiff 3", LastPlay.result(tryPlay, tryPlay.copy(phase = 2, home = dal.copy(score = 14)), fieldGoal = true, kicker = "Cundiff 3").player)
+    /* not on a touchdown or a gain, even with a kicker on the field */
+    assertNull(LastPlay.result(before, after(6f), kicker = "Cundiff 3").player)
+    assertNull(LastPlay.result(before, after(0f, home = 13, phase = LastPlay.TRY), kicker = "Cundiff 3").player)
+  }
+
+  @Test
+  fun theKickerFromTheFieldsPositions() {
+    /* device, Nov 30, 2026: the PAT's line (td4), Cundiff K at the offense's place 0, the quarterback holding */
+    val r = GuestRam()
+    fun rec(at: Int, name: String, number: Int, position: Int) {
+      r.u32(at + 0x14, at + 0x100).utf16(at + 0x100, name).u16(at + 0x20, number shl 3).u8(at + 0x35, position)
+    }
+    rec(0x800000, "Cundiff", 3, 1)
+    rec(0x800200, "Hutchinson", 7, 0)
+    rec(0x800400, "Whitehead", 95, 16)
+    r.u32(0xB3F62C, 0x800000).u32(0xB3F62C - 0x50, 0x800200)
+    r.u32(0xB3F2BC, 0x800400)
+    for (i in 2 until 11) r.u32(0xB3F62C - 0x50 * i, 0)
+    for (i in 1 until 11) r.u32(0xB3F2BC - 0x50 * i, 0)
+    assertEquals(PlayCall.Player("Cundiff", 3), PlayCall.kicker(r.memory()))
+    /* no kicker on the field: none named */
+    r.u8(0x800000 + 0x35, 2)
+    assertNull(PlayCall.kicker(r.memory()))
+  }
+
+  @Test
   fun theTry() {
     val tryPlay = before.copy(phase = LastPlay.TRY, home = dal.copy(score = 13))
     assertEquals("EXTRA POINT GOOD", LastPlay.result(tryPlay, tryPlay.copy(phase = 2, home = dal.copy(score = 14))).headline)

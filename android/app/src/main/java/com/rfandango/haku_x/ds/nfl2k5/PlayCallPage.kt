@@ -670,6 +670,8 @@ class PlayCallPage(context: Context) {
       text(c, l, head.centerX(), y, 1.6f, Color.WHITE, head.width())
       y += lh
     }
+    /* the kicker under it, in the gold the game's strip names players in */
+    r.player?.let { text(c, it, head.centerX(), y + lh * 0.15f, 1.2f, GOLD, head.width()) }
     if (r.firstDown) text(c, "FIRST DOWN", box.centerX(), box.top + third * 1.8f, 1.3f, GOLD, box.width() - 2f * pad)
     r.next?.let { wrapped(c, it, RectF(box.left + pad, box.top + third * 2.1f, box.right - pad, box.bottom - pad), 1.2f, Color.WHITE) }
   }

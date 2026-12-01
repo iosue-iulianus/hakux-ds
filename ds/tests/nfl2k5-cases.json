@@ -354,6 +354,17 @@
       }
     },
     {
+      "id": "game-pat-line-dal",
+      "snap": "game-pat-line-dal.snap",
+      "gameShot": "game-pat-line-dal-game.png",
+      "rules": ["NFL-16", "NFL-25"],
+      "note": "Duo (Nov 30, 2026), the owner's Quick Game, NO at DAL: DAL's extra point at the line after Julius Jones's touchdown (tape td4, its last snapshot). The kicking unit on the field, Cundiff (K) at place 0, the quarterback holding; Cundiff 3 as Gamecast's Kicking page lists him.",
+      "expect": {
+        "read": null,
+        "line0": { "defense": false, "formation": "Field Goal", "kicker": "Cundiff 3" }
+      }
+    },
+    {
       "id": "game-gamecast-nodal",
       "snap": "game-gamecast-nodal.snap",
       "gameShot": "game-gamecast-nodal-game.png",

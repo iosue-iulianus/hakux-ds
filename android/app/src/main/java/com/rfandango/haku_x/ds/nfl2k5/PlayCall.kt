@@ -297,6 +297,8 @@ object PlayCall {
     val field: EndZones.Field? = null,
     /** the hot routes and pass blocks the game holds for the offense's receivers, by place (NFL-16) */
     val hot: Map<Int, Hot> = emptyMap(),
+    /** the kicker on the field, if one is (a kick's unit: the last play names him, NFL-25) */
+    val kicker: Player? = null,
   )
 
   /**
@@ -392,6 +394,7 @@ object PlayCall {
       ballX = ballAcross(m),
       direction = direction(m),
       field = field(m),
+      kicker = kicker(m),
       hot = if (defense) emptyMap() else hotRoutes(m),
     )
   }
@@ -416,6 +419,25 @@ object PlayCall {
     val base = onField(m, defense) ?: return null
     return (0 until 11).map { player(m, m.u32(base - ONFIELD_STEP * it)) }
   }
+
+  /**
+   * The kicker on the field: the player in either on-field array whose roster
+   * position is K (+0x35 = 1). On a kick he stands at place 0 of the kicking
+   * unit, the quarterback holding (device, Nov 30, 2026: the PAT's line in
+   * `td4`, Cundiff K at place 0; a kickoff's in `stats1`). Null when none is.
+   */
+  fun kicker(m: GameMemory): Player? = try {
+    ONFIELD.asSequence().flatMap { base -> (0 until 11).asSequence().map { base - ONFIELD_STEP * it } }
+      .filter { m.phys(it) >= 0 }
+      .map { m.u32(it) }
+      .firstOrNull { rec -> rec != 0 && m.phys(rec + 0x35) >= 0 && m.u8(rec + 0x35) == KICKER }
+      ?.let { player(m, it) }
+  } catch (e: IllegalArgumentException) {
+    null
+  }
+
+  /** A roster record's position byte for a kicker (0 QB, 1 K, 2 P, ...). */
+  private const val KICKER = 1
 
   /** The on-field array of the offense (its place 0 a quarterback) or the defense, or null. */
   private fun onField(m: GameMemory, defense: Boolean): Int? = ONFIELD.firstOrNull { base ->

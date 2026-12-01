@@ -17,10 +17,17 @@ object LastPlay {
    * [next] the next down as the scorebug words it; [lines] the headline in
    * its parts, a line each (the owner, Dec 1, 2026: "53 YARD" / "FIELD GOAL" / "OAK").
    */
-  data class Result(val headline: String, val firstDown: Boolean, val next: String?, val lines: List<String> = listOf(headline))
+  data class Result(
+    val headline: String,
+    val firstDown: Boolean,
+    val next: String?,
+    val lines: List<String> = listOf(headline),
+    /** the kicker on a kick's score or miss ("Janikowski 11", as the game's strip names him) */
+    val player: String? = null,
+  )
 
-  /** [fieldGoal]: the play was called from the Field Goal formation (a miss scores nothing). */
-  fun result(before: Match, after: Match, fieldGoal: Boolean = false): Result {
+  /** [fieldGoal]: the play was called from the Field Goal formation (a miss scores nothing); [kicker]: the kicker at the line. */
+  fun result(before: Match, after: Match, fieldGoal: Boolean = false, kicker: String? = null): Result {
     val next = next(after)
     val off = before.possession ?: return Result("", false, next)
     val def = 1 - off
@@ -54,7 +61,9 @@ object LastPlay {
     val headline = lines.joinToString(" ")
     val sameOffense = gained == 0 && allowed == 0 && !tryPlay && after.possession == off
     val firstDown = sameOffense && after.down == 1 && before.down != null && (yards(before, after) ?: 0) > 0
-    return Result(headline, firstDown, next, lines.map { it.removeSuffix(",") })
+    /* the kicker named on a kick: a field goal or a try's kick, made or not */
+    val kick = (gained == 3 || (fieldGoal && gained == 0 && allowed == 0) || (tryPlay && gained == 1) || (tryPlay && fieldGoal && gained == 0))
+    return Result(headline, firstDown, next, lines.map { it.removeSuffix(",") }, kicker.takeIf { kick })
   }
 
   /** The offense ([off]) gave the ball away on the play: its Turnovers count went up (device, Nov 30, 2026: Gamecast's). */

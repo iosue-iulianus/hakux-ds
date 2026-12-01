@@ -190,7 +190,11 @@ clock in memory, so it never shows them).
   offense has a new first down, and the next down as the scorebug words
   it ("3rd & 4, DAL 31"). The result is set in its parts, a line each,
   centred: the yards, the play, the team or the outcome ("53 YARD" /
-  "FIELD GOAL" / "OAK"; the owner, Dec 1, 2026: not wrapped by width).
+  "FIELD GOAL" / "OAK"; the owner, Dec 1, 2026: not wrapped by width),
+  and on a kick (a field goal or a try's kick, made or missed) the kicker
+  under it in the strip's gold ("Cundiff 3": the player on the field whose
+  roster position is K, at the line). A touchdown's scorer isn't named
+  yet: who had the ball isn't read (#64).
   Only after a snap seen from the line page;
   nothing from the snap to the whistle (the owner, Nov 29, 2026). This is
   where the game's automatic replays run (device, Nov 30, 2026: a
@@ -247,7 +251,7 @@ ds/tools/check-nfl2k5.sh --disc ISO --update o-ipro-p1           # approve a gol
   formation, items, runs, flipped, favorites, audible, players, keyPlayers,
   spots, receivers as `A=10 B=7 ...` places, personnel, cardFormations,
   ballZ, ballX, direction, stadium; at the line also defense, call,
-  audibles, audibleFormations, keyPlayer, hot as `B=Go ...` buttons and
+  audibles, audibleFormations, keyPlayer, kicker, hot as `B=Go ...` buttons and
   routes); an unknown field fails.
   Fractional numbers match within 0.05.
 - **Truth:** every expected value is the game's (read off its picture, or
