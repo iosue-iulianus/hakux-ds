@@ -115,7 +115,10 @@ version 1 (the USA `default.xbe`); other releases show the test page.
   before, whose receiver goes back to his own route (device, Nov 29, 2026:
   the owner's check, the default controls);
   flip the play or its routes; on
-  defense the line's, linebackers' and backs' shifts. **Audible** opens the
+  defense the line's, linebackers' and backs' shifts, a row each, inward
+  before outward in every row (Line Left, Right, Pinch, Spread; LB Left,
+  Right, In, Spread; DB Off, Tight, Inside, Outside: the owner, Dec 1,
+  2026). **Audible** opens the
   three audible plays as cards (each with its own formation, art and key
   player); a card calls its audible (Y, then X, A or B), Back returns.
 - **NFL-17** FLIP (Black) on the play-call pages, at the title band's

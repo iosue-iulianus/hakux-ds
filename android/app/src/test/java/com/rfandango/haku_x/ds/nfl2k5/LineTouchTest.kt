@@ -208,4 +208,21 @@ class LineTouchTest {
     }
     assertEquals(0, outside)
   }
+
+  @Test
+  fun theDefensesKeysInwardBeforeOutward() {
+    /* the owner, Dec 1, 2026: each row inward then outward, as the backs' Inside, Outside */
+    val p = page()
+    val l = line(defense = true)
+    val grid = PageLayout.line(1280f, 960f, rows = 3, cols = 4, keys = 1).grid
+    val names = grid.map { b -> p.hitLine(l, b.centerX, b.centerY)?.name }
+    assertEquals(
+      listOf(
+        "Line Left", "Line Right", "Line Pinch", "Line Spread",
+        "LB Left", "LB Right", "LB In", "LB Spread",
+        "DB Off", "DB Tight", "DB Inside", "DB Outside",
+      ),
+      names,
+    )
+  }
 }

@@ -444,9 +444,11 @@ class PlayCallPage(context: Context) {
       lineCard = page.card
       titleTop = page.title.top
       titleBottom = page.title.bottom
+      /* each row inward before outward, as the backs' Inside, Outside (the owner, Dec 1, 2026) */
+      val shifts = listOf(PreSnap.Shift.LEFT, PreSnap.Shift.RIGHT, PreSnap.Shift.PINCH, PreSnap.Shift.SPREAD)
       val rows = listOf(
-        PreSnap.Shift.values().map { s -> Target("Line " + s.label, 0, steps = PreSnap.line(s)) },
-        PreSnap.Shift.values().map { s -> Target("LB " + (if (s == PreSnap.Shift.PINCH) "In" else s.label), 0, steps = PreSnap.linebackers(s)) },
+        shifts.map { s -> Target("Line " + s.label, 0, steps = PreSnap.line(s)) },
+        shifts.map { s -> Target("LB " + (if (s == PreSnap.Shift.PINCH) "In" else s.label), 0, steps = PreSnap.linebackers(s)) },
         PreSnap.Cover.values().map { c -> Target("DB " + c.label, 0, steps = PreSnap.backs(c)) },
       ).flatten()
       rows.forEachIndexed { i, c -> set(c.rect, page.grid[i]); t += c }
