@@ -129,7 +129,8 @@ version 1 (the USA `default.xbe`); other releases show the test page.
   2026; `PlayClock`, tested in `PlayClockTest`): on offense, while the
   play clock counts down in play calling or at the line, each second from
   :05 to :01 (as the game's play clock shows it) is a heartbeat: a red
-  border round the whole bottom screen thumps twice and fades, over
+  border round the whole bottom screen (a glow fading smoothly inward, no
+  bands: the owner, Dec 1, 2026) thumps twice and fades, over
   whatever page is up, and the Duo's motor gives a matching double pulse.
   Never on defense (delay of game is the offense's), never paused, never
   when the clock stands still. The border and the pulses are the page's

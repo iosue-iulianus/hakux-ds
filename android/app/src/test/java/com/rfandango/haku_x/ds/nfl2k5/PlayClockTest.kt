@@ -83,4 +83,18 @@ class PlayClockTest {
     assertTrue(PlayClock.pulse(600) < 0.2f)
     assertEquals(0f, PlayClock.pulse(PlayClock.BEAT_MS), 0f)
   }
+
+  @Test
+  fun theGlowFadesSmoothlyWithNoSteps() {
+    /* the owner, Dec 1, 2026: less banding than four bands */
+    assertEquals(1f, PlayClock.falloff(0f), 0f)
+    assertEquals(0f, PlayClock.falloff(1f), 0f)
+    var last = 1f
+    for (k in 1..100) {
+      val v = PlayClock.falloff(k / 100f)
+      assertTrue("falls at every step", v <= last)
+      assertTrue("no step bigger than 2 %", last - v < 0.02f)
+      last = v
+    }
+  }
 }

@@ -6,6 +6,7 @@ import android.graphics.Color
 import com.rfandango.haku_x.ds.nfl2k5.PlayCall.Spot
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -122,12 +123,15 @@ class MatchPageRenderTest {
     val line = PlayCall.Line(team = 0, defense = false, formation = "I Pro", call = "Strong Iso", play = null, spots = iPro, audibles = emptyList(), players = null, flipped = false)
     val b = Bitmap.createBitmap(PageRender.W, PageRender.H, Bitmap.Config.ARGB_8888)
     page.drawLine(Canvas(b), line)
+    val plain = b.copy(Bitmap.Config.ARGB_8888, false)
     ClockBorder.draw(Canvas(b), PageRender.W.toFloat(), PageRender.H.toFloat(), PlayClock.pulse(40))
     PageRender.save(b, PageRender.out().resolve("play-clock-beat.png"))
     /* red at the edge, the page untouched in the middle */
-    val edge = b.getPixel(4, PageRender.H / 2)
-    assertEquals(0xE0, Color.red(edge))
-    assertEquals(0x10, Color.green(edge))
+    val edge = b.getPixel(1, PageRender.H / 2)
+    assertTrue("red at the edge", Color.red(edge) > 0xC0 && Color.green(edge) < 0x30)
+    /* past the glow's depth the page is as drawn */
+    val x = (PageRender.W * PlayClock.GLOW_DEPTH).toInt() + 2
+    for (y in listOf(PageRender.H / 4, PageRender.H / 2, PageRender.H * 3 / 4)) assertEquals("the page untouched at $x,$y", plain.getPixel(x, y), b.getPixel(x, y))
   }
 
   @Test

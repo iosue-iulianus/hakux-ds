@@ -65,6 +65,15 @@ object PlayClock {
     return maxOf(thump(LUB, 1f), thump(DUB, 0.7f)).coerceIn(0f, 1f)
   }
 
+  /** How far in the border's glow reaches, as a share of the screen's width. */
+  const val GLOW_DEPTH = 0.05f
+
+  /** The glow's strength [t] of the way in (0 the edge, 1 its inner end): full at the edge, falling smoothly to 0, no steps (the owner, Dec 1, 2026). */
+  fun falloff(t: Float): Float {
+    val u = (1f - t).coerceIn(0f, 1f)
+    return u * u * (3f - 2f * u) /* smoothstep: no kink where it ends */
+  }
+
   /** The motor's double pulse: timings (ms, off then on in turn) and amplitudes, matching [pulse]'s thumps. */
   val VIBRATION_MS = longArrayOf(0, 70, 150, 50)
   val VIBRATION_AMPLITUDE = intArrayOf(0, 255, 0, 170)
