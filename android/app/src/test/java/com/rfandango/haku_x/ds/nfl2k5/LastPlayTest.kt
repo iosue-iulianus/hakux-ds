@@ -90,6 +90,20 @@ class LastPlayTest {
   }
 
   @Test
+  fun theResultInItsPartsALineEach() {
+    /* the owner, Dec 1, 2026: "53 YARD" / "FIELD GOAL" / "OAK", not wrapped by width */
+    val no36 = before.copy(ball = -14 * yd, down = 4, spot = "NO 36")
+    assertEquals(listOf("53 YARD", "FIELD GOAL", "DAL"), LastPlay.result(no36, after(0f, home = 10, possession = 0), fieldGoal = true).lines)
+    assertEquals(listOf("70 YARD", "TOUCHDOWN", "DAL"), LastPlay.result(before, after(0f, home = 13, phase = LastPlay.TRY)).lines)
+    assertEquals(listOf("2-POINT", "CONVERSION", "GOOD"),
+      LastPlay.result(before.copy(phase = LastPlay.TRY), before.copy(phase = 2, home = dal.copy(score = 9))).lines)
+    /* the comma stays in the headline, not on its own line */
+    val to = LastPlay.result(turnovers(before, 1), turnovers(after(3f, down = 1, possession = 0), 2))
+    assertEquals(listOf("TURNOVER", "NO BALL"), to.lines)
+    assertEquals(listOf("6 YARD GAIN"), LastPlay.result(before, after(6f)).lines)
+  }
+
+  @Test
   fun theTry() {
     val tryPlay = before.copy(phase = LastPlay.TRY, home = dal.copy(score = 13))
     assertEquals("EXTRA POINT GOOD", LastPlay.result(tryPlay, tryPlay.copy(phase = 2, home = dal.copy(score = 14))).headline)

@@ -188,7 +188,10 @@ clock in memory, so it never shows them).
   spot before the snap to after the whistle ("6 YARD GAIN", "2 YARD LOSS",
   "NO GAIN"; a penalty's yards count in it), FIRST DOWN when the same
   offense has a new first down, and the next down as the scorebug words
-  it ("3rd & 4, DAL 31"). Only after a snap seen from the line page;
+  it ("3rd & 4, DAL 31"). The result is set in its parts, a line each,
+  centred: the yards, the play, the team or the outcome ("53 YARD" /
+  "FIELD GOAL" / "OAK"; the owner, Dec 1, 2026: not wrapped by width).
+  Only after a snap seen from the line page;
   nothing from the snap to the whistle (the owner, Nov 29, 2026). This is
   where the game's automatic replays run (device, Nov 30, 2026: a
   touchdown's replay inside the after-play phases, `td4`; nothing in

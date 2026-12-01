@@ -662,7 +662,14 @@ class PlayCallPage(context: Context) {
     c.drawRect(box, outline)
     val pad = PageLayout.GAP
     val third = box.height() / 3f
-    wrapped(c, r.headline, RectF(box.left + pad, box.top + pad, box.right - pad, box.top + third * 1.4f), 1.6f, Color.WHITE)
+    /* the result in its parts, a line each, centred (the owner, Dec 1, 2026) */
+    val head = RectF(box.left + pad, box.top + pad, box.right - pad, box.top + third * 1.4f)
+    val lh = labelHeight(1.6f) * 0.95f
+    var y = head.centerY() - lh * (r.lines.size - 1) / 2f
+    for (l in r.lines) {
+      text(c, l, head.centerX(), y, 1.6f, Color.WHITE, head.width())
+      y += lh
+    }
     if (r.firstDown) text(c, "FIRST DOWN", box.centerX(), box.top + third * 1.8f, 1.3f, GOLD, box.width() - 2f * pad)
     r.next?.let { wrapped(c, it, RectF(box.left + pad, box.top + third * 2.1f, box.right - pad, box.bottom - pad), 1.2f, Color.WHITE) }
   }

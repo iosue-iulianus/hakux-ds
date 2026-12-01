@@ -12,8 +12,12 @@ import kotlin.math.roundToInt
  * or downs), and only then the yards by the ball's spot.
  */
 object LastPlay {
-  /** What the page says: [headline] the result, [firstDown] when it made one, [next] the next down as the scorebug words it. */
-  data class Result(val headline: String, val firstDown: Boolean, val next: String?)
+  /**
+   * What the page says: [headline] the result, [firstDown] when it made one,
+   * [next] the next down as the scorebug words it; [lines] the headline in
+   * its parts, a line each (the owner, Dec 1, 2026: "53 YARD" / "FIELD GOAL" / "OAK").
+   */
+  data class Result(val headline: String, val firstDown: Boolean, val next: String?, val lines: List<String> = listOf(headline))
 
   /** [fieldGoal]: the play was called from the Field Goal formation (a miss scores nothing). */
   fun result(before: Match, after: Match, fieldGoal: Boolean = false): Result {
@@ -26,27 +30,31 @@ object LastPlay {
     val allowed = after.side(def).score - before.side(def).score
     val tryPlay = before.phase == TRY
     val turnover = turnover(before, after, off)
-    val headline = when {
-      gained >= 6 -> touchdownYards(before)?.let { "$it YARD TOUCHDOWN $offCode" } ?: "TOUCHDOWN $offCode"
-      allowed >= 6 -> if (turnover) "TURNOVER, TOUCHDOWN $defCode" else "TOUCHDOWN $defCode"
-      gained == 3 -> fieldGoalYards(before)?.let { "$it YARD FIELD GOAL $offCode" } ?: "FIELD GOAL $offCode"
-      tryPlay && gained == 1 -> "EXTRA POINT GOOD"
-      tryPlay && gained == 2 -> "2-POINT CONVERSION GOOD"
-      allowed == 2 -> "SAFETY $defCode"
-      tryPlay -> "NO GOOD"
-      fieldGoal && gained == 0 && allowed == 0 -> fieldGoalYards(before)?.let { "$it YARD FIELD GOAL NO GOOD" } ?: "FIELD GOAL NO GOOD"
-      after.possession != null && after.possession != off -> (if (turnover) "TURNOVER, " else "") + "${after.side(after.possession).code} BALL"
+    /* the result in its parts, a line each on the page */
+    fun yardsLine(y: Int?) = y?.let { listOf("$it YARD") } ?: emptyList()
+    val lines = when {
+      gained >= 6 -> yardsLine(touchdownYards(before)) + listOf("TOUCHDOWN", offCode)
+      allowed >= 6 -> (if (turnover) listOf("TURNOVER,") else emptyList()) + listOf("TOUCHDOWN", defCode)
+      gained == 3 -> yardsLine(fieldGoalYards(before)) + listOf("FIELD GOAL", offCode)
+      tryPlay && gained == 1 -> listOf("EXTRA POINT", "GOOD")
+      tryPlay && gained == 2 -> listOf("2-POINT", "CONVERSION", "GOOD")
+      allowed == 2 -> listOf("SAFETY", defCode)
+      tryPlay -> listOf("NO GOOD")
+      fieldGoal && gained == 0 && allowed == 0 -> yardsLine(fieldGoalYards(before)) + listOf("FIELD GOAL", "NO GOOD")
+      after.possession != null && after.possession != off ->
+        (if (turnover) listOf("TURNOVER,") else emptyList()) + listOf("${after.side(after.possession).code} BALL")
       else -> yards(before, after)?.let { y ->
         when {
-          y > 0 -> "$y YARD GAIN"
-          y < 0 -> "${-y} YARD LOSS"
-          else -> "NO GAIN"
+          y > 0 -> listOf("$y YARD GAIN")
+          y < 0 -> listOf("${-y} YARD LOSS")
+          else -> listOf("NO GAIN")
         }
-      } ?: ""
+      } ?: emptyList()
     }
+    val headline = lines.joinToString(" ")
     val sameOffense = gained == 0 && allowed == 0 && !tryPlay && after.possession == off
     val firstDown = sameOffense && after.down == 1 && before.down != null && (yards(before, after) ?: 0) > 0
-    return Result(headline, firstDown, next)
+    return Result(headline, firstDown, next, lines.map { it.removeSuffix(",") })
   }
 
   /** The offense ([off]) gave the ball away on the play: its Turnovers count went up (device, Nov 30, 2026: Gamecast's). */
