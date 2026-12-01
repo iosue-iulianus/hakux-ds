@@ -24,7 +24,12 @@ object LastPlay {
     val lines: List<String> = listOf(headline),
     /** the kicker on a kick's score or miss ("Janikowski 11", as the game's strip names him) */
     val player: String? = null,
+    /** the [lines] in gold: the big moment's own words (a score, a turnover), as FIRST DOWN (the owner, Dec 1, 2026) */
+    val gold: Set<Int> = emptySet(),
   )
+
+  /** The words that name a big moment, drawn in gold. */
+  val GOLD_WORDS = setOf("TOUCHDOWN", "FIELD GOAL", "SAFETY", "TURNOVER", "EXTRA POINT", "2-POINT", "CONVERSION")
 
   /** [fieldGoal]: the play was called from the Field Goal formation (a miss scores nothing); [kicker]: the kicker at the line. */
   fun result(before: Match, after: Match, fieldGoal: Boolean = false, kicker: String? = null): Result {
@@ -63,7 +68,11 @@ object LastPlay {
     val firstDown = sameOffense && after.down == 1 && before.down != null && (yards(before, after) ?: 0) > 0
     /* the kicker named on a kick: a field goal or a try's kick, made or not */
     val kick = (gained == 3 || (fieldGoal && gained == 0 && allowed == 0) || (tryPlay && gained == 1) || (tryPlay && fieldGoal && gained == 0))
-    return Result(headline, firstDown, next, lines.map { it.removeSuffix(",") }, kicker.takeIf { kick })
+    val shown = lines.map { it.removeSuffix(",") }
+    /* gold for a score or a turnover only: a missed kick's FIELD GOAL stays white */
+    val scored = gained > 0 || allowed > 0 || turnover
+    val gold = if (scored) shown.indices.filter { shown[it] in GOLD_WORDS }.toSet() else emptySet()
+    return Result(headline, firstDown, next, shown, kicker.takeIf { kick }, gold)
   }
 
   /** The offense ([off]) gave the ball away on the play: its Turnovers count went up (device, Nov 30, 2026: Gamecast's). */

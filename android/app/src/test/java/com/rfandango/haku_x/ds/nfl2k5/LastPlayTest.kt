@@ -138,6 +138,22 @@ class LastPlayTest {
   }
 
   @Test
+  fun theBigMomentsWordsInGold() {
+    /* the owner, Dec 1, 2026: TOUCHDOWN etc. in gold, as FIRST DOWN */
+    val td = LastPlay.result(before, after(0f, home = 13, phase = LastPlay.TRY))
+    assertEquals(setOf(1), td.gold) /* "70 YARD" / "TOUCHDOWN" / "DAL" */
+    val no36 = before.copy(ball = -14 * yd, down = 4, spot = "NO 36")
+    assertEquals(setOf(1), LastPlay.result(no36, after(0f, home = 10, possession = 0), fieldGoal = true).gold)
+    assertEquals(setOf(0), LastPlay.result(turnovers(before, 1), turnovers(after(3f, down = 1, possession = 0), 2)).gold)
+    val tryPlay = before.copy(phase = LastPlay.TRY, home = dal.copy(score = 13))
+    assertEquals(setOf(0, 1), LastPlay.result(tryPlay, tryPlay.copy(phase = 2, home = dal.copy(score = 15))).gold) /* 2-POINT / CONVERSION */
+    /* a miss, a gain, a punt: no gold */
+    assertEquals(emptySet<Int>(), LastPlay.result(no36, after(0f, down = 1, possession = 0), fieldGoal = true).gold)
+    assertEquals(emptySet<Int>(), LastPlay.result(before, after(6f)).gold)
+    assertEquals(emptySet<Int>(), LastPlay.result(before, after(3f, down = 1, possession = 0)).gold)
+  }
+
+  @Test
   fun theTry() {
     val tryPlay = before.copy(phase = LastPlay.TRY, home = dal.copy(score = 13))
     assertEquals("EXTRA POINT GOOD", LastPlay.result(tryPlay, tryPlay.copy(phase = 2, home = dal.copy(score = 14))).headline)

@@ -668,8 +668,8 @@ class PlayCallPage(context: Context) {
     val head = RectF(box.left + pad, box.top + pad, box.right - pad, box.top + third * 1.4f)
     val lh = labelHeight(1.6f) * 0.95f
     var y = head.centerY() - lh * (r.lines.size - 1) / 2f
-    for (l in r.lines) {
-      text(c, l, head.centerX(), y, 1.6f, Color.WHITE, head.width())
+    for ((i, l) in r.lines.withIndex()) {
+      text(c, l, head.centerX(), y, 1.6f, if (i in r.gold) GOLD else Color.WHITE, head.width())
       y += lh
     }
     /* the kicker under it, in the gold the game's strip names players in */

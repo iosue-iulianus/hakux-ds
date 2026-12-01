@@ -207,7 +207,10 @@ clock in memory, so it never shows them).
   "FIELD GOAL" / "OAK"; the owner, Dec 1, 2026: not wrapped by width),
   and on a kick (a field goal or a try's kick, made or missed) the kicker
   under it in the strip's gold ("Cundiff 3": the player on the field whose
-  roster position is K, at the line). A touchdown's scorer isn't named
+  roster position is K, at the line). A score's or a turnover's own words
+  (TOUCHDOWN, FIELD GOAL, SAFETY, TURNOVER, EXTRA POINT, 2-POINT
+  CONVERSION) in the strip's gold, as FIRST DOWN (the owner, Dec 1, 2026);
+  a gain, a miss or a punt all white. A touchdown's scorer isn't named
   yet: who had the ball isn't read (#64).
   Only after a snap seen from the line page;
   nothing from the snap to the whistle (the owner, Nov 29, 2026). This is

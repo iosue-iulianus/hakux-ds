@@ -155,7 +155,7 @@ class MatchPageRenderTest {
     )
     val d = PlayCall.Line(team = 1, defense = true, formation = "4-3", call = "2 Hard", play = null, spots = defense, audibles = emptyList(), players = null, flipped = false)
     val db = Bitmap.createBitmap(PageRender.W, PageRender.H, Bitmap.Config.ARGB_8888)
-    page.drawLastPlay(Canvas(db), d, LastPlay.Result("53 YARD FIELD GOAL NE", firstDown = false, next = "KICKOFF", lines = listOf("53 YARD", "FIELD GOAL", "NE"), player = "Gostkowski 3"))
+    page.drawLastPlay(Canvas(db), d, LastPlay.Result("53 YARD FIELD GOAL NE", firstDown = false, next = "KICKOFF", lines = listOf("53 YARD", "FIELD GOAL", "NE"), player = "Gostkowski 3", gold = setOf(1)))
     PageRender.save(db, PageRender.out().resolve("match-last-play-defense.png"))
   }
 }
