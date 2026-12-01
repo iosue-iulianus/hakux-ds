@@ -65,7 +65,7 @@ class SequencePlaybackTest {
       if (seen.line != null) lastLine = seen.line
       val times = listOf(f.ms) + (tape.getOrNull(i + 1)?.ms?.takeIf { it - f.ms > PageFlow.HOLD + 20 }?.let { listOf(f.ms + PageFlow.HOLD + 20) } ?: emptyList())
       for (t in times) {
-        val s = flow.show(seen.call, seen.line, nfl2k5 = true, now = t, match = seen.match, paused = seen.paused)
+        val s = flow.show(seen.call, seen.line, nfl2k5 = true, now = t, match = seen.match, paused = seen.paused, phase = seen.phase)
         shows += f to s
         val live = (s is PageFlow.Show.Call && !s.held) || (s is PageFlow.Show.Line && !s.held)
         if (live) goneAt = -1L else if (goneAt < 0) goneAt = t
@@ -74,6 +74,7 @@ class SequencePlaybackTest {
           (s is PageFlow.Show.Call && s.held) || (s is PageFlow.Show.Line && s.held) ->
             if (t - goneAt > PageFlow.HOLD) problems += "${f.label} at $t ms: a page held ${t - goneAt} ms"
           paused && live -> problems += "${f.label}: a live page while paused"
+          s is PageFlow.Show.Last && seen.phase in PageFlow.SNAP -> problems += "${f.label}: the last play during the play (NFL-25)"
         }
       }
     }
@@ -236,6 +237,7 @@ class SequencePlaybackTest {
           PageFlow.Show.Test -> "TEST"
           is PageFlow.Show.Pause -> "pause(${s.match.quarter} ${s.match.clockText})"
           is PageFlow.Show.Breaks -> "break(${s.kind})"
+          is PageFlow.Show.Last -> "last(${s.line.call}: ${s.result.headline})"
         }
       })
       p.problems

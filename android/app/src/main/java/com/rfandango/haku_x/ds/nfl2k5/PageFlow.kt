@@ -16,11 +16,13 @@ import com.rfandango.haku_x.ds.GameMemory
  *   (the owner). The test page never shows while NFL 2K5 runs.
  * - In a game ([Match]): paused, the pause page at once (NFL-20); once the
  *   hold has run out, the pregame and a quarter's end show their break page
- *   (NFL-23) instead of black. The play itself stays black.
+ *   (NFL-23) instead of black. The play itself stays black; from the whistle
+ *   until the next screen, the last play (NFL-25: the after-play phases,
+ *   where the game's replays run), once a snap was seen from the line page.
  */
 class PageFlow(private val hold: Long = HOLD) {
   /** What the game shows now: its play-call screen, or the call at the line on the side followed. */
-  data class Seen(val call: PlayCall.State?, val line: PlayCall.Line?, val match: Match? = null, val paused: Boolean = false)
+  data class Seen(val call: PlayCall.State?, val line: PlayCall.Line?, val match: Match? = null, val paused: Boolean = false, val phase: Int? = null)
 
   /** What a break page is for (NFL-23). */
   enum class Break { PREGAME, PERIOD_END }
@@ -34,6 +36,8 @@ class PageFlow(private val hold: Long = HOLD) {
     data class Pause(val match: Match) : Show
     /** a break in a game: its summary, no keys (NFL-23) */
     data class Breaks(val match: Match, val kind: Break) : Show
+    /** the play just run, after its whistle (NFL-25): the call as the line page had it at the snap, and its result */
+    data class Last(val line: PlayCall.Line, val result: LastPlay.Result, val match: Match) : Show
     /** the test page (another game, or NFL 2K5 not yet recognised) */
     object Test : Show
   }
@@ -52,7 +56,7 @@ class PageFlow(private val hold: Long = HOLD) {
     }
     val line = if (s != null) null else
       (0..1).mapNotNull { PlayCall.readLine(m, it) }.firstOrNull { it.defense == lastDefense } ?: PlayCall.readLine(m, lastTeam)
-    return Seen(s, line, Match.read(m), PlayCall.paused(m))
+    return Seen(s, line, Match.read(m), PlayCall.paused(m), PlayCall.phase(m))
   }
 
   private var heldCall: PlayCall.State? = null
@@ -61,14 +65,19 @@ class PageFlow(private val hold: Long = HOLD) {
   /* a break page kept on (NFL-23) and the clock it waits to see move */
   private var keptBreak: Show.Breaks? = null
   private var stillClock: Float? = null
+  /* the last play (NFL-25): the line page's call and the match it last read, and whether the snap followed */
+  private var lastLine: PlayCall.Line? = null
+  private var lineMatch: Match? = null
+  private var snapped = false
 
   /** Set by [show] when a hold begins: the page redraws once [hold] has run out. */
   var holdBegan = false
     private set
 
-  /** What to draw at [now] (ms, any steady clock); [match] and [paused] as [watch] read them. */
-  fun show(call: PlayCall.State?, line: PlayCall.Line?, nfl2k5: Boolean, now: Long, match: Match? = null, paused: Boolean = false): Show {
+  /** What to draw at [now] (ms, any steady clock); [match], [paused] and the play's [phase] as [watch] read them. */
+  fun show(call: PlayCall.State?, line: PlayCall.Line?, nfl2k5: Boolean, now: Long, match: Match? = null, paused: Boolean = false, phase: Int? = null): Show {
     holdBegan = false
+    lastPlay(call, line, match, phase)
     if (paused || call != null || line != null) {
       keptBreak = null
       stillClock = null
@@ -102,8 +111,34 @@ class PageFlow(private val hold: Long = HOLD) {
     return when {
       now - heldSince <= hold && c != null -> Show.Call(c, held = true)
       now - heldSince <= hold && l != null -> Show.Line(l, held = true)
-      else -> breakPage(match)
+      else -> breakPage(match).let { b -> if (b == Show.Black) last(match, phase) ?: b else b }
     }
+  }
+
+  /* Follows the play for its last-play page: the line page's call and match up to the snap, a snap seen, a new screen clearing it. */
+  private fun lastPlay(call: PlayCall.State?, line: PlayCall.Line?, match: Match?, phase: Int?) {
+    when {
+      call != null -> {
+        lastLine = null
+        lineMatch = null
+        snapped = false
+      }
+      line != null -> {
+        lastLine = line
+        lineMatch = match
+        snapped = false
+      }
+      lastLine != null && phase in SNAP -> snapped = true
+    }
+  }
+
+  /** The last play's page, after the whistle of a play snapped from the line page, in a game; else null. */
+  private fun last(match: Match?, phase: Int?): Show? {
+    val l = lastLine ?: return null
+    val before = lineMatch ?: return null
+    if (!snapped || match == null || phase !in AFTER) return null
+    val kicker = l.kicker?.let { "${it.name} ${it.number}" }
+    return Show.Last(l, LastPlay.result(before, match, fieldGoal = l.formation.equals(LastPlay.FIELD_GOAL, ignoreCase = true), kicker = kicker), match)
   }
 
   /**
@@ -144,6 +179,10 @@ class PageFlow(private val hold: Long = HOLD) {
 
     /** ms a page is held once its screen has gone (the next comes within it) */
     const val HOLD = 1000L
+
+    /** The play's phases (PlayCall.phase, device, Nov 30, 2026): 3 the snap, 4 the play; 5 after the whistle, 6 the after-play scenes and replays. */
+    val SNAP = 3..4
+    val AFTER = 5..6
 
     /** A new call at the line (an audible called, the other side's): the line page's picks, hot routes and audible cards go. */
     fun lineChanged(old: PlayCall.Line?, new: PlayCall.Line?): Boolean = new?.call != old?.call || new?.defense != old?.defense

@@ -32,7 +32,7 @@ class PageSettingsTest {
     val s = PageSettings()
     s.choose(PageSettings.SCHEME, 1)
     s.save { k, v -> saved[k] = v }
-    assertEquals(mapOf("scheme" to "Navy"), saved)
+    assertEquals(mapOf("scheme" to "Navy", "clock_warning" to "Both"), saved)
     val next = PageSettings()
     next.load { saved[it] }
     assertEquals(PageSettings.Scheme.NAVY, next.scheme)
@@ -49,5 +49,15 @@ class PageSettingsTest {
   fun everySettingHasAKeyANameAndChoices() {
     assertEquals(PageSettings.all.size, PageSettings.all.map { it.key }.toSet().size)
     for (s in PageSettings.all) assertTrue(s.key.isNotEmpty() && s.label.isNotEmpty() && s.choices.size >= 2 && ':' !in s.key)
+  }
+
+  @Test
+  fun thePlayClockWarningFlashesAndVibratesByDefault() {
+    /* NFL-26 */
+    val s = PageSettings()
+    assertEquals(PageSettings.ClockWarning.FLASH_VIBRATE, s.clockWarning)
+    s.load { k -> if (k == PageSettings.CLOCK_WARNING.key) "Off" else null }
+    assertEquals(PageSettings.ClockWarning.OFF, s.clockWarning)
+    assertEquals(PageSettings.Scheme.BLACK, s.scheme)
   }
 }

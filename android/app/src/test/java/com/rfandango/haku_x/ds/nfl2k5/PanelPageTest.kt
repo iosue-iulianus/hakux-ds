@@ -41,6 +41,34 @@ class PanelPageTest {
     return b
   }
 
+  /** The screen [s] drawn over [frames] new panel frames, as the Duo's page sees it settle. */
+  private fun settle(page: PlayCallPage, s: PlayCall.State, frames: Int = 4) {
+    repeat(frames) {
+      page.panelFrame++
+      page.draw(Canvas(Bitmap.createBitmap(PageRender.W, PageRender.H, Bitmap.Config.ARGB_8888)), s)
+    }
+  }
+
+  @Test
+  fun theArtIsKeptFromTheSettledPanelNotTheFrameBefore() {
+    /* device, Dec 1, 2026: memory names the coverage screen's cards a frame before the game draws them */
+    val page = PlayCallPage(RuntimeEnvironment.getApplication())
+    page.size(PageRender.W, PageRender.H)
+    val panel = made()
+    page.panel = panel
+    page.cells = (0 until 3).map { Split.Rect(it * 202 + 10, 20, 182, 127) }
+    val lineCalls = plays().copy(team = 1, formation = "4-3", items = listOf("Fan", "Razor Left", "Base"))
+    settle(page, lineCalls)
+    /* the coverage screen comes up: its names at once, the old cards still in the panel for a frame */
+    val coverage = lineCalls.copy(depth = 2, items = listOf("Weak Blast 1", "2 Hard", "Force Fire 0"))
+    settle(page, coverage, frames = 1)
+    /* then the game draws the coverage cards: grey */
+    Canvas(panel).drawColor(Color.GRAY)
+    settle(page, coverage, frames = 4)
+    val art = page.art("4-3", "2 Hard", true)!!
+    assertEquals(Color.GRAY, art.bitmap.getPixel(20, 20))
+  }
+
   private fun plays(screen: PlayCall.Screen = PlayCall.Screen.PLAYS) = PlayCall.State(
     team = 0, screen = screen, page = 0, pages = 4, depth = 1, sub = 0, subs = if (screen == PlayCall.Screen.FORMATIONS) 6 else 1,
     formation = "I Pro", items = if (screen == PlayCall.Screen.FORMATIONS) listOf("I Pro") else listOf("90 Z Speed Under", "Strong Iso", "50 Double Post"),
@@ -149,7 +177,7 @@ class PanelPageTest {
     // the A receiver's marker in the middle card
     page.marks = listOf(Split.Mark(PlayCall.Button.A, Split.Rect(202 + 80, 60, 20, 20)))
     val s = plays()
-    page.draw(Canvas(Bitmap.createBitmap(PageRender.W, PageRender.H, Bitmap.Config.ARGB_8888)), s)
+    settle(page, s)
     // at the line with the middle card's play: its art, its A receiver where the game had him
     val l = PlayCall.Line(team = 0, defense = false, formation = "I Pro", call = "Strong Iso", play = null,
       spots = listOf(PlayCall.Spot(10, 0, -731, PlayCall.Button.A)), audibles = listOf("", "", ""), players = null, flipped = false)

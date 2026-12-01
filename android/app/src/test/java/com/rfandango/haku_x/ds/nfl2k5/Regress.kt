@@ -135,7 +135,7 @@ object Regress {
     "keyPlayer" to keyPlayers(listOf(l.play), l.players, l.spots, l.flipped)?.single(), "players" to l.players?.count { it != null },
     "spots" to l.spots?.size, "receivers" to receivers(l.spots), "flipped" to l.flipped, "hot" to hot(l),
     "ballZ" to l.ballZ?.toDouble(), "ballX" to l.ballX?.toDouble(), "direction" to l.direction,
-    "stadium" to l.field?.stadium,
+    "stadium" to l.field?.stadium, "kicker" to l.kicker?.let { "${it.name} ${it.number}" },
   )
 
   // ---- comparing ----

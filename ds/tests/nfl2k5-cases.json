@@ -354,6 +354,43 @@
       }
     },
     {
+      "id": "game-line-43-2hard",
+      "snap": "game-line-43-2hard.snap",
+      "gameShot": "game-line-43-2hard-game.png",
+      "rules": ["NFL-14", "NFL-16"],
+      "note": "Duo (Dec 1, 2026), the owner's Quick Game, OAK on defense at the line: 4-3, the line call Fan and the coverage 2 Hard (the calls in effect). The page drew its own art with Fan's rushes and none of 2 Hard's zones (its record holds seven, op 0x0D on places 4 to 10).",
+      "expect": {
+        "read": null,
+        "line0": { "defense": true, "formation": "4-3", "call": "2 Hard" }
+      },
+      "golden": { "render": "line0" }
+    },
+    {
+      "id": "game-pat-line-dal",
+      "snap": "game-pat-line-dal.snap",
+      "gameShot": "game-pat-line-dal-game.png",
+      "rules": ["NFL-16", "NFL-25"],
+      "note": "Duo (Nov 30, 2026), the owner's Quick Game, NO at DAL: DAL's extra point at the line after Julius Jones's touchdown (tape td4, its last snapshot). The kicking unit on the field, Cundiff (K) at place 0, the quarterback holding; Cundiff 3 as Gamecast's Kicking page lists him.",
+      "expect": {
+        "read": null,
+        "line0": { "defense": false, "formation": "Field Goal", "kicker": "Cundiff 3" }
+      }
+    },
+    {
+      "id": "game-gamecast-nodal",
+      "snap": "game-gamecast-nodal.snap",
+      "gameShot": "game-gamecast-nodal-game.png",
+      "rules": ["NFL-20"],
+      "note": "Duo (Nov 30, 2026), the owner's Quick Game, NO at DAL, paused in Gamecast's Team Stats (3rd quarter, 1:52). Every value off that picture; turnovers NO 2, DAL 4 further down the same list. The rushing yards are each side's opponent's allowed float: the i16 at +0x110 read 1 and -1 here.",
+      "expect": {
+        "read": null,
+        "match": {
+          "away": "NO", "home": "DAL", "score": "27-21", "quarter": "3rd", "clock": "1:52", "paused": true,
+          "awayStats": "1st 4, yards 179, passing 150, rushing 29, 3rd 2-6, penalties 0-0", "homeStats": "1st 4, yards 89, passing 49, rushing 40, 3rd 2-4, penalties 0-0"
+        }
+      }
+    },
+    {
       "id": "game-paused-oak1",
       "snap": "game-paused-oak1.snap",
       "gameShot": "game-paused-oak1-game.png",

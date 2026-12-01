@@ -50,6 +50,9 @@ class PlayCallPage(context: Context) {
   }
 
   private companion object {
+    /** Frames after a screen comes up before its cards' art is kept, and the last frame it is cut again (about a third of a second). */
+    const val SETTLE = 2L
+    const val KEEP_FRAMES = 10L
     /** ms a sent hot route waits for the game to hold it (NFL-16) */
     const val CONFIRM = 1500L
 
@@ -147,15 +150,36 @@ class PlayCallPage(context: Context) {
   private val arts = object : LinkedHashMap<String, Art>(16, 0.75f, true) {
     override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Art>?) = size > ARTS
   }
+  /** The game's panel frames shown so far (PagePresentation counts each new one): when a screen's art has settled. */
+  var panelFrame = 0L
+  /* the screen whose art is being kept, the frame it came up at, the frame last cut */
   private var keptFor: Pair<PlayCall.State, List<Split.Rect>>? = null
+  private var keptSince = 0L
+  private var keptAt = -1L
 
   private fun artKey(formation: String?, play: String?, defense: Boolean) = "${if (defense) "D" else "O"}|$formation|$play"
 
-  /** The game's art of each card on show, kept (once a screen: its cards cut out of the panel). */
+  /**
+   * The game's art of each card on show, kept: cut out of the panel from the
+   * [SETTLE]th frame after the screen came up and again on each new frame up
+   * to [KEEP_FRAMES], the last one kept. The game's memory names the new
+   * screen's cards a frame or two before it draws them: a cut at once kept
+   * the line call's cards under the coverage's names (device, Dec 1, 2026:
+   * 4-3's 2 Hard and Weak Blast 1 showed Fan's and Razor Left's rushes at
+   * the line, with the right art the next time).
+   */
   private fun keepArts(s: PlayCall.State) {
     val game = panel ?: return
-    if (!cellsShown || keptFor == s to cells) return
-    keptFor = s to cells
+    if (!cellsShown) return
+    val screen = s to cells
+    if (keptFor != screen) {
+      keptFor = screen
+      keptSince = panelFrame
+      keptAt = -1L
+    }
+    val age = panelFrame - keptSince
+    if (age < SETTLE || age > KEEP_FRAMES || keptAt == panelFrame) return
+    keptAt = panelFrame
     val defense = s.spots?.all { it.y >= 0 } ?: (s.team == 1)
     for ((i, cell) in cells.withIndex()) {
       val name = s.items.getOrNull(i) ?: continue
@@ -367,8 +391,8 @@ class PlayCallPage(context: Context) {
       val line = "vs %s   %d TE  %d RB  %d WR".format(name.uppercase(), n[0], n[1], n[2])
       text(c, line, w / 2f, titleTop + band * 0.78f, 1.1f, GOLD, w * 0.55f)
     }
-    /* the page, as the game shows it: PAGE n and a pip a page */
-    val pageText = "PAGE %d".format(s.page + 1)
+    /* the page and how many: PAGE 1/12 (the owner, Dec 1, 2026) */
+    val pageText = pageText(s)
     if (!s.audible) text(c, pageText, 40f + width(pageText, 1.1f) / 2f, titleY, 1.1f, Color.WHITE, w * 0.2f)
     /* no pips beside it: with many pages they ran into the title (the owner) */
 
@@ -444,9 +468,11 @@ class PlayCallPage(context: Context) {
       lineCard = page.card
       titleTop = page.title.top
       titleBottom = page.title.bottom
+      /* each row inward before outward, as the backs' Inside, Outside (the owner, Dec 1, 2026) */
+      val shifts = listOf(PreSnap.Shift.LEFT, PreSnap.Shift.RIGHT, PreSnap.Shift.PINCH, PreSnap.Shift.SPREAD)
       val rows = listOf(
-        PreSnap.Shift.values().map { s -> Target("Line " + s.label, 0, steps = PreSnap.line(s)) },
-        PreSnap.Shift.values().map { s -> Target("LB " + (if (s == PreSnap.Shift.PINCH) "In" else s.label), 0, steps = PreSnap.linebackers(s)) },
+        shifts.map { s -> Target("Line " + s.label, 0, steps = PreSnap.line(s)) },
+        shifts.map { s -> Target("LB " + (if (s == PreSnap.Shift.PINCH) "In" else s.label), 0, steps = PreSnap.linebackers(s)) },
         PreSnap.Cover.values().map { c -> Target("DB " + c.label, 0, steps = PreSnap.backs(c)) },
       ).flatten()
       rows.forEachIndexed { i, c -> set(c.rect, page.grid[i]); t += c }
@@ -552,6 +578,26 @@ class PlayCallPage(context: Context) {
     }
     text(c, title, w / 2f, (titleTop + titleBottom) / 2f, 1.8f, Color.WHITE, w * 0.6f)
     val card = lineCard ?: return
+    drawCallCard(c, l, card, live = true)
+    for (t in lineTargets) {
+      val down = t === pressed
+      val picked = t.select != null && t.select == selected
+      fill.color = if (down || picked) PRESSED else if (t.select != null) colours.pick else colours.panel
+      c.drawRect(t.rect, fill)
+      c.drawRect(t.rect, outline)
+      val icon = t.select?.let { buttonIcon(it) }
+      if (icon != null) {
+        val k = minOf(t.rect.height(), t.rect.width()) * 0.8f
+        c.drawBitmap(icon, null, RectF(t.rect.centerX() - k / 2f, t.rect.centerY() - k / 2f, t.rect.centerX() + k / 2f, t.rect.centerY() + k / 2f), image)
+      } else {
+        val dim = t.steps?.isEmpty() == true /* a route with no receiver picked */
+        wrapped(c, t.name, t.rect, 1.15f, if (dim) SLATE_TEXT else Color.WHITE)
+      }
+    }
+  }
+
+  /** The call's card as the line page draws it (the game's art or the page's own, the hot routes the game holds, the bar); [live]: also the route being sent or drawn and the pick. */
+  private fun drawCallCard(c: Canvas, l: PlayCall.Line, card: PageLayout.Card, live: Boolean) {
     val e = PageLayout.EDGE
     fill.color = Color.BLACK
     c.drawRect(card.box.left - e, card.box.top - e, card.box.right + e, card.box.bottom + e, fill)
@@ -595,20 +641,22 @@ class PlayCallPage(context: Context) {
       val pts = legs.map { (x, y) -> place(px, py, side * (x - spot.x), y - spot.y) }
       mark(pts, g.route?.label ?: "", route = true)
     }
-    /* a route sent and not yet held by the game: as asked for, until it is or its time is up */
-    hot?.takeIf { h -> !taken(l, h) && clock() - h.at < CONFIRM }?.let { (b, route) ->
-      val (px, py) = at[b] ?: return@let
-      val out = if (receiverX(l, b) >= 0) 1f else -1f
-      mark(PreSnap.shape(route).map { (x, y) -> place(px, py, out * x, y) }, route.label, route = true)
-    }
-    drag?.takeIf { it.size > 1 }?.let { d -> routeLine(c, d, lw, HOT_YELLOW, arrow = false) }
-    /* the picked receiver ringed; asked for one, all of them */
-    val ringed = selected?.let { listOf(it) } ?: if (asking && !l.defense) at.keys.toList() else emptyList()
-    for (b in ringed) at[b]?.let { (px, py) ->
-      markWhite.strokeWidth = 4f
-      markWhite.color = GOLD
-      c.drawCircle(px, py, f.sprite * 0.45f, markWhite)
-      markWhite.color = Color.WHITE
+    if (live) {
+      /* a route sent and not yet held by the game: as asked for, until it is or its time is up */
+      hot?.takeIf { h -> !taken(l, h) && clock() - h.at < CONFIRM }?.let { (b, route) ->
+        val (px, py) = at[b] ?: return@let
+        val out = if (receiverX(l, b) >= 0) 1f else -1f
+        mark(PreSnap.shape(route).map { (x, y) -> place(px, py, out * x, y) }, route.label, route = true)
+      }
+      drag?.takeIf { it.size > 1 }?.let { d -> routeLine(c, d, lw, HOT_YELLOW, arrow = false) }
+      /* the picked receiver ringed; asked for one, all of them */
+      val ringed = selected?.let { listOf(it) } ?: if (asking && !l.defense) at.keys.toList() else emptyList()
+      for (b in ringed) at[b]?.let { (px, py) ->
+        markWhite.strokeWidth = 4f
+        markWhite.color = GOLD
+        c.drawCircle(px, py, f.sprite * 0.45f, markWhite)
+        markWhite.color = Color.WHITE
+      }
     }
     run {
       /* the call in effect on the card's bar: maroon for a run, as the game's */
@@ -616,22 +664,46 @@ class PlayCallPage(context: Context) {
       c.drawRect(rect(card.bar), fill)
       text(c, l.call ?: "", card.bar.centerX, card.bar.centerY, 1.4f, Color.WHITE, card.bar.width - 30f)
     }
-    for (t in lineTargets) {
-      val down = t === pressed
-      val picked = t.select != null && t.select == selected
-      fill.color = if (down || picked) PRESSED else if (t.select != null) colours.pick else colours.panel
-      c.drawRect(t.rect, fill)
-      c.drawRect(t.rect, outline)
-      val icon = t.select?.let { buttonIcon(it) }
-      if (icon != null) {
-        val k = minOf(t.rect.height(), t.rect.width()) * 0.8f
-        c.drawBitmap(icon, null, RectF(t.rect.centerX() - k / 2f, t.rect.centerY() - k / 2f, t.rect.centerX() + k / 2f, t.rect.centerY() + k / 2f), image)
-      } else {
-        val dim = t.steps?.isEmpty() == true /* a route with no receiver picked */
-        wrapped(c, t.name, t.rect, 1.15f, if (dim) SLATE_TEXT else Color.WHITE)
-      }
-    }
   }
+
+  /**
+   * The last play (NFL-25): the strip, LAST PLAY, the call's card as the line
+   * page had it at the snap (no keys: nothing to press), and its result
+   * beside it: the headline, FIRST DOWN in gold, the next down.
+   */
+  fun drawLastPlay(c: Canvas, l: PlayCall.Line, r: LastPlay.Result) {
+    layoutLine(l)
+    c.drawColor(colours.page)
+    fill.color = colours.title
+    c.drawRect(0f, titleTop, w, titleBottom, fill)
+    fill.color = colours.rule
+    c.drawRect(0f, titleBottom, w, titleBottom + PageLayout.EDGE, fill)
+    drawStrip(c)
+    text(c, "LAST PLAY", w / 2f, (titleTop + titleBottom) / 2f, 1.8f, Color.WHITE, w * 0.6f)
+    val card = lineCard ?: return
+    drawCallCard(c, l, card, live = false)
+    val box = RectF(card.box.right + PageLayout.GAP * 1.5f, card.box.top, w - PageLayout.GAP, card.box.bottom)
+    fill.color = colours.panel
+    c.drawRect(box, fill)
+    c.drawRect(box, outline)
+    val pad = PageLayout.GAP
+    val third = box.height() / 3f
+    /* the result in its parts, a line each, centred (the owner, Dec 1, 2026) */
+    val head = RectF(box.left + pad, box.top + pad, box.right - pad, box.top + third * 1.4f)
+    val lh = labelHeight(1.6f) * 0.95f
+    var y = head.centerY() - lh * (r.lines.size - 1) / 2f
+    for ((i, l) in r.lines.withIndex()) {
+      text(c, l, head.centerX(), y, 1.6f, if (i in r.gold) GOLD else Color.WHITE, head.width())
+      y += lh
+    }
+    /* the kicker under it, in the gold the game's strip names players in */
+    r.player?.let { text(c, it, head.centerX(), y + lh * 0.15f, 1.2f, GOLD, head.width()) }
+    if (r.firstDown) text(c, "FIRST DOWN", box.centerX(), box.top + third * 1.8f, 1.3f, GOLD, box.width() - 2f * pad)
+    r.next?.let { wrapped(c, it, RectF(box.left + pad, box.top + third * 2.1f, box.right - pad, box.bottom - pad), 1.2f, Color.WHITE) }
+  }
+
+  /** The page's number and the count, as the title band shows them: "PAGE 1/12". */
+  fun pageText(s: PlayCall.State): String = "PAGE %d/%d".format(s.page + 1, s.pages)
 
   private fun drawCard(c: Canvas, s: PlayCall.State, t: Target, down: Boolean) {
     val r = t.rect

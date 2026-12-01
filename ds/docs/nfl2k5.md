@@ -20,7 +20,8 @@ version 1 (the USA `default.xbe`); other releases show the test page.
   line call and coverage too), the favorites card (the formation screen's
   last page) and favorite plays (no formation drawn, as the game).
 - **NFL-4** Titles and pages as the game's: FORMATION, PACKAGE, the
-  formation's name over its plays, FAVORITES; PAGE n with a pip a page.
+  formation's name over its plays, FAVORITES; the page and the count,
+  PAGE 1/12 (the owner, Dec 1, 2026).
 - **NFL-5** A play's name bar: maroon for a run, navy for a pass.
 - **NFL-6** Every formation card the same size, with or without arrows.
 - **NFL-13** The page's layout (`PageLayout`, tested in `PageLayoutTest`):
@@ -115,7 +116,10 @@ version 1 (the USA `default.xbe`); other releases show the test page.
   before, whose receiver goes back to his own route (device, Nov 29, 2026:
   the owner's check, the default controls);
   flip the play or its routes; on
-  defense the line's, linebackers' and backs' shifts. **Audible** opens the
+  defense the line's, linebackers' and backs' shifts, a row each, inward
+  before outward in every row (Line Left, Right, Pinch, Spread; LB Left,
+  Right, In, Spread; DB Off, Tight, Inside, Outside: the owner, Dec 1,
+  2026). **Audible** opens the
   three audible plays as cards (each with its own formation, art and key
   player); a card calls its audible (Y, then X, A or B), Back returns.
 - **NFL-17** FLIP (Black) on the play-call pages, at the title band's
@@ -125,6 +129,17 @@ version 1 (the USA `default.xbe`); other releases show the test page.
 - **NFL-19** On defense the play-call pages show the offense's package
   under the title (the game's OFFENSE CHOSE box, which the split takes
   off the top screen): its name and its TE, RB and WR counts, in gold.
+- **NFL-26** The play clock's last five seconds (the owner's idea, Dec 1,
+  2026; `PlayClock`, tested in `PlayClockTest`): on offense, while the
+  play clock counts down in play calling or at the line, each second from
+  :05 to :01 (as the game's play clock shows it) is a heartbeat: a red
+  border round the whole bottom screen (a glow fading smoothly inward, no
+  bands: the owner, Dec 1, 2026) thumps twice and fades, over
+  whatever page is up, and the Duo's motor gives a matching double pulse.
+  Never on defense (delay of game is the offense's), never paused, never
+  when the clock stands still. The border and the pulses are the page's
+  own; nothing is written to the game. DS SETTINGS turns it to the border
+  alone or off (NFL-24).
 
 ## In a game: the score, the pause and the breaks
 
@@ -165,8 +180,45 @@ clock in memory, so it never shows them).
   full, while its break show is still on (device, Nov 29, 2026: END OF 1ST
   QUARTER and HALFTIME came up on the Duo with the game's own shows, the
   halftime page held through the whole show; the pregame's tell, period
-  0, is 2K5Remade's, `unverified`). Replays are not
-  built yet: nothing found tells one apart (#14).
+  0, is 2K5Remade's, `unverified`). A break page comes before the last
+  play (NFL-25).
+- **NFL-25** The last play: in a game, from the whistle until the next
+  play-call or line screen, the page shows the play just run (`LastPlay`,
+  tested in `LastPlayTest`; `PageFlow`, in `PageFlowTest` and the
+  sequence tests): the score strip, LAST PLAY, the player's own call's
+  card as the line page drew it at the snap (its hot route too; on
+  defense the defensive call, never the offense's: the game never shows
+  the other side's call), and its result beside it: a score ("38 YARD
+  TOUCHDOWN DAL": the offense's, its yards from the spot before the snap
+  to the goal line, counted as the scorebug counts the spot; "TOUCHDOWN
+  NO" on a return, whose start the page can't see; "37 YARD FIELD
+  GOAL JAX", the game's own distance: the spot plus 17, the end zone and the
+  hold, PC, Dec 1, 2026: "37 Yard Attempt" from the JAX 20; a kick from the
+  Field Goal formation that scores nothing "37 YARD FIELD GOAL NO GOOD";
+  "SAFETY", "EXTRA POINT GOOD", "NO GOOD" on a try),
+  else the ball changing hands ("NO BALL"; "TURNOVER, NO BALL" when the
+  offense's Turnovers count went up, a fumble lost or an interception, so a
+  punt or downs stays plain; "TURNOVER, TOUCHDOWN NO" for one returned for a
+  score), else the yards from the ball's
+  spot before the snap to after the whistle ("6 YARD GAIN", "2 YARD LOSS",
+  "NO GAIN"; a penalty's yards count in it), FIRST DOWN when the same
+  offense has a new first down, and the next down as the scorebug words
+  it ("3rd & 4, DAL 31"). The result is set in its parts, a line each,
+  centred: the yards, the play, the team or the outcome ("53 YARD" /
+  "FIELD GOAL" / "OAK"; the owner, Dec 1, 2026: not wrapped by width),
+  and on a kick (a field goal or a try's kick, made or missed) the kicker
+  under it in the strip's gold ("Cundiff 3": the player on the field whose
+  roster position is K, at the line). A score's or a turnover's own words
+  (TOUCHDOWN, FIELD GOAL, SAFETY, TURNOVER, EXTRA POINT, 2-POINT
+  CONVERSION) in the strip's gold, as FIRST DOWN (the owner, Dec 1, 2026);
+  a gain, a miss or a punt all white. A touchdown's scorer isn't named
+  yet: who had the ball isn't read (#64).
+  Only after a snap seen from the line page;
+  nothing from the snap to the whistle (the owner, Nov 29, 2026). This is
+  where the game's automatic replays run (device, Nov 30, 2026: a
+  touchdown's replay inside the after-play phases, `td4`; nothing in
+  memory marks a replay itself), so the page needs no replay marker (the
+  owner, Nov 30, 2026: after every down, not only replays).
 
 - **NFL-24** Settings: DS SETTINGS on the pause page opens the page's
   own settings (titled DS SETTINGS, the second screen's, not the game's) (`PageSettings`, tested in `PageSettingsTest`), one row a
@@ -183,7 +235,8 @@ clock in memory, so it never shows them).
   The play cards keep the game's own colours (NFL-5, NFL-11): their name
   bars navy for a pass and maroon for a run, which tell the two apart (the
   defense's calls navy, as the game's); the key player's slate strip; the
-  game's art.
+  game's art. The second: the **play clock warning** (NFL-26): **Both** (the
+  border and the motor) by default, **Flash** (the border alone), or **Off**.
 
 ## Not yet
 
@@ -217,7 +270,7 @@ ds/tools/check-nfl2k5.sh --disc ISO --update o-ipro-p1           # approve a gol
   formation, items, runs, flipped, favorites, audible, players, keyPlayers,
   spots, receivers as `A=10 B=7 ...` places, personnel, cardFormations,
   ballZ, ballX, direction, stadium; at the line also defense, call,
-  audibles, audibleFormations, keyPlayer, hot as `B=Go ...` buttons and
+  audibles, audibleFormations, keyPlayer, kicker, hot as `B=Go ...` buttons and
   routes); an unknown field fails.
   Fractional numbers match within 0.05.
 - **Truth:** every expected value is the game's (read off its picture, or
@@ -289,7 +342,7 @@ self-test. It reads HXSNAP1, HXSNAP2 and the Duo's raw `.bin` dumps.
 |---|---|---|---|
 | `0x10000`, `+0x118`, cert `+8`, cert `+0xAC` | XBE header | "XBEH"; the certificate's address; title id 53450030; version 1 | every fixture; device (the page's RAM check) |
 | `0xA8BE00` | u32 | the pause count: above 0 while Start's menu is up (the play-call screen stays "shown" under it) | device (Nov 27: the page left at Start, came back on resume); no paused fixture yet |
-| `0xB65C20` | u32 | the phase: 1 play calling, 2 at the line before the snap (3 to 5 the snap, the play, the whistle: `unverified`) | 1 in every play-call fixture, 2 in `line-*`, `hot-*` |
+| `0xB65C20` | u32 | the play's phase: 1 play calling (0 too at times), 2 at the line before the snap, 3 the snap, 4 the play, 5 after the whistle (the celebration), 6 the after-play scenes and the game's replays | 1 in every play-call fixture, 2 in `line-*`, `hot-*`; 3 to 6 **device** (Nov 30, 2026: tapes `td2`, a stopped down, 5 for about 3 s then 6 for 5 s; `td4`, a touchdown, 5 for 13 s, 6 from the game's wipe through its replay, 14 s, lined up with screenshots) |
 | `0xB70B2C` | u32 | 1 while this team's play-call screen is up | every play-call fixture (team 0 offense, team 1 defense) |
 | `0xB70090` | u32 | the screen's depth: 0 the first (formations, or a game's packages), 1 plays (the defense's line call), 2 the defense's coverage | `o-form-ipro` 0, `o-ipro-p1` 1, `d-43-line` 1, `d-43-cover` 2 |
 | `0xB700A8` | u32 | items shown: 1 a formation, 3 plays or packages | every play-call fixture |
@@ -355,16 +408,17 @@ First named by 2K5Remade's notes (documentation only), except the stats.
 
 | Address / struct | Type | Meaning | Verified |
 |---|---|---|---|
-| `0xA9288C` | u32 | the mode: 3 in a game, 5 in Practice (0 the front end, 1 loading: 2K5Remade's notes, `unverified`); Franchise and Season `unverified` | 3 in every game capture, 5 in all 37 Practice fixtures |
+| `0xA9288C` | u32 | the mode: 3 in a game, 5 in Practice and in Situation (0 the front end, 1 loading: 2K5Remade's notes, `unverified`); Franchise and Season `unverified`; kept at the main menu | 3 in every game capture, 5 in all 37 Practice fixtures; Situation 5 on the Duo and the PC (Nov 30, 2026) |
 | `0xA8BE00` | u32 | the pause count (above): 1 under Start's menu and under Gamecast, Replay and Options | `game-*`; 0 in every Practice fixture |
+| `0xE60294` | ptr | the play clock: f32 seconds left at `+0x10`; the game shows whole seconds plus one (21.21 shows :22, 3.00 shows :04, 0.08 shows :01), 0.0 at the delay-of-game flag | PC (Dec 1, 2026: six paused captures in Situation against the scorebug, `dumps/i56/pc/p2`); first named by 2K5Remade's notes; device `unverified` |
 | `0xE6028C` | ptr | the period's clock: f32 seconds left at `+0x10` (the scorebug rounds up: 168.47 shows 2:49) | `game-paused-oak19` 2:49, `game-gamecast-ne36` 4:37 |
 | `0xE602C4`, `0xE602B0` | u32, f32 | the period (0 the pregame show per 2K5Remade: `unverified`), its length in seconds | 1 and 300 (5-minute quarters) |
-| `0xE602B4` | u32 | the phase: 4 a scrimmage down (0 pregame, 1 safety kick, 2 kickoff, 3 try: 2K5Remade's, `unverified`) | 4 in every capture |
+| `0xE602B4` | u32 | the phase: 4 a scrimmage down, 3 the try (0 pregame, 1 safety kick, 2 kickoff: 2K5Remade's, `unverified`) | 4 in every capture; 3 after a touchdown, already at its whistle (device, `td4`) |
 | `0xE5FC60`, `0xE5FC20` | team objects | away, home: `+8` a pointer to u32 points, u32 timeouts left, u32 challenges; `+0x18` the team's stats (below); `+0x1C` its roster list | NE 3 and OAK 0, 3 timeouts each, OAK's roster under `0xE5FC20` |
 | `0xE60280` | ptr | the team object with the ball | OAK in `game-paused-oak19`, NE in `game-gamecast-ne36` |
 | `0xE602EC` | ptr | the down: `+4` u32 down, `+0x10` vec4 the ball (x, y, z: f32 cm), `+0x20` the line to gain's; the spot rounds up (18.29 yards from the goal shows OAK 19, 0.52 shows OAK 1, 27.77 to go shows 28) | the three captures against their scorebugs |
 | `0xB30810`, `0xB307D0` | UTF-16 | away's, home's playbook file ("NE-pb.iff"): the team code before `-` | `game-*`; Practice holds its teams' too |
-| stats, at team `+0x18` | 0x27C bytes (`0xBF0B5C` away, `0xBF08E0` home here) | `+0x110` i16 rushing yards, `+0x128` i16 passing yards (`+0x12A` the longest pass), `+0x214` u32 first downs, `+0x218`, `+0x21C` u32 third downs tried, made, `+0x240` u32 penalties, `+0x244` f32 their yards, `+0x26C`, `+0x270` pass and run plays, `+0x274` u32 seconds of possession before this drive; Total Yards is passing plus rushing | NE 4, 69, 3, 1 of 2, 1 for 10 and OAK's 6 for 18 (slot 8); NE 1, 15, 0, 1 of 1 (slot 7); turnovers not found (none in any capture) |
+| stats, at team `+0x18` | 0x27C bytes (`0xBF0B5C` away, `0xBF08E0` home here) | `+0xF2` u8 turnovers (the team's giveaways), `+0xF3` u8 its takeaways, `+0x208`, `+0x20C` f32 the passing and rushing yards it allowed (the opponent's Rushing Yards is its `+0x20C`), `+0x128` i16 passing yards (`+0x12A` the longest pass), `+0x214` u32 first downs, `+0x218`, `+0x21C` u32 third downs tried, made, `+0x240` u32 penalties, `+0x244` f32 their yards, `+0x26C`, `+0x270` pass and run plays, `+0x274` u32 seconds of possession before this drive; Total Yards is passing plus rushing | NE 4, 69, 3, 1 of 2, 1 for 10 and OAK's 6 for 18 (slot 8); NE 1, 15, 0, 1 of 1 (slot 7); device, Nov 30, 2026 (NO at DAL, `stats1`, against Gamecast): turnovers NO 2, DAL 4, rushing NO 29 and DAL 40 from the allowed floats (the i16 at `+0x110` held 1 and -1 there) |
 | `0xAC7444` | u32 | 2K5Remade's pause flag: 0 under Start's menu, Gamecast and Replay alike: not ours | `game-*` |
 
 ### The frame and the panel (`ds_frame.c`, `pbdraw.c`, `Split`)
@@ -461,6 +515,14 @@ Tried and dropped, or traps already hit: read before trying them again.
   page's own defense art at the line then also showed only the line
   call's rushes: the coverage's play record didn't read (`unverified`
   why: next to look at).
+- **Keeping the game's art at a screen's first frame.** Memory names a
+  new screen's cards a frame or two before the game draws them, so the
+  coverage screen's names were given the line call's cards (device, Dec 1,
+  2026: 4-3's 2 Hard and Weak Blast 1 showed Fan's and Razor Left's
+  rushes at the line, no zones, no blitz; right the next time). The art
+  is cut from the second frame after a screen comes up and again each
+  frame to the tenth, the last kept (`PanelPageTest`). Likely #6's cause
+  too (it was put down to a save state).
 - **The turf texture as it is.** The game lights its turf (under the
   Coliseum's lights a dark olive; Texas Stadium's near the texture), so
   the page's own field from the raw texture looked far too bright (device,
@@ -487,6 +549,22 @@ Tried and dropped, or traps already hit: read before trying them again.
   Gamecast; B backs out of Gamecast and resumes from the menu but does
   nothing in a replay (device, Nov 29, 2026): RESUME presses both in turn
   while the pause count stays up.
+- **A replay marker.** The menu replay's differences from the pause
+  (`0xA9BEE0`, `0xA9BEF0`, `0xBB6DB0` at 1) stay 0 through the game's
+  automatic replay, and a diff of a replay lined up with screenshots
+  against the other after-play moments gives only values that switch in
+  plays and play calling too (device, Nov 30, 2026, #56). The last play
+  (NFL-25) shows through the after-play phases instead, which hold the
+  replays.
+- **Situation mode as a game.** It reads mode 5, as Practice, and no flag
+  told the two apart (PC: Situation against all 37 Practice fixtures,
+  bytes and words over the XBE's data; `0xA6A9C4..F8` differ only between
+  the PC and the Duo). The owner: Situation stays as Practice, with no
+  match pages (Nov 30, 2026).
+- **Rushing yards at `+0x110`.** The i16 matched the NE-OAK captures (3,
+  0) but held 1 and -1 where Gamecast showed NO 29 and DAL 40 (device,
+  Nov 30, 2026); the yards are the opponent's rushing allowed (f32
+  `+0x20C`), which match both games.
 - **Time of possession from the stats.** `+0x274` holds the seconds before
   the drive under way; the game's page adds the running drive (OAK's 4
   showed 0:00:07), so the page leaves it out.
