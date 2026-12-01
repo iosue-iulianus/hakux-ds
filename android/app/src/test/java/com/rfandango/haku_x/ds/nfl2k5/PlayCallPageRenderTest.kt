@@ -10,6 +10,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 /** The page drawn on the host: it draws, at the Duo's size, its renders kept in build/ds-render to look at. */
@@ -176,5 +177,17 @@ class PlayCallPageRenderTest {
       if (Color.red(p) > 180 && Color.green(p) > 150 && Color.blue(p) < 140) none++
     }
     assertEquals(0, none)
+  }
+
+  @Test
+  fun thePageAndHowMany() {
+    /* the owner, Dec 1, 2026: PAGE 1/12, not PAGE 1 */
+    val page = PlayCallPage(RuntimeEnvironment.getApplication())
+    val s = PlayCall.State(
+      team = 0, screen = PlayCall.Screen.FORMATIONS, page = 0, pages = 12, depth = 0, sub = 0, subs = 3,
+      formation = null, items = listOf("I Pro"), spots = null,
+    )
+    assertEquals("PAGE 1/12", page.pageText(s))
+    assertEquals("PAGE 12/12", page.pageText(s.copy(page = 11)))
   }
 }

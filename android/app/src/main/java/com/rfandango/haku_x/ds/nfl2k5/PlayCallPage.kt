@@ -367,8 +367,8 @@ class PlayCallPage(context: Context) {
       val line = "vs %s   %d TE  %d RB  %d WR".format(name.uppercase(), n[0], n[1], n[2])
       text(c, line, w / 2f, titleTop + band * 0.78f, 1.1f, GOLD, w * 0.55f)
     }
-    /* the page, as the game shows it: PAGE n and a pip a page */
-    val pageText = "PAGE %d".format(s.page + 1)
+    /* the page and how many: PAGE 1/12 (the owner, Dec 1, 2026) */
+    val pageText = pageText(s)
     if (!s.audible) text(c, pageText, 40f + width(pageText, 1.1f) / 2f, titleY, 1.1f, Color.WHITE, w * 0.2f)
     /* no pips beside it: with many pages they ran into the title (the owner) */
 
@@ -677,6 +677,9 @@ class PlayCallPage(context: Context) {
     if (r.firstDown) text(c, "FIRST DOWN", box.centerX(), box.top + third * 1.8f, 1.3f, GOLD, box.width() - 2f * pad)
     r.next?.let { wrapped(c, it, RectF(box.left + pad, box.top + third * 2.1f, box.right - pad, box.bottom - pad), 1.2f, Color.WHITE) }
   }
+
+  /** The page's number and the count, as the title band shows them: "PAGE 1/12". */
+  fun pageText(s: PlayCall.State): String = "PAGE %d/%d".format(s.page + 1, s.pages)
 
   private fun drawCard(c: Canvas, s: PlayCall.State, t: Target, down: Boolean) {
     val r = t.rect

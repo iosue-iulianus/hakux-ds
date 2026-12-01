@@ -20,7 +20,8 @@ version 1 (the USA `default.xbe`); other releases show the test page.
   line call and coverage too), the favorites card (the formation screen's
   last page) and favorite plays (no formation drawn, as the game).
 - **NFL-4** Titles and pages as the game's: FORMATION, PACKAGE, the
-  formation's name over its plays, FAVORITES; PAGE n with a pip a page.
+  formation's name over its plays, FAVORITES; the page and the count,
+  PAGE 1/12 (the owner, Dec 1, 2026).
 - **NFL-5** A play's name bar: maroon for a run, navy for a pass.
 - **NFL-6** Every formation card the same size, with or without arrows.
 - **NFL-13** The page's layout (`PageLayout`, tested in `PageLayoutTest`):
