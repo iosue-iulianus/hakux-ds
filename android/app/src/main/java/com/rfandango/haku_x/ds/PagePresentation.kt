@@ -525,6 +525,7 @@ private class PageView(
   fun showPanel(b: Bitmap?, cards: List<Split.Rect> = emptyList(), marks: List<Split.Mark> = emptyList()) {
     if (b == null && playPage.panel == null) return
     playPage.panel = b
+    if (b != null) playPage.panelFrame++
     playPage.cells = if (b == null) emptyList() else cards
     playPage.marks = if (b == null) emptyList() else marks
     invalidate()

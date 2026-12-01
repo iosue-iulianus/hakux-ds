@@ -50,6 +50,9 @@ class PlayCallPage(context: Context) {
   }
 
   private companion object {
+    /** Frames after a screen comes up before its cards' art is kept, and the last frame it is cut again (about a third of a second). */
+    const val SETTLE = 2L
+    const val KEEP_FRAMES = 10L
     /** ms a sent hot route waits for the game to hold it (NFL-16) */
     const val CONFIRM = 1500L
 
@@ -147,15 +150,36 @@ class PlayCallPage(context: Context) {
   private val arts = object : LinkedHashMap<String, Art>(16, 0.75f, true) {
     override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Art>?) = size > ARTS
   }
+  /** The game's panel frames shown so far (PagePresentation counts each new one): when a screen's art has settled. */
+  var panelFrame = 0L
+  /* the screen whose art is being kept, the frame it came up at, the frame last cut */
   private var keptFor: Pair<PlayCall.State, List<Split.Rect>>? = null
+  private var keptSince = 0L
+  private var keptAt = -1L
 
   private fun artKey(formation: String?, play: String?, defense: Boolean) = "${if (defense) "D" else "O"}|$formation|$play"
 
-  /** The game's art of each card on show, kept (once a screen: its cards cut out of the panel). */
+  /**
+   * The game's art of each card on show, kept: cut out of the panel from the
+   * [SETTLE]th frame after the screen came up and again on each new frame up
+   * to [KEEP_FRAMES], the last one kept. The game's memory names the new
+   * screen's cards a frame or two before it draws them: a cut at once kept
+   * the line call's cards under the coverage's names (device, Dec 1, 2026:
+   * 4-3's 2 Hard and Weak Blast 1 showed Fan's and Razor Left's rushes at
+   * the line, with the right art the next time).
+   */
   private fun keepArts(s: PlayCall.State) {
     val game = panel ?: return
-    if (!cellsShown || keptFor == s to cells) return
-    keptFor = s to cells
+    if (!cellsShown) return
+    val screen = s to cells
+    if (keptFor != screen) {
+      keptFor = screen
+      keptSince = panelFrame
+      keptAt = -1L
+    }
+    val age = panelFrame - keptSince
+    if (age < SETTLE || age > KEEP_FRAMES || keptAt == panelFrame) return
+    keptAt = panelFrame
     val defense = s.spots?.all { it.y >= 0 } ?: (s.team == 1)
     for ((i, cell) in cells.withIndex()) {
       val name = s.items.getOrNull(i) ?: continue

@@ -354,6 +354,18 @@
       }
     },
     {
+      "id": "game-line-43-2hard",
+      "snap": "game-line-43-2hard.snap",
+      "gameShot": "game-line-43-2hard-game.png",
+      "rules": ["NFL-14", "NFL-16"],
+      "note": "Duo (Dec 1, 2026), the owner's Quick Game, OAK on defense at the line: 4-3, the line call Fan and the coverage 2 Hard (the calls in effect). The page drew its own art with Fan's rushes and none of 2 Hard's zones (its record holds seven, op 0x0D on places 4 to 10).",
+      "expect": {
+        "read": null,
+        "line0": { "defense": true, "formation": "4-3", "call": "2 Hard" }
+      },
+      "golden": { "render": "line0" }
+    },
+    {
       "id": "game-pat-line-dal",
       "snap": "game-pat-line-dal.snap",
       "gameShot": "game-pat-line-dal-game.png",

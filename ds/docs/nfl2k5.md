@@ -515,6 +515,14 @@ Tried and dropped, or traps already hit: read before trying them again.
   page's own defense art at the line then also showed only the line
   call's rushes: the coverage's play record didn't read (`unverified`
   why: next to look at).
+- **Keeping the game's art at a screen's first frame.** Memory names a
+  new screen's cards a frame or two before the game draws them, so the
+  coverage screen's names were given the line call's cards (device, Dec 1,
+  2026: 4-3's 2 Hard and Weak Blast 1 showed Fan's and Razor Left's
+  rushes at the line, no zones, no blitz; right the next time). The art
+  is cut from the second frame after a screen comes up and again each
+  frame to the tenth, the last kept (`PanelPageTest`). Likely #6's cause
+  too (it was put down to a save state).
 - **The turf texture as it is.** The game lights its turf (under the
   Coliseum's lights a dark olive; Texas Stadium's near the texture), so
   the page's own field from the raw texture looked far too bright (device,
