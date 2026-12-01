@@ -8,7 +8,12 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
+import android.os.Build
 import android.os.Bundle
+import android.os.VibrationAttributes
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -18,6 +23,7 @@ import android.view.View
 import android.view.WindowManager
 import com.rfandango.haku_x.NativeCoreActivity
 import com.rfandango.haku_x.ds.nfl2k5.GameArt
+import com.rfandango.haku_x.ds.nfl2k5.ClockBorder
 import com.rfandango.haku_x.ds.nfl2k5.Colours
 import com.rfandango.haku_x.ds.nfl2k5.Lighting
 import com.rfandango.haku_x.ds.nfl2k5.Match
@@ -27,6 +33,7 @@ import com.rfandango.haku_x.ds.nfl2k5.PageFlow
 import com.rfandango.haku_x.ds.nfl2k5.PageSettings
 import com.rfandango.haku_x.ds.nfl2k5.PlayCall
 import com.rfandango.haku_x.ds.nfl2k5.PlayCallPage
+import com.rfandango.haku_x.ds.nfl2k5.PlayClock
 import com.rfandango.haku_x.ds.nfl2k5.PreSnap
 import com.rfandango.haku_x.ds.nfl2k5.Resume
 import com.rfandango.haku_x.ds.nfl2k5.Split
@@ -241,6 +248,7 @@ class PagePresentation(context: Context, display: Display) : Presentation(contex
         view.match = seen.match
         if (seen.phase != view.phase) DsLog.i("play phase: ${seen.phase}")
         view.phase = seen.phase
+        view.playClock(PlayCall.playClock(m))
         val press = resume.step(seen.paused, SystemClock.uptimeMillis())
         if (press != 0) DsLog.i("resume: press ${if (press == Pad.B) "B" else "Start"}: ${if (Pad.press(press)) "queued" else "queue full"}")
         /* the game's lettering and sprites, then each game's end zones, arrive from the disc: redraw with them */
@@ -580,7 +588,57 @@ private class PageView(
   /* a held page goes once its hold has run out (PageFlow: the play call to the line, the line to the snap: a few frames apart) */
   private val unhold = Runnable { invalidate() }
 
+  /* NFL-26: the play clock's last five seconds as heartbeats; the current beat's start (uptime ms), -1 none */
+  private val clockWatch = PlayClock.Watch()
+  private var beatAt = -1L
+
+  /** A play clock read (the watch loop, ten a second): a new beat starts the border and the motor, as the settings say. */
+  fun playClock(clock: Float?) {
+    val offense = !flow.lastDefense && (phase ?: 1) in 0..2
+    val beat = clockWatch.update(clock, offense, paused) ?: return
+    val w = settings.clockWarning
+    if (w == PageSettings.ClockWarning.OFF) return
+    DsLog.i("play clock :%02d (%s)".format(beat, w.label))
+    if (w.border) {
+      beatAt = SystemClock.uptimeMillis()
+      invalidate()
+    }
+    if (w.vibrate) heartbeat()
+  }
+
+  /** The Duo's own motor, a double pulse (the way hakuX gives it the game's rumble: media usage). */
+  private fun heartbeat() {
+    try {
+      val vib = if (Build.VERSION.SDK_INT >= 31) context.getSystemService(VibratorManager::class.java)?.defaultVibrator
+        else @Suppress("DEPRECATION") context.getSystemService(Vibrator::class.java)
+      if (vib == null || !vib.hasVibrator()) return
+      val e = if (vib.hasAmplitudeControl()) VibrationEffect.createWaveform(PlayClock.VIBRATION_MS, PlayClock.VIBRATION_AMPLITUDE, -1)
+        else VibrationEffect.createWaveform(PlayClock.VIBRATION_MS, -1)
+      if (Build.VERSION.SDK_INT >= 33) vib.vibrate(e, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_MEDIA))
+      else @Suppress("DEPRECATION") vib.vibrate(e)
+    } catch (e: Exception) {
+      DsLog.i("play clock: no vibration (${e.message})")
+    }
+  }
+
+  /** The beat's red border round the whole screen, over the page, redrawn each frame while it lasts. */
+  private fun drawBeat(canvas: Canvas) {
+    if (beatAt < 0) return
+    val a = PlayClock.pulse(SystemClock.uptimeMillis() - beatAt)
+    if (a <= 0f) {
+      beatAt = -1L
+      return
+    }
+    ClockBorder.draw(canvas, width.toFloat(), height.toFloat(), a)
+    postInvalidateOnAnimation()
+  }
+
   override fun onDraw(canvas: Canvas) {
+    drawPage(canvas)
+    drawBeat(canvas)
+  }
+
+  private fun drawPage(canvas: Canvas) {
     val show = flow.show(playCall, line, nfl2k5, SystemClock.uptimeMillis(), match, paused, phase)
     drawn = show
     if (flow.holdBegan) {

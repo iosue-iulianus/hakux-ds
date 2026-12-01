@@ -125,6 +125,16 @@ version 1 (the USA `default.xbe`); other releases show the test page.
 - **NFL-19** On defense the play-call pages show the offense's package
   under the title (the game's OFFENSE CHOSE box, which the split takes
   off the top screen): its name and its TE, RB and WR counts, in gold.
+- **NFL-26** The play clock's last five seconds (the owner's idea, Dec 1,
+  2026; `PlayClock`, tested in `PlayClockTest`): on offense, while the
+  play clock counts down in play calling or at the line, each second from
+  :05 to :01 (as the game's play clock shows it) is a heartbeat: a red
+  border round the whole bottom screen thumps twice and fades, over
+  whatever page is up, and the Duo's motor gives a matching double pulse.
+  Never on defense (delay of game is the offense's), never paused, never
+  when the clock stands still. The border and the pulses are the page's
+  own; nothing is written to the game. DS SETTINGS turns it to the border
+  alone or off (NFL-24).
 
 ## In a game: the score, the pause and the breaks
 
@@ -217,7 +227,8 @@ clock in memory, so it never shows them).
   The play cards keep the game's own colours (NFL-5, NFL-11): their name
   bars navy for a pass and maroon for a run, which tell the two apart (the
   defense's calls navy, as the game's); the key player's slate strip; the
-  game's art.
+  game's art. The second: the **play clock warning** (NFL-26): **Both** (the
+  border and the motor) by default, **Flash** (the border alone), or **Off**.
 
 ## Not yet
 
@@ -391,6 +402,7 @@ First named by 2K5Remade's notes (documentation only), except the stats.
 |---|---|---|---|
 | `0xA9288C` | u32 | the mode: 3 in a game, 5 in Practice and in Situation (0 the front end, 1 loading: 2K5Remade's notes, `unverified`); Franchise and Season `unverified`; kept at the main menu | 3 in every game capture, 5 in all 37 Practice fixtures; Situation 5 on the Duo and the PC (Nov 30, 2026) |
 | `0xA8BE00` | u32 | the pause count (above): 1 under Start's menu and under Gamecast, Replay and Options | `game-*`; 0 in every Practice fixture |
+| `0xE60294` | ptr | the play clock: f32 seconds left at `+0x10`; the game shows whole seconds plus one (21.21 shows :22, 3.00 shows :04, 0.08 shows :01), 0.0 at the delay-of-game flag | PC (Dec 1, 2026: six paused captures in Situation against the scorebug, `dumps/i56/pc/p2`); first named by 2K5Remade's notes; device `unverified` |
 | `0xE6028C` | ptr | the period's clock: f32 seconds left at `+0x10` (the scorebug rounds up: 168.47 shows 2:49) | `game-paused-oak19` 2:49, `game-gamecast-ne36` 4:37 |
 | `0xE602C4`, `0xE602B0` | u32, f32 | the period (0 the pregame show per 2K5Remade: `unverified`), its length in seconds | 1 and 300 (5-minute quarters) |
 | `0xE602B4` | u32 | the phase: 4 a scrimmage down, 3 the try (0 pregame, 1 safety kick, 2 kickoff: 2K5Remade's, `unverified`) | 4 in every capture; 3 after a touchdown, already at its whistle (device, `td4`) |

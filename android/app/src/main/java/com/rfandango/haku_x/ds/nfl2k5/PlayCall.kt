@@ -160,6 +160,19 @@ object PlayCall {
    */
   fun paused(m: GameMemory): Boolean = m.phys(PAUSED) >= 0 && m.u32(PAUSED) != 0
 
+  /* the play clock: a pointer to it, f32 seconds left at +0x10 (PC, Dec 1, 2026; 2K5Remade's notes) */
+  private const val PLAY_CLOCK = 0xE60294
+
+  /** The play clock's seconds left (NFL-26), or null. */
+  fun playClock(m: GameMemory): Float? = try {
+    if (m.phys(PLAY_CLOCK) < 0) null else {
+      val at = m.u32(PLAY_CLOCK)
+      if (at == 0 || m.phys(at + 0x10) < 0) null else m.f32(at + 0x10).takeIf { it >= 0f && it < 100f }
+    }
+  } catch (e: IllegalArgumentException) {
+    null
+  }
+
   /** The play's phase (1 play calling, 2 at the line, 3 the snap, 4 the play, 5 the whistle, 6 the after-play scenes), or null. */
   fun phase(m: GameMemory): Int? = try {
     if (m.phys(PHASE) < 0) null else m.u32(PHASE)

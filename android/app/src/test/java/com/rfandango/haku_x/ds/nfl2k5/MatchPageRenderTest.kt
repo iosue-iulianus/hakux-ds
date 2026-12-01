@@ -113,6 +113,24 @@ class MatchPageRenderTest {
   }
 
   @Test
+  fun thePlayClocksHeartbeat() {
+    /* NFL-26: the border at the lub's peak over the line page, and the dip between the thumps */
+    PageRender.gameArt()
+    val page = PlayCallPage(RuntimeEnvironment.getApplication())
+    page.size(PageRender.W, PageRender.H)
+    page.match = match
+    val line = PlayCall.Line(team = 0, defense = false, formation = "I Pro", call = "Strong Iso", play = null, spots = iPro, audibles = emptyList(), players = null, flipped = false)
+    val b = Bitmap.createBitmap(PageRender.W, PageRender.H, Bitmap.Config.ARGB_8888)
+    page.drawLine(Canvas(b), line)
+    ClockBorder.draw(Canvas(b), PageRender.W.toFloat(), PageRender.H.toFloat(), PlayClock.pulse(40))
+    PageRender.save(b, PageRender.out().resolve("play-clock-beat.png"))
+    /* red at the edge, the page untouched in the middle */
+    val edge = b.getPixel(4, PageRender.H / 2)
+    assertEquals(0xE0, Color.red(edge))
+    assertEquals(0x10, Color.green(edge))
+  }
+
+  @Test
   fun theLastPlay() {
     /* NFL-25: the strip, LAST PLAY, the call's card, its result beside it */
     PageRender.gameArt()

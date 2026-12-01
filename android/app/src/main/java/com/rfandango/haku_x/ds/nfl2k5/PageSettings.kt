@@ -13,11 +13,17 @@ class PageSettings {
   /** The colour scheme of the page's own pages: the pause page, the breaks, the settings and the strip. */
   enum class Scheme(val label: String) { BLACK("Black"), NAVY("Navy") }
 
+  /** The play clock's last five seconds (NFL-26): the border and the motor, the border alone, or nothing. */
+  enum class ClockWarning(val label: String, val border: Boolean, val vibrate: Boolean) {
+    FLASH_VIBRATE("Both", true, true), FLASH("Flash", true, false), OFF("Off", false, false)
+  }
+
   companion object {
     val SCHEME = Setting("scheme", "Colour scheme", Scheme.entries.map { it.label })
+    val CLOCK_WARNING = Setting("clock_warning", "Play clock warning", ClockWarning.entries.map { it.label })
 
     /** Every setting, in the order the page lists them. */
-    val all = listOf(SCHEME)
+    val all = listOf(SCHEME, CLOCK_WARNING)
   }
 
   private val chosen = HashMap<String, Int>()
@@ -34,6 +40,7 @@ class PageSettings {
   }
 
   val scheme: Scheme get() = Scheme.entries[choice(SCHEME)]
+  val clockWarning: ClockWarning get() = ClockWarning.entries[choice(CLOCK_WARNING)]
 
   /** Each setting's saved choice (by its name, so a new choice's place in the list never changes an old one); unknown values keep the default. */
   fun load(get: (String) -> String?) {
