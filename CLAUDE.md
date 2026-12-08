@@ -231,9 +231,11 @@ check from Settings. Remove the file after.
   the project's own images go in the allowlist in the pull request adding
   them.
 - **Pull requests:** work on an issue goes on its own branch
-  (`issue-<N>-<a few words>`) and reaches `ds` by a pull request, filled
-  in from `.github/pull_request_template.md`: `Fixes #N` in the pull
-  request, never in a commit message (it would close the issue the moment
+  (`<a few words>-issue-<N>`, topic first, e.g. `press-queue-issue-18`;
+  branches made before Dec 8, 2026 keep `issue-<N>-<a few words>`) and
+  reaches `ds` by a pull request, filled in from
+  `.github/pull_request_template.md`: `Fixes #N` in the pull request,
+  never in a commit message (it would close the issue the moment
   the commit reaches `ds`), how it was tested on the host and on the Duo.
   Merged with a merge commit, not a squash: branches may build on each
   other's commits. `ds` is protected: pull requests only, the checks `apk`
