@@ -289,7 +289,7 @@ class NativeCoreActivity : SDLActivity(), InputManager.InputDeviceListener {
     /* The game's mods (their files and XBE patches) and cheats (mods/):
      * the manifest the core reads as the disc opens. */
     modsArg()?.let { args += it }
-    if (discUri != null) args += GameTweaks.args(this, gameKey()) /* hakuX DS (ds/) */
+    if (discUri != null) args += GameTweaks.args(this, gameKey()) /* RetroDX (ds/) */
     /* The players with a controller plugged in at boot: player 1 and those a
      * connected controller plays as (later ones: syncPads). */
     plugged = Controllers.load(this).padMask(Controllers.connected())
@@ -316,7 +316,7 @@ class NativeCoreActivity : SDLActivity(), InputManager.InputDeviceListener {
       else -> "started"
     })
     super.onCreate(savedInstanceState)
-    DualScreen.attach(this) /* hakuX DS: the second screen (ds/) */
+    DualScreen.attach(this) /* RetroDX: the second screen (ds/) */
     if (AppPrefs(this).networkMode == AppPrefs.NET_LAN) {
       multicastLock = Network.multicastLock(this)
     }

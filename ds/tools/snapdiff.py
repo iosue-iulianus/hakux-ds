@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""hakuX DS: reverse-engineering tools for Xbox guest memory snapshots.
+"""RetroDX: reverse-engineering tools for Xbox guest memory snapshots.
 
   snapdiff.py diff --on A.snap [B.snap ...] --off C.snap [D.snap ...]
         addresses whose value is the same in every --on snapshot and differs

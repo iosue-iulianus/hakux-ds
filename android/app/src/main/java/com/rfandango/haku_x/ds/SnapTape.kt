@@ -85,7 +85,7 @@ class SnapTape(private val context: Context) {
     try { /* a failure here must never take the game's process down */
       val dir = File(context.getExternalFilesDir(null), "ramdumps/${req.name}").apply { mkdirs() }
       val ram = ByteArray(m.size)
-      val index = StringBuilder("# hakuX DS snapshot tape ${req.name}: ${req.count} snapshots, ${req.every} frames apart at least\n")
+      val index = StringBuilder("# RetroDX snapshot tape ${req.name}: ${req.count} snapshots, ${req.every} frames apart at least\n")
       var next = frame()
       for (i in 0 until req.count) {
         val waitFrom = SystemClock.uptimeMillis()

@@ -4,7 +4,7 @@ import android.content.Context
 import com.rfandango.haku_x.data.ModChoices
 
 /**
- * hakuX DS: the core's extra launch arguments a game needs with one of its
+ * RetroDX: the core's extra launch arguments a game needs with one of its
  * mods on (mods/), by game key (title ID and certificate version).
  *
  * NFL 2K5 with its widescreen mod: the game draws its picture 640x448 in a

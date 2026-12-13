@@ -659,7 +659,7 @@ private class PageView(
     }
     canvas.drawColor(Color.rgb(0x10, 0x10, 0x14))
     val cx = width / 2f
-    canvas.drawText("hakuX DS", cx, height * 0.25f, title)
+    canvas.drawText("RetroDX", cx, height * 0.25f, title)
     canvas.drawText(statsLine, cx, height * 0.25f + 70f, small)
     canvas.drawText(memoryLine, cx, height * 0.25f + 120f, small)
     canvas.drawText(touchLine, cx, height * 0.25f + 170f, small)

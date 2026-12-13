@@ -23,7 +23,7 @@ import java.util.Locale
  * chunks: a 0x20-byte header (tag, stored size, system bytes, video bytes,
  * [COMPRESSED] when compressed) and the stored body, the game's LZ (see
  * [unlz]). The formats were learnt from 2K Football Mod Tools' notes and
- * decoders (MIT), read as documentation; this code is hakuX DS's own
+ * decoders (MIT), read as documentation; this code is RetroDX's own
  * (`tools/vcpack.py` in the project is the same in Python).
  */
 class GameData private constructor(private val ch: FileChannel, private val partition: Long) {

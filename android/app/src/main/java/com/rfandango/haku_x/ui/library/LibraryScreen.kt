@@ -530,7 +530,7 @@ private fun TitleIcon(game: Game, icon: ImageBitmap?, shape: Shape, background: 
 
 /**
  * No title bar: the dashboard button, the search field and the settings button share the top row.
- * hakuX DS: a newer release shows as a green "Update available" pill beside the search field, which
+ * RetroDX: a newer release shows as a green "Update available" pill beside the search field, which
  * gives up the width (hakuX had a small icon there, easy to miss). On a narrow screen (a phone held
  * upright) the pill is a green circle with its icon only, so the search field keeps room.
  */
@@ -568,14 +568,14 @@ internal fun LibraryTopRow(
   }
 }
 
-/** hakuX DS: from this width of the top row up the pill says "Update available"; below, its icon only. */
+/** RetroDX: from this width of the top row up the pill says "Update available"; below, its icon only. */
 internal val UPDATE_PILL_FULL_WIDTH = 600.dp
 
-/** hakuX DS: the pill's green, the same in light and dark themes, with white on it. */
+/** RetroDX: the pill's green, the same in light and dark themes, with white on it. */
 internal val UpdatePillGreen = Color(0xFF2E7D32)
 
 /**
- * hakuX DS: "Update available", a green pill as tall as the search field (compact: a green circle,
+ * RetroDX: "Update available", a green pill as tall as the search field (compact: a green circle,
  * its icon only, the words left to its description); a tap opens the release.
  */
 @Composable
@@ -670,7 +670,7 @@ private fun SearchDecoration(
     visualTransformation = VisualTransformation.None,
     interactionSource = interaction,
     placeholder = {
-      // one line, cut short when the update pill narrows the field (hakuX DS)
+      // one line, cut short when the update pill narrows the field (RetroDX)
       Text(
         stringResource(R.string.library_search_hint),
         style = MaterialTheme.typography.bodyMedium,

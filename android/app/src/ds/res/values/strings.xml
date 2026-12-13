@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- RetroDX (#77): upstream's strings that name the app, with RetroDX's
+     name, over upstream's strings.xml (src/main), which stays as upstream
+     has it. Build-type source sets (debug, release) read this folder, and
+     their resources replace main's of the same name. A new upstream string
+     naming hakuX goes here too. migrate_*: hakuX's own history (the move
+     from its xemu-based core), not RetroDX's. -->
+<resources>
+  <string name="setup_title">Welcome to RetroDX</string>
+  <string name="setup_subtitle">Point RetroDX at your games. No BIOS or hard disk image needed.</string>
+  <string name="setup_disc_body">Pick your games folder using SAF. RetroDX will scan it for playable images.</string>
+  <string name="insignia_intro_needs_list">• The Xbox dashboard 5960, as a zip of its files (xboxdash.xbe and its folders): your own, RetroDX has none.\n• An Insignia account, or an invite code to make one, from insignia.live.\n• An Internet connection.</string>
+  <string name="insignia_intro_note">Insignia isn\'t part of RetroDX: its service follows its own terms (insignia.live/terms).</string>
+  <string name="insignia_register">Insignia knows each console by its serial number (RetroDX gave this one its own). Insignia\'s Setup Assistant registers it, once.</string>
+  <string name="gpu_driver_desc">The Vulkan driver RetroDX draws the Xbox\'s graphics with. A Turnip driver (Mesa\'s driver for Adreno GPUs) can be more accurate and faster than the one that came with the phone. A change takes effect at the next game start.</string>
+  <string name="gpu_driver_delete_text_in_use">%1$s will be deleted from the phone, and RetroDX goes back to the system driver.</string>
+  <string name="turnip_note_text">This phone\'s own graphics driver is older than Vulkan 1.3, so RetroDX runs games through its compatibility path, which can be slower. A Turnip driver (Mesa\'s driver for Adreno 6xx and newer GPUs) is what RetroDX is made for. You can add one in Settings → GPU driver.\n\nThis note won\'t show again.</string>
+  <string name="native_fatal_gpu">The graphics driver %1$s, which RetroDX\'s Xbox GPU needs.\n\nChoose a Turnip driver in Settings → GPU driver and start the game again.</string>
+  <string name="native_fatal_gpu_system">The graphics driver %1$s, which RetroDX\'s Xbox GPU needs.\n\nA system update may bring a newer driver.</string>
+  <string name="native_incompatible">RetroDX doesn\'t support this game yet, so it can\'t run.</string>
+  <string name="settings_update_check_desc">RetroDX %1$s. Looks for a newer release on GitHub, as the app also does each time it starts.</string>
+  <string name="update_title">RetroDX %1$s is available</string>
+  <string name="update_installed">This is RetroDX %1$s.</string>
+  <string name="update_toast">RetroDX %1$s is available</string>
+  <string name="update_none">RetroDX %1$s is the latest version.</string>
+  <string name="hdd_backup_make_desc">One zip with all of this console\'s data: game saves, game data, system files and settings, and the savestates. To keep, or to restore on another RetroDX.</string>
+  <string name="hdd_backup_file">RetroDX backup %1$s</string>
+  <string name="hdd_restore_desc">Puts back everything a RetroDX backup holds, in place of what\'s on this console now.</string>
+  <string name="hdd_backup_not">This file isn\'t a RetroDX backup.</string>
+  <string name="hdd_xbox_desc">A console\'s or xemu\'s saves are signed with that console\'s keys. RetroDX re-signs them for itself with the keys read from your own dumps, which stay in this app: the MCPX boot ROM and the BIOS, and that console\'s EEPROM (xemu\'s eeprom.bin).</string>
+  <plurals name="hdd_resigned">
+    <item quantity="one">%1$d file re-signed for RetroDX.</item>
+    <item quantity="other">%1$d files re-signed for RetroDX.</item>
+  </plurals>
+  <plurals name="hdd_resign_unsigned">
+    <item quantity="one">%1$d file has no signature RetroDX knows where to find: it\'s kept as it is.</item>
+    <item quantity="other">%1$d files have no signature RetroDX knows where to find: they\'re kept as they are.</item>
+  </plurals>
+  <string name="hdd_saves_import_foreign">They come from a console or xemu: they\'re re-signed for RetroDX.</string>
+  <string name="hdd_import_desc">xemu\'s (qcow2) or a raw dump. It replaces this console\'s saves, game data, caches and system files; its saves are re-signed for RetroDX.</string>
+</resources>

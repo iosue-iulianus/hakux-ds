@@ -10,7 +10,7 @@ import android.os.Looper
 import android.view.Display
 
 /**
- * hakuX DS: the second screen of a dual-screen device, beside the game.
+ * RetroDX: the second screen of a dual-screen device, beside the game.
  *
  * The game keeps the display its activity opened on (on the Retroid Pocket
  * Duo, display 0: the top 1920x1080 screen); the page goes on another
