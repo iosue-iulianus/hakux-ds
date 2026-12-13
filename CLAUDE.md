@@ -13,6 +13,8 @@ as working until it has run on the Duo.
 Read first: this file, then `ds/docs/nfl2k5.md` (the game's rules, its
 measured addresses and the approaches already tried and retired). The
 root `HANDOFF.md` is upstream hakuX's archived handoff, not this fork's.
+How another app (RetroDS) sets hakuX DS up and starts a game in it, the
+handoff's format and version: `ds/docs/handoff.md` (`ds/handoff/`).
 
 **Open work is the fork's GitHub issues** (`gh issue list -R
 iosue-iulianus/hakux-ds`); the `next` label marks the owner's current

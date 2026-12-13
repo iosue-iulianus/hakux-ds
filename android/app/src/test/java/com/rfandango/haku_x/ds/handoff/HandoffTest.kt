@@ -1,0 +1,145 @@
+package com.rfandango.haku_x.ds.handoff
+
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.DocumentsContract
+import org.robolectric.RuntimeEnvironment
+import com.rfandango.haku_x.GpuDriverHelper
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+/** The handoff's format (ds/docs/handoff.md): paths to the picker's documents, the request, the answer. */
+@RunWith(RobolectricTestRunner::class)
+class HandoffTest {
+  private fun tree(id: String): Uri = DocumentsContract.buildTreeDocumentUri(Handoff.EXTERNAL_STORAGE, id)
+
+  /** HO-2: the manifest's meta-data, what another app reads, is the code's version. */
+  @Test fun manifestCarriesTheVersion() {
+    val app = RuntimeEnvironment.getApplication()
+    val meta = app.packageManager.getApplicationInfo(app.packageName, PackageManager.GET_META_DATA).metaData
+    assertEquals(Handoff.VERSION, meta.getInt(Handoff.META_VERSION, 0))
+  }
+
+  @Test fun pathsOnThePhoneAreThePrimaryVolumes() {
+    assertEquals("primary:ROMs/xbox", Handoff.documentId("/storage/emulated/0/ROMs/xbox"))
+    assertEquals("primary:ROMs/xbox", Handoff.documentId("/sdcard/ROMs/xbox/"))
+    assertEquals("primary:ROMs/xbox", Handoff.documentId("/storage/self/primary//ROMs/./xbox"))
+    assertEquals("primary:ROMs/xbox", Handoff.documentId("/storage/emulated/0/ROMs/x/../xbox"))
+    assertEquals("primary:", Handoff.documentId("/storage/emulated/0"))
+  }
+
+  @Test fun pathsOnAnSdCardAreItsVolumes() {
+    assertEquals("ABCD-1234:xbox/games", Handoff.documentId("/storage/ABCD-1234/xbox/games"))
+    assertEquals("ABCD-1234:", Handoff.documentId("/storage/ABCD-1234"))
+  }
+
+  /** HO-4: a path on no storage the picker opens. */
+  @Test fun otherPathsHaveNoDocument() {
+    assertNull(Handoff.documentId("ROMs/xbox"))
+    assertNull(Handoff.documentId("/data/local/tmp/xbox"))
+    assertNull(Handoff.documentId("/storage/emulated/10/xbox"))
+    assertNull(Handoff.documentId("/storage/self"))
+  }
+
+  @Test fun documentsGoBackToPaths() {
+    for (p in listOf("/storage/emulated/0/ROMs/xbox", "/storage/ABCD-1234/xbox", "/storage/emulated/0", "/storage/ABCD-1234")) {
+      assertEquals(p, Handoff.path(Handoff.documentId(p)!!))
+    }
+    assertNull(Handoff.path("no-colon"))
+  }
+
+  @Test fun aFolderCoversItselfAndWhatIsInside() {
+    assertTrue(Handoff.covers("primary:ROMs", "primary:ROMs"))
+    assertTrue(Handoff.covers("primary:ROMs", "primary:ROMs/xbox/a.iso"))
+    assertTrue(Handoff.covers("primary:", "primary:ROMs/xbox"))
+    assertFalse(Handoff.covers("primary:ROMs", "primary:ROMs2/a.iso"))
+    assertFalse(Handoff.covers("primary:ROMs", "ABCD-1234:ROMs/a.iso"))
+    assertFalse(Handoff.covers("primary:ROMs/xbox", "primary:ROMs"))
+  }
+
+  /** HO-7: a path read through the games folder that holds it. */
+  @Test fun aGamePathBecomesADocumentOfItsFolder() {
+    val trees = listOf(tree("primary:Games/ps2"), tree("primary:ROMs/xbox"))
+    val doc = Handoff.documentFor("/storage/emulated/0/ROMs/xbox/NFL.xiso.iso", trees)!!
+    assertEquals("primary:ROMs/xbox/NFL.xiso.iso", DocumentsContract.getDocumentId(doc))
+    assertEquals("primary:ROMs/xbox", DocumentsContract.getTreeDocumentId(doc))
+    assertNull(Handoff.documentFor("/storage/emulated/0/Other/NFL.iso", trees))
+    assertNull(Handoff.documentFor("/storage/emulated/0/ROMs/xbox/NFL.iso", listOf(Uri.parse("content://other.provider/tree/x"))))
+  }
+
+  @Test fun thePickerStartsAtTheFolder() {
+    val start = Handoff.pickerStart("/storage/emulated/0/ROMs/xbox")!!
+    assertEquals(Handoff.EXTERNAL_STORAGE, start.authority)
+    assertEquals("primary:ROMs/xbox", DocumentsContract.getDocumentId(start))
+    assertNull(Handoff.pickerStart("/data/xbox"))
+  }
+
+  @Test fun theRequestIsReadFromItsExtras() {
+    val driver = Uri.parse("content://io.github.iosue_iulianus.retrods.files/drivers/Turnip.zip")
+    val r = Handoff.request(Intent(Handoff.ACTION_SETUP)
+      .putExtra(Handoff.EXTRA_VERSION, 1)
+      .putExtra(Handoff.EXTRA_GAMES_FOLDER, "/storage/emulated/0/ROMs/xbox")
+      .putExtra(Handoff.EXTRA_DRIVER, Handoff.DRIVER_PACKAGE)
+      .setData(driver))
+    assertEquals(Handoff.Request(1, "/storage/emulated/0/ROMs/xbox", null, Handoff.DRIVER_PACKAGE, driver), r)
+    assertTrue(r.supported)
+  }
+
+  /** HO-3: absent, the version reads as 1; a newer one isn't supported. */
+  @Test fun versions() {
+    assertEquals(1, Handoff.request(Intent(Handoff.ACTION_SETUP)).version)
+    assertFalse(Handoff.request(Intent(Handoff.ACTION_SETUP).putExtra(Handoff.EXTRA_VERSION, Handoff.VERSION + 1)).supported)
+    val folderUri = tree("primary:ROMs/xbox")
+    assertEquals(folderUri, Handoff.request(Intent().putExtra(Handoff.EXTRA_GAMES_FOLDER_URI, folderUri)).folderUri)
+    assertNull(Handoff.request(Intent().putExtra(Handoff.EXTRA_GAMES_FOLDER, " ")).folderPath)
+  }
+
+  @Test fun driverRefusalsKeepTheirNames() {
+    assertEquals("unreadable", Handoff.driverError(GpuDriverHelper.AddError.UNREADABLE))
+    assertEquals("not_a_driver", Handoff.driverError(GpuDriverHelper.AddError.NOT_A_DRIVER))
+    assertEquals("no_library", Handoff.driverError(GpuDriverHelper.AddError.NO_LIBRARY))
+    assertEquals("api", Handoff.driverError(GpuDriverHelper.AddError.API))
+    assertEquals("unpack", Handoff.driverError(GpuDriverHelper.AddError.UNPACK))
+  }
+
+  /** HO-6: applied, or what's missing. */
+  @Test fun theAnswer() {
+    val all = Handoff.answer(true, "/storage/emulated/0/ROMs/xbox", true, null, "Turnip")
+    assertEquals(Handoff.STATUS_APPLIED, all.status)
+    assertEquals(emptyList<String>(), all.missing)
+
+    val declined = Handoff.answer(true, null, true, null, "system")
+    assertEquals(Handoff.STATUS_INCOMPLETE, declined.status)
+    assertEquals(listOf(Handoff.MISSING_FOLDER), declined.missing)
+
+    /* no folder asked, but none readable: a game can't start */
+    val none = Handoff.answer(false, null, false, null, "system")
+    assertEquals(listOf(Handoff.MISSING_FOLDER), none.missing)
+
+    val badDriver = Handoff.answer(false, null, true, "not_a_driver", "system")
+    assertEquals(listOf(Handoff.MISSING_DRIVER), badDriver.missing)
+    assertEquals("not_a_driver", badDriver.driverError)
+
+    assertEquals(Handoff.STATUS_APPLIED, Handoff.answer(false, null, true, null, "system").status)
+  }
+
+  @Test fun theAnswerAsExtras() {
+    val i = Handoff.answer(true, null, false, "api", "system").toIntent()
+    assertEquals(Handoff.VERSION, i.getIntExtra(Handoff.EXTRA_VERSION, 0))
+    assertEquals(Handoff.STATUS_INCOMPLETE, i.getStringExtra(Handoff.EXTRA_STATUS))
+    assertEquals(listOf("games_folder", "driver"), i.getStringArrayExtra(Handoff.EXTRA_MISSING)!!.toList())
+    assertEquals("api", i.getStringExtra(Handoff.EXTRA_DRIVER_ERROR))
+    assertEquals("system", i.getStringExtra(Handoff.EXTRA_DRIVER))
+    assertFalse(i.hasExtra(Handoff.EXTRA_GAMES_FOLDER))
+
+    val u = Handoff.unsupported().toIntent()
+    assertEquals(Handoff.STATUS_UNSUPPORTED, u.getStringExtra(Handoff.EXTRA_STATUS))
+    assertEquals(0, u.getStringArrayExtra(Handoff.EXTRA_MISSING)!!.size)
+  }
+}
