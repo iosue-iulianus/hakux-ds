@@ -1,7 +1,9 @@
-# RetroDX: builds the native core and the debug APK on every push to the
-# ds branch, on every pull request into it, and by hand from the Actions
-# tab. The APK (and the unstripped core, for symbolizing crashes) are
-# attached to the run as artifacts. A change that can't affect the APK
+# RetroDX: builds the native core and the APKs on every push to the ds
+# branch, on every pull request into it, and by hand from the Actions tab:
+# the debug APK (RetroDX Debug, for checks) and the non-debug one (RetroDX,
+# io.github.iosue_iulianus.retrodx: what a dev-N pre-release publishes,
+# ds/ci/release.sh). The APKs (and the unstripped core, for symbolizing
+# crashes) are attached to the run as artifacts. A change that can't affect the APK
 # (documentation, the issue and pull request templates, the workflows that
 # only check or report: ds/ci/build-needed.sh) skips the build: the
 # `changes` job decides in seconds, and a skipped `apk` counts as passing
@@ -10,7 +12,8 @@
 #
 # Signing: the repository secret DS_DEBUG_KEYSTORE_B64 (a debug keystore,
 # base64; store and key password "android", alias "androiddebugkey") signs
-# every build with one key, so each installs over the last. It is handed to
+# every build, debug and non-debug, with one key, so each installs over the
+# last of its package. It is handed to
 # Gradle explicitly (android.injected.signing.*): left in ~/.android, it was
 # passed over and Gradle made a new debug key for the run. Without the secret
 # the APK won't install over a build from another run.
@@ -194,6 +197,12 @@ jobs:
           set -o pipefail
           ./gradlew --no-daemon -Dorg.gradle.java.home="$JAVA_HOME" $DS_SIGNING assembleDebug 2>&1 | tee -a "$RUNNER_TEMP/build.log"
 
+      - name: Non-debug APK
+        working-directory: android
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon -Dorg.gradle.java.home="$JAVA_HOME" $DS_SIGNING assembleRelease 2>&1 | tee -a "$RUNNER_TEMP/build.log"
+
       - name: Unit tests
         working-directory: android
         run: |
@@ -213,6 +222,7 @@ jobs:
           apksigner=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)
           "$apksigner" verify --print-certs android/app/build/outputs/apk/debug/*.apk | grep -E "SHA-256|DN" | head -n 2
           echo "::notice title=Signer::$("$apksigner" verify --print-certs android/app/build/outputs/apk/debug/*.apk | grep SHA-256 | head -n 1)"
+          echo "::notice title=Signer (non-debug)::$("$apksigner" verify --print-certs android/app/build/outputs/apk/release/*.apk | grep SHA-256 | head -n 1)"
 
       - name: Name
         id: v
@@ -222,6 +232,12 @@ jobs:
         with:
           name: ${{ steps.v.outputs.name }}-debug-apk
           path: android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.v.outputs.name }}-release-apk
+          path: android/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
 
       - uses: actions/upload-artifact@v7

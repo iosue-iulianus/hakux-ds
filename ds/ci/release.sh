@@ -5,14 +5,16 @@
 # updater would keep offering the release to builds that have it), the
 # commit is on ds, N is above every earlier release's and dev-N isn't
 # published yet; the APK must be CI's successful build of that commit,
-# signed with the fork's key, of the fork's package.
+# signed with the fork's key, of the fork's package: the non-debug APK
+# (io.github.iosue_iulianus.retrodx, the owner, Dec 14, 2026), not the debug
+# build CI also makes for checks.
 #
 #   ds/ci/release.sh TAG COMMIT [--dry-run]   (in a checkout of COMMIT; GH_TOKEN)
 #   ds/ci/release.sh test                     its self-test (no network)
 set -euo pipefail
 repo=${GITHUB_REPOSITORY:-iosue-iulianus/hakux-ds}
 key_sha256=38ca1a23c8c1a6aced6f2df78cfcb2d5f75cc4e6367a6c0f12a6a32dd9f651fa
-package=io.github.iosue_iulianus.retrodx.debug
+package=io.github.iosue_iulianus.retrodx
 # the last release of hakuX DS, the app before RetroDX (#77): a new package, so
 # its players install the next release by hand, once
 last_hakux_ds=4
@@ -36,7 +38,7 @@ previous_tag() {
 # what the notes say before GitHub's list of merged pull requests
 preface() {
   local tag=$1 prev=$2
-  echo "A dev build of RetroDX: test builds, expect rough edges. It installs beside hakuX as its own app (\"RetroDX Debug\")."
+  echo "A dev build of RetroDX: test builds, expect rough edges. It installs beside hakuX as its own app (\"RetroDX\"). The builds GitHub Actions makes between releases are \"RetroDX Debug\", another app beside it, which this release doesn't update: install this one separately."
   echo
   if [ -n "$prev" ] && [ "$(tag_number "$prev")" -le "$last_hakux_ds" ]; then
     echo "**Coming from hakuX DS?** hakuX DS is now RetroDX, a new app beside it with nothing carried over: install RetroDX by hand, once (download \`retrodx-$tag.apk\` below; hakuX DS's own updater can't install it), set it up (its first start asks for the games folder and the graphics driver), then remove hakuX DS. From then on, RetroDX tells you about new releases itself (Settings, Updates)."
@@ -77,7 +79,7 @@ release() {
   done
   [ -n "$run" ] || fail "CI's build of $sha didn't finish in 40 minutes"
   dir=$(mktemp -d)
-  gh run download "$run" -R "$repo" -p '*-debug-apk' -D "$dir" || fail "run $run has no APK (its build was skipped?)"
+  gh run download "$run" -R "$repo" -p '*-release-apk' -D "$dir" || fail "run $run has no non-debug APK (its build was skipped, or came before CI made one?)"
   apk=$(find "$dir" -name '*.apk' | head -n 1)
   [ -n "$apk" ] || fail "run $run has no APK"
 
@@ -127,6 +129,8 @@ selftest() {
   check "and after dev-1" "$(preface dev-5 dev-1 | grep -c 'install RetroDX by hand')" 1
   check "not after RetroDX's first" "$(preface dev-6 dev-5 | grep -c 'by hand')" 0
   check "not for the first release" "$(preface dev-1 '' | grep -c 'by hand')" 0
+  check "the app named" "$(preface dev-6 dev-5 | grep -c '(\"RetroDX\")')" 1
+  check "Actions' builds are RetroDX Debug" "$(preface dev-6 dev-5 | grep -c 'RetroDX Debug')" 1
   [ "$fails" = 0 ] && echo "self-test: all passed" || { echo "self-test: $fails failed"; return 1; }
 }
 
