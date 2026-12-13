@@ -7,6 +7,7 @@ import android.os.Looper
 import android.provider.DocumentsContract
 import org.robolectric.RuntimeEnvironment
 import com.rfandango.haku_x.GpuDriverHelper
+import com.rfandango.haku_x.ds.DsPrefs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -60,6 +61,8 @@ class HandoffActivityTest {
     val a = answer(setup(Handoff.EXTRA_VERSION to 1, Handoff.EXTRA_DRIVER to Handoff.DRIVER_SYSTEM))
     assertEquals(Handoff.DRIVER_SYSTEM, a.getStringExtra(Handoff.EXTRA_DRIVER))
     assertEquals(null, GpuDriverHelper.getActiveDriver())
+    /* chosen by the other app: the first start doesn't ask (#77) */
+    assertTrue(DsPrefs(app).driverChosen)
     /* no games folder on this fresh install: still missing */
     assertEquals(Handoff.STATUS_INCOMPLETE, a.getStringExtra(Handoff.EXTRA_STATUS))
     assertEquals(listOf(Handoff.MISSING_FOLDER), a.getStringArrayExtra(Handoff.EXTRA_MISSING)!!.toList())
@@ -68,6 +71,7 @@ class HandoffActivityTest {
   @Test fun aPackageWithoutData() {
     val a = answer(setup(Handoff.EXTRA_DRIVER to Handoff.DRIVER_PACKAGE))
     assertEquals(Handoff.DRIVER_ERROR_NO_PACKAGE, a.getStringExtra(Handoff.EXTRA_DRIVER_ERROR))
+    assertEquals(false, DsPrefs(RuntimeEnvironment.getApplication()).driverChosen)
     assertTrue(Handoff.MISSING_DRIVER in a.getStringArrayExtra(Handoff.EXTRA_MISSING)!!)
   }
 

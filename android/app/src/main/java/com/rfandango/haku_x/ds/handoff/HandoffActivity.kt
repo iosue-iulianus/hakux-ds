@@ -12,6 +12,7 @@ import com.rfandango.haku_x.R
 import com.rfandango.haku_x.data.AppPrefs
 import com.rfandango.haku_x.data.Storage
 import com.rfandango.haku_x.ds.DsLog
+import com.rfandango.haku_x.ds.DsPrefs
 
 /**
  * Another app's setup request (ds/docs/handoff.md, HO-3 to HO-6): the games folder (through
@@ -107,6 +108,8 @@ class HandoffActivity : ComponentActivity() {
         }
         else -> Handoff.DRIVER_ERROR_UNKNOWN_CHOICE
       }
+      /* a driver chosen by the other app: the first start doesn't ask again (#77) */
+      if (request.driver != null && error == null) DsPrefs(this).driverChosen = true
       val active = GpuDriverHelper.getActiveDriver()
       val inUse = if (active == null) Handoff.DRIVER_SYSTEM else active.name ?: active.libraryName ?: "custom"
       val anyFolder = AppPrefs(this).gamesFolders.any { Storage.isFolderReady(this, it) }

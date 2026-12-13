@@ -16,6 +16,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.rfandango.haku_x.GpuDriverHelper
+import com.rfandango.haku_x.ds.DsPrefs
+import com.rfandango.haku_x.ds.ui.DriverSetupScreen
 import com.rfandango.haku_x.R
 import com.rfandango.haku_x.data.AppPrefs
 import com.rfandango.haku_x.data.Game
@@ -43,6 +45,8 @@ private object Routes {
   /** The migration again, from the settings: back there when done. */
   const val MIGRATE_AGAIN = "migrate_again"
   const val SETUP = "setup"
+  /** RetroDX: the first start's driver step, after the games folder (ds/ui/DriverSetupScreen). */
+  const val DRIVER_SETUP = "driver_setup"
   const val LIBRARY = "library"
   const val SETTINGS = "settings"
   const val CONTROLS = "controls"
@@ -92,9 +96,12 @@ fun HakuXApp(
       Toast.makeText(context, context.getString(R.string.update_toast, it.version), Toast.LENGTH_LONG).show()
     }
   }
+  // RetroDX: the driver asked for once, on a phone that can load another (#77)
+  val needsDriver = remember { !DsPrefs(context).driverChosen && GpuDriverHelper.supportsCustomDriverLoading() }
   val start = when {
     needsMigration -> Routes.MIGRATE
     needsSetup -> Routes.SETUP
+    needsDriver -> Routes.DRIVER_SETUP
     else -> Routes.LIBRARY
   }
   LaunchedEffect(Unit) {
@@ -108,7 +115,12 @@ fun HakuXApp(
     }
     composable(Routes.SETUP) {
       SetupScreen(onDone = {
-        nav.navigate(Routes.LIBRARY) { popUpTo(Routes.SETUP) { inclusive = true } }
+        nav.navigate(if (needsDriver) Routes.DRIVER_SETUP else Routes.LIBRARY) { popUpTo(Routes.SETUP) { inclusive = true } }
+      })
+    }
+    composable(Routes.DRIVER_SETUP) {
+      DriverSetupScreen(onDone = {
+        nav.navigate(Routes.LIBRARY) { popUpTo(Routes.DRIVER_SETUP) { inclusive = true } }
       })
     }
     composable(Routes.LIBRARY) {

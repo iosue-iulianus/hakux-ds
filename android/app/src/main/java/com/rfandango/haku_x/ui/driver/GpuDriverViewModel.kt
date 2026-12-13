@@ -8,6 +8,8 @@ import com.rfandango.haku_x.GpuDriverHelper
 import com.rfandango.haku_x.GpuDriverHelper.AddError
 import com.rfandango.haku_x.GpuDriverHelper.DriverMetadata
 import com.rfandango.haku_x.R
+import com.rfandango.haku_x.ds.DsPrefs
+import com.rfandango.haku_x.ds.drivers.RecommendedDriver
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -27,6 +29,10 @@ class GpuDriverViewModel(app: Application) : AndroidViewModel(app) {
     val loading: Boolean = true,
     /** A package being unpacked, added or deleted: the list waits. */
     val busy: Boolean = false,
+    /** RetroDX: the driver recommended for this device (ds/drivers), or null: none. */
+    val recommended: RecommendedDriver.Driver? = null,
+    /** RetroDX: a driver was chosen (DsPrefs.driverChosen): the first start's driver step may go on. */
+    val chosen: Boolean = false,
   )
 
   private val _state = MutableStateFlow(State())
@@ -49,7 +55,10 @@ class GpuDriverViewModel(app: Application) : AndroidViewModel(app) {
       val drivers = GpuDriverHelper.getAvailableDrivers()
       val inUse = drivers.firstOrNull { d -> d.path?.let { GpuDriverHelper.isInUse(File(it)) } == true }?.path
       val active = GpuDriverHelper.getActiveDriver()
-      State(drivers, inUse, if (inUse == null) active else null, loading = false)
+      State(
+        drivers, inUse, if (inUse == null) active else null, loading = false,
+        recommended = RecommendedDriver.forThisDevice(), chosen = DsPrefs(getApplication()).driverChosen,
+      )
     }
     _state.value = s
   }
@@ -66,19 +75,43 @@ class GpuDriverViewModel(app: Application) : AndroidViewModel(app) {
 
   private fun str(id: Int, vararg args: Any) = getApplication<Application>().getString(id, *args)
 
+  /** RetroDX: a driver chosen (the first start's step goes on). */
+  private fun chosen() {
+    DsPrefs(getApplication()).driverChosen = true
+  }
+
   fun useSystem() = change {
     withContext(Dispatchers.IO) { GpuDriverHelper.useSystemDriver() }
+    chosen()
     str(R.string.gpu_driver_system_selected)
   }
 
   fun use(d: DriverMetadata) = change {
     val ok = withContext(Dispatchers.IO) { d.path?.let { GpuDriverHelper.useDriver(File(it)) } ?: false }
+    if (ok) chosen()
     if (ok) str(R.string.gpu_driver_selected, label(d)) else str(R.string.gpu_driver_err_unpack, label(d))
+  }
+
+  /** RetroDX: the recommended driver downloaded, checked against its pinned SHA-256, and put in use. */
+  fun downloadRecommended() = change {
+    val d = RecommendedDriver.forThisDevice() ?: return@change null
+    val r = withContext(Dispatchers.IO) { runCatching { RecommendedDriver.download(getApplication(), d) } }
+    r.fold(
+      onSuccess = { chosen(); str(R.string.ds_driver_downloaded, d.name) },
+      onFailure = { e ->
+        when ((e as? RecommendedDriver.Failed)?.error) {
+          RecommendedDriver.Error.SIZE, RecommendedDriver.Error.CHECKSUM -> str(R.string.ds_driver_err_checksum, d.name)
+          RecommendedDriver.Error.NOT_A_DRIVER -> str(R.string.gpu_driver_err_not_driver)
+          else -> str(R.string.ds_driver_err_download, e.message ?: e.javaClass.simpleName)
+        }
+      },
+    )
   }
 
   fun add(uri: Uri) = change {
     val r = withContext(Dispatchers.IO) { GpuDriverHelper.addDriver(getApplication(), uri) }
     val name = r.driver?.let(::label) ?: ""
+    if (r.error == null) chosen()
     when (r.error) {
       null -> str(R.string.gpu_driver_added, name)
       AddError.UNREADABLE -> str(R.string.gpu_driver_err_unreadable)

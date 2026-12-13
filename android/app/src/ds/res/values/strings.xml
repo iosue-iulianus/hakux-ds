@@ -38,4 +38,6 @@
   </plurals>
   <string name="hdd_saves_import_foreign">They come from a console or xemu: they\'re re-signed for RetroDX.</string>
   <string name="hdd_import_desc">xemu\'s (qcow2) or a raw dump. It replaces this console\'s saves, game data, caches and system files; its saves are re-signed for RetroDX.</string>
+  <!-- the games folder's page goes on to the driver's (#77, ds/ui/DriverSetupScreen) -->
+  <string name="setup_finish">Continue</string>
 </resources>
