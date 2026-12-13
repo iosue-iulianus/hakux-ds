@@ -26,4 +26,11 @@
   <string name="ds_driver_setup_use_system">Use the system driver</string>
   <string name="ds_driver_setup_in_use">In use: %1$s</string>
   <string name="ds_driver_setup_finish">Finish</string>
+
+  <!-- Settings' About (#77, ds/ui/AboutSection). -->
+  <string name="ds_about_section">About</string>
+  <string name="ds_about_app">RetroDX %1$s</string>
+  <string name="ds_about_app_desc">Original Xbox games with a second screen, on dual-screen handhelds. Handoff version %1$d (set up and started by RetroDS).</string>
+  <string name="ds_about_based">Based on hakuX</string>
+  <string name="ds_about_based_desc">RetroDX is a fork of hakuX, the emulator by rfandango, with a second screen added: %1$s</string>
 </resources>
