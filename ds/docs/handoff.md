@@ -24,7 +24,10 @@ its tests (`android/app/src/test/.../ds/handoff/`).
   debug builds `io.github.iosue_iulianus.hakux.ds.debug`, the one the
   owner's Duo runs for checks). The other app declares it in its manifest
   (`<queries><package android:name="..."/></queries>`) so Android lets it
-  see hakuX DS (Android 11 and later).
+  see hakuX DS (Android 11 and later). The other app finds hakuX DS by
+  this package name only, never by the app's name: the app is renamed
+  RetroDX (#77, the owner, Dec 13, 2026), and the package, the actions,
+  the meta-data and the extras below keep their names through the rename.
 - **HO-2** The handoff's version, an integer, readable without starting
   hakuX DS: the application's meta-data
   `io.github.iosue_iulianus.hakux.ds.HANDOFF_VERSION`
