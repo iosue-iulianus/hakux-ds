@@ -130,8 +130,8 @@ layout goes to the Duo. Its cases, fields and goldens:
 ## The device loop
 
 CI (`.github/workflows/ds-android.yml`) runs the C host tests,
-`snapdiff.py test` and the widescreen generator's self-test, builds the core and the debug APK on every push to
-`ds` and every pull request into it (skipped in seconds for a change that can't affect the APK, `ds/ci/build-needed.sh`: documentation, templates, the checking workflows; the native core reused from a cache when nothing it is built from changed, `ds/ci/core-key.sh`, an exact match only), runs the unit tests and attaches the APK as an artifact, signed with the fork's debug key (its certificate's SHA-256 is
+`snapdiff.py test` and the widescreen generator's self-test, builds the core and the APKs (debug, RetroDX Debug, for checks; non-debug, RetroDX, for the pre-releases) on every push to
+`ds` and every pull request into it (skipped in seconds for a change that can't affect the APK, `ds/ci/build-needed.sh`: documentation, templates, the checking workflows; the native core reused from a cache when nothing it is built from changed, `ds/ci/core-key.sh`, an exact match only), runs the unit tests and attaches the APKs as artifacts, both signed with the fork's debug key (its certificate's SHA-256 is
 printed in the run's Signer step). `ds` is protected: changes reach it by
 pull request only, merged with a merge commit once the checks `apk` and
 `game-data` pass (`.github/workflows/checks.yml`, `ds/ci/no-game-data.sh`:
@@ -199,8 +199,10 @@ To cut a release (only when the owner asks):
    git push origin dev-N`). `.github/workflows/release.yml`
    (`ds/ci/release.sh`) checks that `DS_RELEASE` there is N, the commit is
    on `ds`, N is above every earlier release and `dev-N` isn't published;
-   waits for CI's build of that commit and checks its APK is signed with
-   the fork's key and is the fork's package; then publishes it as the
+   waits for CI's build of that commit and checks its non-debug APK is
+   signed with the fork's key and is the fork's package
+   (`io.github.iosue_iulianus.retrodx`, #59: the pre-releases carry the
+   non-debug build, not RetroDX Debug); then publishes it as the
    pre-release `dev-N` (`retrodx-dev-N.apk`), its notes the pull
    requests merged since the last release (and, after hakuX DS's last,
    `dev-4`, the note to install RetroDX by hand once: a new package).
