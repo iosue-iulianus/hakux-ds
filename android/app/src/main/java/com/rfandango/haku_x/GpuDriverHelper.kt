@@ -70,9 +70,10 @@ object GpuDriverHelper {
   /**
    * The package at uri copied into the store (under its own file name: a package of the same name is
    * replaced, an update of it) and put in use. Checked first: a meta.json, the library it names, the
-   * Android version it needs.
+   * Android version it needs. RetroDX: fileName, the package's own name where the URI has none (a
+   * downloaded file: ds/drivers/RecommendedDriver).
    */
-  fun addDriver(context: Context, uri: Uri): AddResult {
+  fun addDriver(context: Context, uri: Uri, fileName: String? = null): AddResult {
     init(context)
     val tmpFile = File(driverStorageDir, "driver_tmp.zip")
     try {
@@ -96,7 +97,7 @@ object GpuDriverHelper {
       tmpFile.delete()
       return AddResult(meta, error)
     }
-    val stored = File(driverStorageDir, packageFileName(context, uri, meta))
+    val stored = File(driverStorageDir, packageFileName(context, uri, meta, fileName))
     stored.delete()
     if (!tmpFile.renameTo(stored)) {
       tmpFile.delete()
@@ -107,8 +108,8 @@ object GpuDriverHelper {
   }
 
   /** A stored package's file name: the document's own (safe characters only), else the driver's name. */
-  private fun packageFileName(context: Context, uri: Uri, meta: DriverMetadata): String {
-    val shown = runCatching {
+  private fun packageFileName(context: Context, uri: Uri, meta: DriverMetadata, given: String? = null): String {
+    val shown = given ?: runCatching {
       context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
         if (it.moveToFirst()) it.getString(0) else null
       }

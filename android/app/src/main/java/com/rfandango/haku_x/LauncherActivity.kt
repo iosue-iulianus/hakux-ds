@@ -50,7 +50,7 @@ class LauncherActivity : ComponentActivity() {
     // the first start after the update from the xemu-based release: its data comes over first
     val needsMigration = !prefs.previousMigrated && PreviousVersion(this).find() != null
 
-    /* a frontend's game: straight to the core when hakuX DS can read it (hakuX DS: a folder
+    /* a frontend's game: straight to the core when RetroDX can read it (RetroDX: a folder
      * set up is no longer needed for an image the frontend granted, ds/docs/handoff.md HO-7) */
     if (launchExternal()) {
       return
@@ -143,7 +143,7 @@ class LauncherActivity : ComponentActivity() {
   }
 
   /**
-   * The game a frontend asked for, straight to the core; false: none asked, or one hakuX DS
+   * The game a frontend asked for, straight to the core; false: none asked, or one RetroDX
    * can't read (said in a message; the library or the setup opens instead).
    */
   private fun launchExternal(): Boolean {
@@ -167,7 +167,7 @@ class LauncherActivity : ComponentActivity() {
   }
 
   /**
-   * The asked game as a URI hakuX DS can read: a content:// URI as given (the frontend's grant), a
+   * The asked game as a URI RetroDX can read: a content:// URI as given (the frontend's grant), a
    * path (or a file:// URI) as itself where readable, else through the games folder holding it
    * (HO-7); null: unreadable.
    */

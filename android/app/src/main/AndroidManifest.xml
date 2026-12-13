@@ -23,10 +23,10 @@
     android:supportsRtl="true"
     android:theme="@style/Theme.HakuX">
 
-    <!-- hakuX DS: the handoff's version (ds/docs/handoff.md, HO-2), readable
+    <!-- RetroDX: the handoff's version (ds/docs/handoff.md, HO-2), readable
          by another app without starting this one; ds/handoff/Handoff.VERSION. -->
     <meta-data
-      android:name="io.github.iosue_iulianus.hakux.ds.HANDOFF_VERSION"
+      android:name="io.github.iosue_iulianus.retrodx.HANDOFF_VERSION"
       android:value="1" />
 
     <!-- The app's screens (Compose) and the entry for frontends' launches.
@@ -53,21 +53,21 @@
         <data android:mimeType="*/*" />
       </intent-filter>
 
-      <!-- hakuX DS: another app's launch (ds/docs/handoff.md, HO-7), the
+      <!-- RetroDX: another app's launch (ds/docs/handoff.md, HO-7), the
            disc image by path (the extra rom) or as a content:// URI. -->
       <intent-filter>
-        <action android:name="io.github.iosue_iulianus.hakux.ds.action.LAUNCH" />
+        <action android:name="io.github.iosue_iulianus.retrodx.action.LAUNCH" />
         <category android:name="android.intent.category.DEFAULT" />
       </intent-filter>
       <intent-filter>
-        <action android:name="io.github.iosue_iulianus.hakux.ds.action.LAUNCH" />
+        <action android:name="io.github.iosue_iulianus.retrodx.action.LAUNCH" />
         <category android:name="android.intent.category.DEFAULT" />
         <data android:scheme="content" />
         <data android:mimeType="*/*" />
       </intent-filter>
     </activity>
 
-    <!-- hakuX DS: another app's setup (ds/docs/handoff.md, HO-3): the games
+    <!-- RetroDX: another app's setup (ds/docs/handoff.md, HO-3): the games
          folder and the graphics driver, answered as a result. No window of
          its own (the folder picker, when needed). -->
     <activity
@@ -77,11 +77,11 @@
       android:excludeFromRecents="true"
       android:exported="true">
       <intent-filter>
-        <action android:name="io.github.iosue_iulianus.hakux.ds.action.SETUP" />
+        <action android:name="io.github.iosue_iulianus.retrodx.action.SETUP" />
         <category android:name="android.intent.category.DEFAULT" />
       </intent-filter>
       <intent-filter>
-        <action android:name="io.github.iosue_iulianus.hakux.ds.action.SETUP" />
+        <action android:name="io.github.iosue_iulianus.retrodx.action.SETUP" />
         <category android:name="android.intent.category.DEFAULT" />
         <data android:scheme="content" />
         <data android:mimeType="*/*" />

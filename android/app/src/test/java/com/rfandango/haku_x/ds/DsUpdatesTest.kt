@@ -14,7 +14,7 @@ import org.robolectric.RobolectricTestRunner
 /** The fork's updater: its releases picked from lists built here, and the APK's checks. */
 @RunWith(RobolectricTestRunner::class)
 class DsUpdatesTest {
-  private fun release(tag: String, apk: String? = "hakux-ds-$tag.apk", draft: Boolean = false, name: String = "hakuX DS $tag") =
+  private fun release(tag: String, apk: String? = "retrodx-$tag.apk", draft: Boolean = false, name: String = "RetroDX $tag") =
     JSONObject().apply {
       put("tag_name", tag)
       put("name", name)
@@ -30,11 +30,14 @@ class DsUpdatesTest {
   private fun list(vararg r: JSONObject) = JSONArray().apply { r.forEach { put(it) } }
 
   @Test fun theForksPackagesOnly() {
-    assertTrue(DsUpdates.isFork("io.github.iosue_iulianus.hakux.ds"))
-    assertTrue(DsUpdates.isFork("io.github.iosue_iulianus.hakux.ds.debug"))
+    assertTrue(DsUpdates.isFork("io.github.iosue_iulianus.retrodx"))
+    assertTrue(DsUpdates.isFork("io.github.iosue_iulianus.retrodx.debug"))
     assertFalse(DsUpdates.isFork("com.rfandango.haku_x"))
     assertFalse(DsUpdates.isFork("com.rfandango.haku_x.debug"))
-    assertFalse(DsUpdates.isFork("io.github.iosue_iulianus.hakux.ds.other"))
+    assertFalse(DsUpdates.isFork("io.github.iosue_iulianus.retrodx.other"))
+    /* hakuX DS, the app before RetroDX (#77): another app now, never replaced by RetroDX's APK */
+    assertFalse(DsUpdates.isFork("io.github.iosue_iulianus.hakux.ds"))
+    assertFalse(DsUpdates.isFork("io.github.iosue_iulianus.hakux.ds.debug"))
   }
 
   @Test fun releaseNumbersComeFromDevTags() {
@@ -44,7 +47,7 @@ class DsUpdatesTest {
     assertNull(DsUpdates.releaseNumber("dev-"))
     assertNull(DsUpdates.releaseNumber("dev-1-rc"))
     assertNull(DsUpdates.releaseNumber("1.3.0-ds"))
-    assertEquals("DS dev-3", DsUpdates.versionLabel(3))
+    assertEquals("dev-3", DsUpdates.versionLabel(3))
   }
 
   @Test fun aDebugOverrideReadsEitherForm() {
@@ -61,9 +64,9 @@ class DsUpdatesTest {
     val found = DsUpdates.newest(list(release("dev-9"), release("dev-10"), release("dev-2")))
     assertNotNull(found)
     assertEquals(10, found!!.number)
-    assertEquals("hakuX DS dev-10", found.name)
+    assertEquals("RetroDX dev-10", found.name)
     assertEquals("notes for dev-10", found.notes)
-    assertEquals("https://example.invalid/dev-10/hakux-ds-dev-10.apk", found.apkUrl)
+    assertEquals("https://example.invalid/dev-10/retrodx-dev-10.apk", found.apkUrl)
     assertEquals(1234L, found.apkSize)
   }
 
@@ -80,7 +83,7 @@ class DsUpdatesTest {
   }
 
   @Test fun anUnnamedReleaseIsNamedByItsNumber() {
-    assertEquals("hakuX DS dev-2", DsUpdates.newest(list(release("dev-2", name = "")))?.name)
+    assertEquals("RetroDX dev-2", DsUpdates.newest(list(release("dev-2", name = "")))?.name)
   }
 
   @Test fun onlyAHigherNumberIsAnUpdate() {
@@ -91,14 +94,14 @@ class DsUpdatesTest {
   }
 
   @Test fun theApkMustBeThisAppsPackageAndKey() {
-    val pkg = "io.github.iosue_iulianus.hakux.ds.debug"
+    val pkg = "io.github.iosue_iulianus.retrodx.debug"
     val key = setOf("38ca1a23")
     assertNull(DsUpdates.refusal(pkg, pkg, key, key))
     // never hakuX, even signed alike
     assertEquals("the download is com.rfandango.haku_x, not $pkg",
       DsUpdates.refusal(pkg, "com.rfandango.haku_x", key, key))
     // the release build's APK is another package for a debug build
-    assertNotNull(DsUpdates.refusal(pkg, "io.github.iosue_iulianus.hakux.ds", key, key))
+    assertNotNull(DsUpdates.refusal(pkg, "io.github.iosue_iulianus.retrodx", key, key))
     assertEquals("the download isn't signed as this app", DsUpdates.refusal(pkg, pkg, key, setOf("other")))
     assertEquals("the download isn't signed as this app", DsUpdates.refusal(pkg, pkg, key, emptySet()))
     assertEquals("the download isn't signed as this app", DsUpdates.refusal(pkg, pkg, emptySet(), emptySet()))

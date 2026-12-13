@@ -64,7 +64,7 @@ hle_test(test_apu_hrtf)
 hle_test(test_cheats)
 hle_test(test_ds_frame)
 hle_test(test_vkcompat)
-# hakuX DS's press queue and RAM hook (native/ds/ds.c): the frame count is the
+# RetroDX's press queue and RAM hook (native/ds/ds.c): the frame count is the
 # test's own (hle_back_swap_count), so ds.c is built into the test alone
 find_package(Threads REQUIRED)
 add_executable(test_ds test_ds.c ${REPO_ROOT}/native/ds/ds.c)

@@ -83,12 +83,12 @@ object Logs {
   }
 
   /**
-   * Every session kept and the running one, as hakuX-logs-<now>.zip in the
+   * Every session kept and the running one, as RetroDX-logs-<now>.zip (RetroDX, #77) in the
    * folder tree; its name, or null if it couldn't be written.
    */
   fun export(context: Context, tree: Uri): String? {
     val dir = DocumentFile.fromTreeUri(context, tree) ?: return null
-    val name = "hakuX-logs-${fileStamp(System.currentTimeMillis())}"
+    val name = "RetroDX-logs-${fileStamp(System.currentTimeMillis())}"
     val doc = dir.createFile("application/zip", name) ?: return null
     val tmp = File(context.cacheDir, "logs-current.zip")
     try {
@@ -199,7 +199,7 @@ object Logs {
   }
 
   private fun sessionInfo(context: Context, start: Long): String =
-    "hakuX ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})${if (BuildConfig.DEBUG) ", debug build" else ""}\n" +
+    "RetroDX ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})${if (BuildConfig.DEBUG) ", debug build" else ""}, based on hakuX\n" +
       "session started ${stamp(start)}\n" +
       "device ${Build.MANUFACTURER} ${Build.MODEL} (${Build.DEVICE}), ${soc()}\n" +
       "Android ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT}), ${Build.FINGERPRINT}\n" +

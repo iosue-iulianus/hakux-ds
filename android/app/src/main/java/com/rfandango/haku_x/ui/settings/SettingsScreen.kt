@@ -38,6 +38,7 @@ import com.rfandango.haku_x.R
 import com.rfandango.haku_x.data.AppPrefs
 import com.rfandango.haku_x.data.Logs
 import com.rfandango.haku_x.data.PreviousVersion
+import com.rfandango.haku_x.ds.ui.AboutSection
 import com.rfandango.haku_x.data.Storage
 import com.rfandango.haku_x.data.Updates
 import com.rfandango.haku_x.ui.common.ActionItem
@@ -374,6 +375,7 @@ fun SettingsScreen(
         supportingContent = { Text(stringResource(R.string.settings_export_logs_desc)) },
         modifier = Modifier.clickable { pickLogsFolder.launch(null) },
       )
+      AboutSection() /* RetroDX (#77) */
     }
   }
 

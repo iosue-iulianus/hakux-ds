@@ -33,7 +33,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  * the APK is downloaded into the cache, checked to be this app signed as this app, and handed to the
  * system installer, which asks the user (UpdateInstallReceiver).
  *
- * hakuX DS: the fork's packages read the fork's own releases instead (DsUpdates), and take only
+ * RetroDX: the fork's packages read the fork's own releases instead (DsUpdates), and take only
  * an APK of their own package and key: hakuX's releases would replace the player's hakuX.
  */
 object Updates {
@@ -73,7 +73,7 @@ object Updates {
     return BuildConfig.VERSION_NAME
   }
 
-  /** hakuX DS: this build's release number, or a debug build's files/debug_update_version. */
+  /** RetroDX: this build's release number, or a debug build's files/debug_update_version. */
   private fun dsInstalledNumber(context: Context): Int {
     if (BuildConfig.DEBUG) {
       runCatching { File(context.filesDir, "debug_update_version").readText() }.getOrNull()
@@ -82,7 +82,7 @@ object Updates {
     return BuildConfig.DS_RELEASE
   }
 
-  /** hakuX DS: the fork's newest release, when newer than this build. */
+  /** RetroDX: the fork's newest release, when newer than this build. */
   private fun checkFork(context: Context): Release? {
     val conn = open(DsUpdates.LIST_URL)
     conn.setRequestProperty("Accept", "application/vnd.github+json")
@@ -110,7 +110,7 @@ object Updates {
    * Network and format failures throw.
    */
   suspend fun check(context: Context): Release? = withContext(Dispatchers.IO) {
-    // hakuX DS: hakuX's releases are another app (com.rfandango.haku_x), and
+    // RetroDX: hakuX's releases are another app (com.rfandango.haku_x), and
     // installing one from here would replace the player's hakuX: the fork
     // reads its own releases, any other package none.
     if (DsUpdates.isFork(context.packageName)) return@withContext checkFork(context)
@@ -210,7 +210,7 @@ object Updates {
     val pm = context.packageManager
     val flags = if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES else 0
     if (DsUpdates.isFork(context.packageName)) {
-      // hakuX DS: this app's own package, signed as this app is (the fork's debug builds have one
+      // RetroDX: this app's own package, signed as this app is (the fork's debug builds have one
       // key), so never hakuX
       val info = pm.getPackageArchiveInfo(apk.path, flags)
       val ours = pm.getPackageInfo(context.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
@@ -236,7 +236,7 @@ object Updates {
   suspend fun install(context: Context, apk: File) = withContext(Dispatchers.IO) {
     val installer = context.packageManager.packageInstaller
     val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
-    // hakuX DS: the fork replaces only itself
+    // RetroDX: the fork replaces only itself
     params.setAppPackageName(if (DsUpdates.isFork(context.packageName)) context.packageName else RELEASE_PACKAGE)
     params.setSize(apk.length())
     val id = installer.createSession(params)

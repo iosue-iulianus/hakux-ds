@@ -3,7 +3,7 @@ package com.rfandango.haku_x.ds
 import org.json.JSONArray
 
 /**
- * hakuX DS's own releases (iosue-iulianus/hakux-ds), for hakuX's updater (data/Updates.kt): the
+ * RetroDX's own releases (iosue-iulianus/hakux-ds, the repository's name from when it was hakuX DS), for hakuX's updater (data/Updates.kt): the
  * fork's packages read these, never hakuX's (an APK from there would replace the player's hakuX).
  *
  * Releases are tagged `dev-<N>`, all pre-releases for now (GitHub's releases/latest skips those, so
@@ -15,8 +15,8 @@ object DsUpdates {
   const val REPO = "iosue-iulianus/hakux-ds"
   /** The releases read: the newest first, as GitHub lists them; more than the fork will have unshipped. */
   const val LIST_URL = "https://api.github.com/repos/$REPO/releases?per_page=30"
-  /** The fork's application id; the debug build's adds ".debug". */
-  const val PACKAGE = "io.github.iosue_iulianus.hakux.ds"
+  /** The fork's application id (RetroDX's, #77); the debug build's adds ".debug". */
+  const val PACKAGE = "io.github.iosue_iulianus.retrodx"
 
   private val TAG = Regex("""^dev-(\d{1,6})$""")
 
@@ -26,8 +26,8 @@ object DsUpdates {
   /** dev-<N>'s N, or null for any other tag. */
   fun releaseNumber(tag: String): Int? = TAG.matchEntire(tag.trim())?.groupValues?.get(1)?.toIntOrNull()
 
-  /** How a release number reads to the player ("DS dev-2", after "hakuX " in the strings). */
-  fun versionLabel(n: Int): String = "DS dev-$n"
+  /** How a release number reads to the player ("dev-2", after "RetroDX " in the strings: res-ds). */
+  fun versionLabel(n: Int): String = "dev-$n"
 
   /**
    * The number a debug build reports instead of its own, from its files/debug_update_version (to
@@ -64,7 +64,7 @@ object DsUpdates {
         ?: continue
       best = Found(
         number = n,
-        name = r.optString("name").ifBlank { "hakuX ${versionLabel(n)}" },
+        name = r.optString("name").ifBlank { "RetroDX ${versionLabel(n)}" },
         notes = r.optString("body"),
         apkUrl = apk.getString("browser_download_url"),
         apkSize = apk.optLong("size"),

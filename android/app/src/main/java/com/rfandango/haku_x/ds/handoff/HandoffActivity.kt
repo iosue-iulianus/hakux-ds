@@ -12,10 +12,11 @@ import com.rfandango.haku_x.R
 import com.rfandango.haku_x.data.AppPrefs
 import com.rfandango.haku_x.data.Storage
 import com.rfandango.haku_x.ds.DsLog
+import com.rfandango.haku_x.ds.DsPrefs
 
 /**
  * Another app's setup request (ds/docs/handoff.md, HO-3 to HO-6): the games folder (through
- * Android's folder picker when hakuX DS can't read it yet), the graphics driver (through
+ * Android's folder picker when RetroDX can't read it yet), the graphics driver (through
  * GpuDriverHelper, as Settings' GPU driver screen adds one), then the answer. No window of its
  * own: the picker is the only thing shown, and only when needed.
  */
@@ -49,7 +50,7 @@ class HandoffActivity : ComponentActivity() {
     outState.putBoolean(KEY_PICKING, picking)
   }
 
-  /** HO-4: the folder asked for, at once when hakuX DS can read it, else through the picker. */
+  /** HO-4: the folder asked for, at once when RetroDX can read it, else through the picker. */
   private fun applyFolder() {
     request.folderUri?.let { uri ->
       Storage.persistPermission(this, uri, write = false)
@@ -74,7 +75,7 @@ class HandoffActivity : ComponentActivity() {
     pickFolder.launch(start)
   }
 
-  /** The folder trees hakuX DS holds a read grant for. */
+  /** The folder trees RetroDX holds a read grant for. */
   private fun readableTrees(): List<Uri> =
     contentResolver.persistedUriPermissions.filter { it.isReadPermission }.map { it.uri }
 
@@ -107,6 +108,8 @@ class HandoffActivity : ComponentActivity() {
         }
         else -> Handoff.DRIVER_ERROR_UNKNOWN_CHOICE
       }
+      /* a driver chosen by the other app: the first start doesn't ask again (#77) */
+      if (request.driver != null && error == null) DsPrefs(this).driverChosen = true
       val active = GpuDriverHelper.getActiveDriver()
       val inUse = if (active == null) Handoff.DRIVER_SYSTEM else active.name ?: active.libraryName ?: "custom"
       val anyFolder = AppPrefs(this).gamesFolders.any { Storage.isFolderReady(this, it) }

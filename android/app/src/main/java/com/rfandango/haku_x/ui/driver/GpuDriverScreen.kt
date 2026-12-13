@@ -26,6 +26,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -96,6 +98,16 @@ fun GpuDriverScreen(onBack: () -> Unit, vm: GpuDriverViewModel = viewModel()) {
           )
         }
         HorizontalDivider(Modifier.padding(vertical = 4.dp))
+        // RetroDX: the driver recommended for this device, downloaded and checked (ds/drivers)
+        s.recommended?.let { d ->
+          ActionItem(
+            title = stringResource(R.string.ds_driver_download, d.name),
+            summary = stringResource(R.string.ds_driver_download_desc, d.device, d.releasePage.removePrefix("https://")),
+            icon = ImageVector.vectorResource(R.drawable.ic_update),
+            enabled = enabled,
+            onClick = vm::downloadRecommended,
+          )
+        }
         ActionItem(
           title = stringResource(R.string.gpu_driver_add),
           summary = stringResource(R.string.gpu_driver_add_desc),

@@ -21,7 +21,7 @@ val hasReleaseKeystore = hasKeystoreProperties &&
   }
 
 /*
- * hakuX DS: Robolectric's Android libraries (a jar each SDK level the
+ * RetroDX: Robolectric's Android libraries (a jar each SDK level the
  * tests run on: 35, which most ask for, and 36, the default), resolved by
  * Gradle like any dependency (retried, cached) and run offline: Robolectric
  * downloaded them from Maven Central at test time, 400 MB a run, and on CI
@@ -47,15 +47,16 @@ android {
   ndkVersion = "29.0.14206865"
 
   defaultConfig {
-    // hakuX DS (the dual-screen fork): an application id of its own, so it
-    // installs beside hakuX with its own data, and never takes hakuX's place.
-    applicationId = "io.github.iosue_iulianus.hakux.ds"
+    // RetroDX (the dual-screen fork, #77; hakuX DS before): an application id
+    // of its own, so it installs beside hakuX with its own data, and never
+    // takes hakuX's place. The code keeps upstream's package (namespace).
+    applicationId = "io.github.iosue_iulianus.retrodx"
     minSdk = 28
     targetSdk = 36
 
     versionCode = 9
     versionName = "1.3.0-ds"
-    // hakuX DS: the fork's release this source is (its tag dev-<N>), for the
+    // RetroDX: the fork's release this source is (its tag dev-<N>), for the
     // updater (ds/DsUpdates.kt): raised in the commit a new release is tagged at
     buildConfigField("int", "DS_RELEASE", "4")
 
@@ -68,7 +69,7 @@ android {
 
   }
 
-  // hakuX DS: the second screen's page drawn on the host (Robolectric's
+  // RetroDX: the second screen's page drawn on the host (Robolectric's
   // native graphics) for its screenshot tests and the PC harness's check
   testOptions {
     unitTests {
@@ -103,7 +104,7 @@ android {
   buildTypes {
     debug {
       applicationIdSuffix = ".debug"
-      resValue("string", "app_name", "hakuX DS Debug")
+      resValue("string", "app_name", "RetroDX Debug")
       ndk {
         debugSymbolLevel = "NONE"
       }
@@ -120,7 +121,7 @@ android {
       )
     }
     release {
-      resValue("string", "app_name", "hakuX DS")
+      resValue("string", "app_name", "RetroDX")
       isMinifyEnabled = true
       proguardFiles(
         getDefaultProguardFile("proguard-android-optimize.txt"),
@@ -130,6 +131,14 @@ android {
         signingConfig = signingConfigs.getByName("release")
       }
     }
+  }
+
+  // RetroDX (#77): upstream's strings that name the app, with RetroDX's name
+  // (src/ds/res); a build type's resources replace main's, which stay
+  // upstream's for its merges.
+  sourceSets {
+    getByName("debug").res.srcDir("src/ds/res")
+    getByName("release").res.srcDir("src/ds/res")
   }
 
 
@@ -184,7 +193,7 @@ dependencies {
 
   // JVM unit tests (the hard disk image formats: data/hdd)
   testImplementation("junit:junit:4.13.2")
-  // hakuX DS: the page drawn on the host (screenshot tests, the PC harness's check)
+  // RetroDX: the page drawn on the host (screenshot tests, the PC harness's check)
   testImplementation("org.robolectric:robolectric:4.16")
 }
 

@@ -1,4 +1,4 @@
-# hakuX DS: builds the native core and the debug APK on every push to the
+# RetroDX: builds the native core and the debug APK on every push to the
 # ds branch, on every pull request into it, and by hand from the Actions
 # tab. The APK (and the unstripped core, for symbolizing crashes) are
 # attached to the run as artifacts. A change that can't affect the APK
@@ -14,7 +14,7 @@
 # Gradle explicitly (android.injected.signing.*): left in ~/.android, it was
 # passed over and Gradle made a new debug key for the run. Without the secret
 # the APK won't install over a build from another run.
-name: hakuX DS
+name: RetroDX
 
 on:
   push:
@@ -216,7 +216,7 @@ jobs:
 
       - name: Name
         id: v
-        run: echo "name=hakux-ds-$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
+        run: echo "name=retrodx-$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
 
       - uses: actions/upload-artifact@v7
         with:
