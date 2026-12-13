@@ -6,17 +6,17 @@ import android.provider.DocumentsContract
 import com.rfandango.haku_x.GpuDriverHelper
 
 /**
- * The handoff (ds/docs/handoff.md): another app (RetroDS) gives hakuX DS its games folder and
+ * The handoff (ds/docs/handoff.md): another app (RetroDS) gives RetroDX its games folder and
  * graphics driver (HandoffActivity) and starts a game in it (LauncherActivity). Its names, the
  * paths' mapping to the folder picker's documents, and the answer: no Android state here.
  */
 object Handoff {
   /** HO-2: the handoff's version; the manifest's meta-data META_VERSION says the same. */
   const val VERSION = 1
-  const val META_VERSION = "io.github.iosue_iulianus.hakux.ds.HANDOFF_VERSION"
+  const val META_VERSION = "io.github.iosue_iulianus.retrodx.HANDOFF_VERSION"
 
-  const val ACTION_SETUP = "io.github.iosue_iulianus.hakux.ds.action.SETUP"
-  const val ACTION_LAUNCH = "io.github.iosue_iulianus.hakux.ds.action.LAUNCH"
+  const val ACTION_SETUP = "io.github.iosue_iulianus.retrodx.action.SETUP"
+  const val ACTION_LAUNCH = "io.github.iosue_iulianus.retrodx.action.LAUNCH"
 
   const val EXTRA_VERSION = "handoff_version"
   const val EXTRA_GAMES_FOLDER = "games_folder"
@@ -111,7 +111,7 @@ object Handoff {
   }
 
   /**
-   * HO-7: a disc image's path as a document hakuX DS may read, through the games folder that holds
+   * HO-7: a disc image's path as a document RetroDX may read, through the games folder that holds
    * it (it can't read the path itself); null: in no folder of trees.
    */
   fun documentFor(path: String, trees: List<Uri>): Uri? {
@@ -175,12 +175,12 @@ object Handoff {
         " games_folder=$gamesFolder driver=$driver"
   }
 
-  /** A request newer than this hakuX DS: nothing applied. */
+  /** A request newer than this RetroDX: nothing applied. */
   fun unsupported(): Answer = Answer(STATUS_UNSUPPORTED)
 
   /**
    * The answer: folderAsked (a folder was in the request) and folderApplied (the path now readable,
-   * null when not), anyFolder (hakuX DS can read some games folder), the driver's refusal (null:
+   * null when not), anyFolder (RetroDX can read some games folder), the driver's refusal (null:
    * none, or none asked) and the driver in use.
    */
   fun answer(

@@ -88,7 +88,7 @@ class HandoffActivityTest {
     assertEquals(listOf(Handoff.MISSING_FOLDER), a.getStringArrayExtra(Handoff.EXTRA_MISSING)!!.toList())
   }
 
-  /** HO-4: a folder hakuX DS can't read yet opens the system's folder picker there, and waits. */
+  /** HO-4: a folder RetroDX can't read yet opens the system's folder picker there, and waits. */
   @Test fun aNewFolderOpensThePicker() {
     val activity = Robolectric.buildActivity(HandoffActivity::class.java,
       setup(Handoff.EXTRA_GAMES_FOLDER to "/storage/emulated/0/ROMs/xbox")).setup().get()
