@@ -8,6 +8,7 @@ import android.os.Bundle
 import android.util.Log
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -20,6 +21,8 @@ import com.rfandango.haku_x.data.SaveStateStore
 import com.rfandango.haku_x.data.Storage
 import com.rfandango.haku_x.data.hdd.Dashboard
 import com.rfandango.haku_x.data.hdd.HddStore
+import com.rfandango.haku_x.ds.DsLog
+import com.rfandango.haku_x.ds.handoff.Handoff
 import com.rfandango.haku_x.input.InputCapture
 import com.rfandango.haku_x.ui.HakuXApp
 import com.rfandango.haku_x.ui.theme.AppTheme
@@ -47,7 +50,9 @@ class LauncherActivity : ComponentActivity() {
     // the first start after the update from the xemu-based release: its data comes over first
     val needsMigration = !prefs.previousMigrated && PreviousVersion(this).find() != null
 
-    if (folderReady && launchExternal()) {
+    /* a frontend's game: straight to the core when hakuX DS can read it (hakuX DS: a folder
+     * set up is no longer needed for an image the frontend granted, ds/docs/handoff.md HO-7) */
+    if (launchExternal()) {
       return
     }
 
@@ -134,25 +139,53 @@ class LauncherActivity : ComponentActivity() {
   override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
     setIntent(intent)
-    if (AppPrefs(this).gamesFolders.any { Storage.hasReadPermission(this, it) }) {
-      launchExternal()
-    }
+    launchExternal()
   }
 
-  /** The game a frontend asked for, straight to the core; false: none asked. */
+  /**
+   * The game a frontend asked for, straight to the core; false: none asked, or one hakuX DS
+   * can't read (said in a message; the library or the setup opens instead).
+   */
   private fun launchExternal(): Boolean {
-    val external = externalGame() ?: return false
+    val asked = askedGame() ?: return false
+    val external = externalGame(asked)
+    DsLog.i("handoff: launch from ${referrer ?: "?"}: $asked -> ${external ?: "unreadable"}")
+    if (external == null) {
+      Toast.makeText(this, getString(R.string.ds_handoff_unreadable_game, File(asked).name), Toast.LENGTH_LONG).show()
+      intent = Intent(this, LauncherActivity::class.java) /* said once: not again on a recreation */
+      return false
+    }
     Storage.persistPermission(this, external, write = false)
     startCore(external, null, null, launchedExternally = true)
     return true
   }
 
-  private fun externalGame(): Uri? {
-    intent?.data?.let { return it }
-    val path = intent?.getStringExtra("rom_path") ?: return null
-    val file = File(path)
-    return if (file.isFile) Uri.fromFile(file) else null
+  /** The disc image the intent names: its data (a URI) or a path (Handoff.EXTRAS_ROM); null: none. */
+  private fun askedGame(): String? {
+    intent?.data?.let { return it.toString() }
+    return Handoff.EXTRAS_ROM.firstNotNullOfOrNull { intent?.getStringExtra(it)?.takeIf(String::isNotBlank) }
   }
+
+  /**
+   * The asked game as a URI hakuX DS can read: a content:// URI as given (the frontend's grant), a
+   * path (or a file:// URI) as itself where readable, else through the games folder holding it
+   * (HO-7); null: unreadable.
+   */
+  private fun externalGame(asked: String): Uri? {
+    val uri = Uri.parse(asked)
+    val path = when (uri.scheme) {
+      null -> asked
+      "file" -> uri.path ?: return null
+      else -> return uri.takeIf { readable(it) }
+    }
+    val file = File(path)
+    if (file.isFile && file.canRead()) return Uri.fromFile(file)
+    val trees = contentResolver.persistedUriPermissions.filter { it.isReadPermission }.map { it.uri }
+    return Handoff.documentFor(path, trees)?.takeIf { readable(it) }
+  }
+
+  private fun readable(uri: Uri): Boolean =
+    runCatching { contentResolver.openFileDescriptor(uri, "r")?.use { true } ?: false }.getOrDefault(false)
 
   /* Controllers' events to the controller settings first (InputCapture). */
   override fun dispatchKeyEvent(event: KeyEvent): Boolean =
