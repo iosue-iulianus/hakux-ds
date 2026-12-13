@@ -12,7 +12,10 @@
 set -euo pipefail
 repo=${GITHUB_REPOSITORY:-iosue-iulianus/hakux-ds}
 key_sha256=38ca1a23c8c1a6aced6f2df78cfcb2d5f75cc4e6367a6c0f12a6a32dd9f651fa
-package=io.github.iosue_iulianus.hakux.ds.debug
+package=io.github.iosue_iulianus.retrodx.debug
+# the last release of hakuX DS, the app before RetroDX (#77): a new package, so
+# its players install the next release by hand, once
+last_hakux_ds=4
 
 # N of dev-N, or nothing
 tag_number() { [[ $1 =~ ^dev-([0-9]+)$ ]] && echo "${BASH_REMATCH[1]}" || true; }
@@ -33,10 +36,10 @@ previous_tag() {
 # what the notes say before GitHub's list of merged pull requests
 preface() {
   local tag=$1 prev=$2
-  echo "A dev build of hakuX DS: test builds, expect rough edges. It installs beside hakuX as its own app (\"hakuX DS Debug\")."
+  echo "A dev build of RetroDX: test builds, expect rough edges. It installs beside hakuX as its own app (\"RetroDX Debug\")."
   echo
-  if [ "$prev" = dev-1 ]; then
-    echo "**On dev-1?** dev-1 has no updater: install this release by hand, once (download \`hakux-ds-$tag.apk\` below). From this release on, the app tells you about new releases itself (Settings, Updates)."
+  if [ -n "$prev" ] && [ "$(tag_number "$prev")" -le "$last_hakux_ds" ]; then
+    echo "**Coming from hakuX DS?** hakuX DS is now RetroDX, a new app beside it with nothing carried over: install RetroDX by hand, once (download \`retrodx-$tag.apk\` below; hakuX DS's own updater can't install it), set it up (its first start asks for the games folder and the graphics driver), then remove hakuX DS. From then on, RetroDX tells you about new releases itself (Settings, Updates)."
     echo
   fi
 }
@@ -92,15 +95,15 @@ release() {
     gh api "repos/$repo/releases/generate-notes" -f tag_name="$tag" -f target_commitish="$sha" \
       ${prev:+-f previous_tag_name="$prev"} --jq .body
   } > "$notes"
-  cp "$apk" "$dir/hakux-ds-$tag.apk"
+  cp "$apk" "$dir/retrodx-$tag.apk"
   if [ "$dry" = --dry-run ]; then
-    echo "a dry run: $tag would be published as a pre-release with hakux-ds-$tag.apk, these notes:"
+    echo "a dry run: $tag would be published as a pre-release with retrodx-$tag.apk, these notes:"
     echo "-----"
     cat "$notes"
     return
   fi
-  gh release create "$tag" "$dir/hakux-ds-$tag.apk" -R "$repo" --verify-tag --prerelease \
-    --title "hakuX DS $tag" --notes-file "$notes"
+  gh release create "$tag" "$dir/retrodx-$tag.apk" -R "$repo" --verify-tag --prerelease \
+    --title "RetroDX $tag" --notes-file "$notes"
   echo "::notice title=Release::$tag published"
 }
 
@@ -120,8 +123,10 @@ selftest() {
   check "the tag before dev-3" "$(printf 'dev-1\nv1.3.0\ndev-2\ndev-10\n' | previous_tag 3)" dev-2
   check "the tag before dev-11" "$(printf 'dev-1\ndev-2\ndev-10\n' | previous_tag 11)" dev-10
   check "none before dev-1" "$(printf 'dev-1\nv1.3.0\n' | previous_tag 1)" ""
-  check "dev-1's players told after dev-1" "$(preface dev-2 dev-1 | grep -c 'install this release by hand')" 1
-  check "not after dev-2" "$(preface dev-3 dev-2 | grep -c 'by hand')" 0
+  check "hakuX DS's players told after dev-4" "$(preface dev-5 dev-4 | grep -c 'install RetroDX by hand')" 1
+  check "and after dev-1" "$(preface dev-5 dev-1 | grep -c 'install RetroDX by hand')" 1
+  check "not after RetroDX's first" "$(preface dev-6 dev-5 | grep -c 'by hand')" 0
+  check "not for the first release" "$(preface dev-1 '' | grep -c 'by hand')" 0
   [ "$fails" = 0 ] && echo "self-test: all passed" || { echo "self-test: $fails failed"; return 1; }
 }
 

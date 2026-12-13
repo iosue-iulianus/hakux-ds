@@ -47,15 +47,16 @@ android {
   ndkVersion = "29.0.14206865"
 
   defaultConfig {
-    // hakuX DS (the dual-screen fork): an application id of its own, so it
-    // installs beside hakuX with its own data, and never takes hakuX's place.
-    applicationId = "io.github.iosue_iulianus.hakux.ds"
+    // RetroDX (the dual-screen fork, #77; hakuX DS before): an application id
+    // of its own, so it installs beside hakuX with its own data, and never
+    // takes hakuX's place. The code keeps upstream's package (namespace).
+    applicationId = "io.github.iosue_iulianus.retrodx"
     minSdk = 28
     targetSdk = 36
 
     versionCode = 9
     versionName = "1.3.0-ds"
-    // hakuX DS: the fork's release this source is (its tag dev-<N>), for the
+    // RetroDX: the fork's release this source is (its tag dev-<N>), for the
     // updater (ds/DsUpdates.kt): raised in the commit a new release is tagged at
     buildConfigField("int", "DS_RELEASE", "4")
 
@@ -103,7 +104,7 @@ android {
   buildTypes {
     debug {
       applicationIdSuffix = ".debug"
-      resValue("string", "app_name", "hakuX DS Debug")
+      resValue("string", "app_name", "RetroDX Debug")
       ndk {
         debugSymbolLevel = "NONE"
       }
@@ -120,7 +121,7 @@ android {
       )
     }
     release {
-      resValue("string", "app_name", "hakuX DS")
+      resValue("string", "app_name", "RetroDX")
       isMinifyEnabled = true
       proguardFiles(
         getDefaultProguardFile("proguard-android-optimize.txt"),
