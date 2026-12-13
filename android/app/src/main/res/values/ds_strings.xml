@@ -1,0 +1,8 @@
+<resources>
+  <!-- hakuX DS's own strings (the fork's, out of upstream's strings.xml). -->
+
+  <!-- The handoff (ds/docs/handoff.md): over the folder picker another app's setup opens. -->
+  <string name="ds_handoff_pick_folder">To let hakuX DS read your Xbox games: tap Use this folder, then Allow.</string>
+  <!-- A launch from another app whose disc image hakuX DS can't read (HO-7). -->
+  <string name="ds_handoff_unreadable_game">hakuX DS can\'t read %1$s: it isn\'t in a games folder hakuX DS can read. Set hakuX DS up again from the app that started it.</string>
+</resources>
