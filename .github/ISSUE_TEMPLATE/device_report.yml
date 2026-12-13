@@ -1,11 +1,11 @@
 name: Device report
-description: hakuX DS on a handheld other than the Retroid Pocket Duo
+description: RetroDX on a handheld other than the Retroid Pocket Duo
 labels: [device]
 body:
   - type: markdown
     attributes:
       value: |
-        hakuX DS is built and tested on the Retroid Pocket Duo. Reports from other dual-screen handhelds tell us what works there and what to fix.
+        RetroDX is built and tested on the Retroid Pocket Duo. Reports from other dual-screen handhelds tell us what works there and what to fix.
   - type: input
     id: device
     attributes:

@@ -1,6 +1,7 @@
-# hakuX DS: notes for Claude sessions
+# RetroDX: notes for Claude sessions
 
-hakuX DS is a fork of the hakuX Xbox emulator for Android that gives
+RetroDX (hakuX DS until #77, Dec 2026; the repository keeps the name
+hakux-ds) is a fork of the hakuX Xbox emulator for Android that gives
 original Xbox games a second screen on dual-screen handhelds. It is built
 for the **Retroid Pocket Duo** (Android 16): top screen 1920x1080 (16:9),
 bottom screen 1280x960 (4:3, touch), both at 120 Hz. The first game is
@@ -13,8 +14,15 @@ as working until it has run on the Duo.
 Read first: this file, then `ds/docs/nfl2k5.md` (the game's rules, its
 measured addresses and the approaches already tried and retired). The
 root `HANDOFF.md` is upstream hakuX's archived handoff, not this fork's.
-How another app (RetroDS) sets hakuX DS up and starts a game in it, the
+How another app (RetroDS) sets RetroDX up and starts a game in it, the
 handoff's format and version: `ds/docs/handoff.md` (`ds/handoff/`).
+RetroDX's own pieces beside upstream's: the recommended graphics driver
+(`ds/drivers/RecommendedDriver.kt`: one release per device, pinned to its
+size and SHA-256, downloaded from its own page, never bundled), the first
+start's driver step (`ds/ui/DriverSetupScreen.kt`), upstream's strings
+that name the app with RetroDX's name (`android/app/src/ds/res`, over
+upstream's untouched `strings.xml`), and the launcher icon
+(`ds/tools/retrodx_icon.py`, from the owner's RetroDX logo).
 
 **Open work is the fork's GitHub issues** (`gh issue list -R
 iosue-iulianus/hakux-ds`); the `next` label marks the owner's current
@@ -135,14 +143,14 @@ gh run list -R iosue-iulianus/hakux-ds -b ds --json databaseId,headSha
 gh run watch ID --exit-status -R iosue-iulianus/hakux-ds
 gh run download ID -R iosue-iulianus/hakux-ds -D apk/<sha>
 adb connect <duo-ip>:5555           # wireless adb
-adb install -r apk/<sha>/*.apk      # io.github.iosue_iulianus.hakux.ds.debug
+adb install -r apk/<sha>/*.apk      # io.github.iosue_iulianus.retrodx.debug
 ```
 
 Never uninstall, clear or install over the player's own hakuX
 (`com.rfandango.haku_x`); check its `lastUpdateTime` is unchanged after an
 install.
 
-Debug switches (`adb shell setprop ...`):
+Debug switches (`adb shell setprop ...`; their names kept from hakuX DS):
 
 - `debug.hakux.ds.off 1`: no second screen at all (the game as hakuX runs
   it), read when the game starts.
@@ -193,13 +201,14 @@ To cut a release (only when the owner asks):
    on `ds`, N is above every earlier release and `dev-N` isn't published;
    waits for CI's build of that commit and checks its APK is signed with
    the fork's key and is the fork's package; then publishes it as the
-   pre-release `dev-N` (`hakux-ds-dev-N.apk`), its notes the pull
-   requests merged since the last release (and, after `dev-1`, the note
-   to install it by hand once).
+   pre-release `dev-N` (`retrodx-dev-N.apk`), its notes the pull
+   requests merged since the last release (and, after hakuX DS's last,
+   `dev-4`, the note to install RetroDX by hand once: a new package).
 4. Keep earlier releases: the README's images are their assets.
 
-`dev-1` has no updater: its players install the first release after it by
-hand, once, and that release's notes say so.
+RetroDX is a new package (`io.github.iosue_iulianus.retrodx`, #77), so
+hakuX DS's builds (dev-4 and earlier) can't update to it: their players
+install RetroDX's first release by hand, once, and its notes say so.
 
 To try the update path on a device: put an older number in the debug
 build's `files/debug_update_version` (`echo 0 > ...` with `run-as`), then

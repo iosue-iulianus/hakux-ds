@@ -1,11 +1,11 @@
 name: Bug report
-description: Something in hakuX DS doesn't work as it should
+description: Something in RetroDX doesn't work as it should
 labels: [bug]
 body:
   - type: markdown
     attributes:
       value: |
-        Thanks for the report. hakuX DS is a fork of hakuX that adds a second screen; for a problem that also happens in hakuX itself (the game crashes or looks wrong with the second screen off), please report it to [hakuX](https://github.com/rfandango/hakuX/issues) as well.
+        Thanks for the report. RetroDX is a fork of hakuX that adds a second screen; for a problem that also happens in hakuX itself (the game crashes or looks wrong with the second screen off), please report it to [hakuX](https://github.com/rfandango/hakuX/issues) as well.
   - type: textarea
     id: what
     attributes:
