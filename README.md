@@ -2,7 +2,7 @@
 
 **Original Xbox games with a second screen, on dual-screen Android handhelds.** Part of the [RetroDS](https://github.com/iosue-iulianus/retro-ds) family: RetroDS can install it, set it up and start its games from its own game list.
 
-**Based on [hakuX](https://github.com/rfandango/hakuX)**, the original Xbox emulator for Android by rfandango: RetroDX is an unofficial fork that adds the second screen. It was called hakuX DS until December 2026.
+**Based on [hakuX](https://github.com/rfandango/hakuX)**, the original Xbox emulator for Android by rfandango: RetroDX is an unofficial fork that adds the second screen.
 
 The game runs on the top screen as hakuX runs it. The bottom touch screen shows what the game would have put on a second screen if it had one, drawn live from your disc and the running game.
 
