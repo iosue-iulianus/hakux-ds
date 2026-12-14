@@ -16,7 +16,10 @@ measured addresses and the approaches already tried and retired). The
 root `HANDOFF.md` is upstream hakuX's archived handoff, not this fork's.
 How another app (RetroDS) sets RetroDX up and starts a game in it, the
 handoff's format and version: `ds/docs/handoff.md` (`ds/handoff/`).
-RetroDX's own pieces beside upstream's: the recommended graphics driver
+RetroDX's own pieces beside upstream's: the per-device table
+(`ds/devices/RecommendedSettings.kt`, #84: each known device by its
+`Build.MODEL`, its recommended driver and render scale, the scale set at
+a fresh install's first start), the recommended graphics driver
 (`ds/drivers/RecommendedDriver.kt`: one release per device, pinned to its
 size and SHA-256, downloaded from its own page, never bundled), the first
 start's driver step (`ds/ui/DriverSetupScreen.kt`), upstream's strings

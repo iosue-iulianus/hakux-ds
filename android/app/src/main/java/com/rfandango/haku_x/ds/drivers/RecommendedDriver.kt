@@ -2,9 +2,9 @@ package com.rfandango.haku_x.ds.drivers
 
 import android.content.Context
 import android.net.Uri
-import android.os.Build
 import com.rfandango.haku_x.BuildConfig
 import com.rfandango.haku_x.GpuDriverHelper
+import com.rfandango.haku_x.ds.devices.RecommendedSettings
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -18,8 +18,8 @@ import java.security.MessageDigest
  * The graphics driver recommended for this device (#77), downloaded from its own release page,
  * never bundled or re-hosted, and pinned: one release, its size and its SHA-256. A download that
  * doesn't match isn't used. Put in use through GpuDriverHelper, as a package added in Settings, GPU
- * driver. Devices without one choose a driver file or keep the system driver; how recommendations
- * are kept for other devices is decided later.
+ * driver. Devices without one choose a driver file or keep the system driver. Which device gets which
+ * driver: RecommendedSettings (#84).
  */
 object RecommendedDriver {
   data class Driver(
@@ -54,29 +54,13 @@ object RecommendedDriver {
     sha256 = "f8d7ff8abb0493d1b4ba99094509548f97d944682fabe504c08192707f9ad11e",
   )
 
-  /** The Duo's chip (Build.SOC_MODEL, Android 12 and later; its ro.soc.model, device, Dec 14, 2026). */
-  private const val DUO_SOC = "CQ7790S"
-
   /**
-   * The driver recommended for a device, or null: none (the player then chooses a driver file or
-   * keeps the system driver: the owner, Dec 14, 2026). The Duo by its model name (Build.MODEL,
-   * "Retroid Pocket Duo", in any case and spacing; not a longer name: a later model may have another
-   * GPU), or by its chip when the name says something else (another firmware).
+   * This device's driver, where it can load a custom driver at all; null: none (the player then
+   * chooses a driver file or keeps the system driver: the owner, Dec 14, 2026). Which device gets
+   * which: RecommendedSettings, the one table for the driver and the render scale (#84).
    */
-  fun forDevice(model: String, soc: String): Driver? {
-    val name = model.lowercase().replace(Regex("[^a-z0-9]+"), "")
-    return when {
-      name == "retroidpocketduo" -> TURNIP_DUO
-      soc.trim().equals(DUO_SOC, ignoreCase = true) -> TURNIP_DUO
-      else -> null
-    }
-  }
-
-  /** This device's, where it can load a custom driver at all. */
-  fun forThisDevice(): Driver? {
-    val soc = if (Build.VERSION.SDK_INT >= 31) Build.SOC_MODEL ?: "" else ""
-    return forDevice(Build.MODEL ?: "", soc).takeIf { GpuDriverHelper.supportsCustomDriverLoading() }
-  }
+  fun forThisDevice(): Driver? =
+    RecommendedSettings.forThisDevice()?.driver?.takeIf { GpuDriverHelper.supportsCustomDriverLoading() }
 
   /** Why a download wasn't used. */
   enum class Error { NETWORK, SIZE, CHECKSUM, NOT_A_DRIVER }

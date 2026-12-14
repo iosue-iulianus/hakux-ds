@@ -17,7 +17,16 @@ class DsPrefs(context: Context) {
     get() = sp.getBoolean(KEY_DRIVER_CHOSEN, false)
     set(value) = sp.edit { putBoolean(KEY_DRIVER_CHOSEN, value) }
 
+  /**
+   * The first start's recommended render scale was looked at (#84, RecommendedSettings
+   * .applyAtFirstStart): once per install, applied or not.
+   */
+  var renderScaleRecommended: Boolean
+    get() = sp.getBoolean(KEY_SCALE_RECOMMENDED, false)
+    set(value) = sp.edit { putBoolean(KEY_SCALE_RECOMMENDED, value) }
+
   companion object {
     private const val KEY_DRIVER_CHOSEN = "ds_driver_chosen"
+    private const val KEY_SCALE_RECOMMENDED = "ds_render_scale_recommended"
   }
 }

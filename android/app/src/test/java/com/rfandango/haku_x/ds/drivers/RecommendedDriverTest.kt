@@ -2,36 +2,14 @@ package com.rfandango.haku_x.ds.drivers
 
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertSame
 import org.junit.Assert.fail
 import org.junit.Test
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.security.MessageDigest
 
-/** The recommended driver (#77): which device gets one, and a download checked against its pin. */
+/** The recommended driver (#77): its pin, and a download checked against it (which device gets one: RecommendedSettingsTest). */
 class RecommendedDriverTest {
-  @Test fun theDuoByItsName() {
-    assertSame(RecommendedDriver.TURNIP_DUO, RecommendedDriver.forDevice("Retroid Pocket Duo", ""))
-    assertSame(RecommendedDriver.TURNIP_DUO, RecommendedDriver.forDevice("RETROID POCKET DUO", ""))
-    assertSame(RecommendedDriver.TURNIP_DUO, RecommendedDriver.forDevice(" Retroid-Pocket_Duo ", ""))
-  }
-
-  /** Another firmware's name: the Duo by its chip. */
-  @Test fun theDuoByItsChip() {
-    assertSame(RecommendedDriver.TURNIP_DUO, RecommendedDriver.forDevice("sun", "CQ7790S"))
-    assertSame(RecommendedDriver.TURNIP_DUO, RecommendedDriver.forDevice("", "cq7790s"))
-  }
-
-  /** Not recognised: no recommendation (a file or the system driver), a later model included. */
-  @Test fun otherDevicesHaveNone() {
-    assertNull(RecommendedDriver.forDevice("Retroid Pocket Duo 2", "SM8650"))
-    assertNull(RecommendedDriver.forDevice("Retroid Pocket 5", "SM8250"))
-    assertNull(RecommendedDriver.forDevice("Pixel 9", "Tensor G4"))
-    assertNull(RecommendedDriver.forDevice("", ""))
-  }
-
   /** The pin: the release's own page and asset, never a copy elsewhere. */
   @Test fun theDuosPin() {
     val d = RecommendedDriver.TURNIP_DUO
