@@ -142,4 +142,45 @@ class HandoffTest {
     assertEquals(Handoff.STATUS_UNSUPPORTED, u.getStringExtra(Handoff.EXTRA_STATUS))
     assertEquals(0, u.getStringArrayExtra(Handoff.EXTRA_MISSING)!!.size)
   }
+
+  /** HO-10: render_scale, an int from 1 to 4; anything else refused with its reason, never guessed. */
+  @Test fun theRenderScaleIsReadStrictly() {
+    fun req(i: Intent) = Handoff.request(i)
+    for (n in 1..4) {
+      val r = req(Intent().putExtra(Handoff.EXTRA_RENDER_SCALE, n))
+      assertEquals(n, r.renderScale)
+      assertNull(r.renderScaleError)
+    }
+    val absent = req(Intent().putExtra(Handoff.EXTRA_DRIVER, "system"))
+    assertNull(absent.renderScale)
+    assertNull(absent.renderScaleError)
+    for (n in listOf(0, 5, -1, 100)) {
+      val r = req(Intent().putExtra(Handoff.EXTRA_RENDER_SCALE, n))
+      assertNull(r.renderScale)
+      assertEquals(Handoff.RENDER_SCALE_ERROR_OUT_OF_RANGE, r.renderScaleError)
+    }
+    val text = req(Intent().putExtra(Handoff.EXTRA_RENDER_SCALE, "3"))
+    assertNull(text.renderScale)
+    assertEquals(Handoff.RENDER_SCALE_ERROR_NOT_AN_INT, text.renderScaleError)
+    assertEquals(Handoff.RENDER_SCALE_ERROR_NOT_AN_INT, req(Intent().putExtra(Handoff.EXTRA_RENDER_SCALE, 3L)).renderScaleError)
+    assertEquals(Handoff.RENDER_SCALE_ERROR_NOT_AN_INT, req(Intent().putExtra(Handoff.EXTRA_RENDER_SCALE, 3.0f)).renderScaleError)
+    assertEquals(Handoff.RENDER_SCALE_ERROR_NOT_AN_INT, req(Intent().putExtra(Handoff.EXTRA_RENDER_SCALE, null as String?)).renderScaleError)
+  }
+
+  /** HO-10 in the answer: a refused render_scale is missing, with its reason; the scale in use always told. */
+  @Test fun theRenderScaleInTheAnswer() {
+    val ok = Handoff.answer(false, null, true, null, "system", renderScaleInUse = 3)
+    assertEquals(Handoff.STATUS_APPLIED, ok.status)
+    val i = ok.toIntent()
+    assertEquals(3, i.getIntExtra(Handoff.EXTRA_RENDER_SCALE, 0))
+    assertFalse(i.hasExtra(Handoff.EXTRA_RENDER_SCALE_ERROR))
+
+    val bad = Handoff.answer(false, null, true, null, "system", Handoff.RENDER_SCALE_ERROR_OUT_OF_RANGE, 1)
+    assertEquals(Handoff.STATUS_INCOMPLETE, bad.status)
+    assertEquals(listOf(Handoff.MISSING_RENDER_SCALE), bad.missing)
+    val j = bad.toIntent()
+    assertEquals("out_of_range", j.getStringExtra(Handoff.EXTRA_RENDER_SCALE_ERROR))
+    assertEquals(1, j.getIntExtra(Handoff.EXTRA_RENDER_SCALE, 0))
+    assertTrue(bad.describe().contains("render_scale_error=out_of_range"))
+  }
 }

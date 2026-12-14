@@ -17,7 +17,8 @@ import com.rfandango.haku_x.ds.DsPrefs
 /**
  * Another app's setup request (ds/docs/handoff.md, HO-3 to HO-6): the games folder (through
  * Android's folder picker when RetroDX can't read it yet), the graphics driver (through
- * GpuDriverHelper, as Settings' GPU driver screen adds one), then the answer. No window of its
+ * GpuDriverHelper, as Settings' GPU driver screen adds one), the render scale (HO-10), then the
+ * answer. No window of its
  * own: the picker is the only thing shown, and only when needed.
  */
 class HandoffActivity : ComponentActivity() {
@@ -108,13 +109,19 @@ class HandoffActivity : ComponentActivity() {
         }
         else -> Handoff.DRIVER_ERROR_UNKNOWN_CHOICE
       }
+      /* HO-10: the render scale, when one was asked for and is 1 to 4 (#84) */
+      val prefs = AppPrefs(this)
+      request.renderScale?.let { prefs.renderScale = it }
       /* a driver chosen by the other app: the first start doesn't ask again (#77) */
       if (request.driver != null && error == null) DsPrefs(this).driverChosen = true
       val active = GpuDriverHelper.getActiveDriver()
       val inUse = if (active == null) Handoff.DRIVER_SYSTEM else active.name ?: active.libraryName ?: "custom"
-      val anyFolder = AppPrefs(this).gamesFolders.any { Storage.isFolderReady(this, it) }
+      val anyFolder = prefs.gamesFolders.any { Storage.isFolderReady(this, it) }
       val folderAsked = request.folderPath != null || request.folderUri != null
-      val answer = Handoff.answer(folderAsked, folderApplied, anyFolder, error, inUse)
+      val answer = Handoff.answer(
+        folderAsked, folderApplied, anyFolder, error, inUse,
+        renderScaleError = request.renderScaleError, renderScaleInUse = prefs.renderScale,
+      )
       runOnUiThread { finishWith(answer) }
     }.start()
   }
