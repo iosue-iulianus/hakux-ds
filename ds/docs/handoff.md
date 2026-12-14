@@ -170,16 +170,24 @@ its tests (`android/app/src/test/.../ds/handoff/`).
   `io.github.iosue_iulianus.retrodx.action.SETTINGS`, package RetroDX's
   (`setPackage`), no extras. It opens straight on Settings, never on the
   library and never on the first start's setup, even when that is still
-  to do (it waits for RetroDX's own next start). Settings opens where it
-  always does (`ds/docs/settings.md`, #89): in a window of its own, on
-  the second screen where there is one (the Retroid Pocket Duo's bottom
-  screen), on the only screen otherwise; RetroDX picks the screen, the
-  other app passes none. Back on Settings' first page closes it and
-  returns to the app that asked, with nothing of RetroDX's in between:
-  RetroDX brings the task it was asked from to the front again, without
-  an animation, so the pad goes back to that app on its screen (opened
-  from the library's gear, closing it brings the library back instead). No slide: the other app adds `FLAG_ACTIVITY_NO_ANIMATION`;
-  the request's own activity has no window and goes without one either.
+  to do (it waits for RetroDX's own next start). Settings opens where the
+  request was started (#97): on the display the other app started it on
+  (RetroDS: the main display, `setLaunchDisplayId(Display.DEFAULT_DISPLAY)`),
+  never moved to the second screen as RetroDX's own gear does
+  (`ds/docs/settings.md`, #89): there it would sit under the other app's
+  own second screen (a Presentation, above every app's windows), out of
+  sight and without the pad (the Duo, Dec 14, 2026). Started from the
+  other app's activity without `FLAG_ACTIVITY_NEW_TASK` (RetroDS's way),
+  Settings opens inside that app's task, over it, as a game started there
+  does (#87): it takes the pad, and Back on Settings' first page is a
+  close inside that task, back to the app that asked with nothing of
+  RetroDX's in between and no slide (a switch between two apps' tasks,
+  Android slides whatever RetroDX asks). Started in a task of its own
+  (`FLAG_ACTIVITY_NEW_TASK`: adb, other frontends), Settings opens in its
+  own task, on that display, and Back brings the task it was asked from to
+  the front again. No slide either way: the other app adds
+  `FLAG_ACTIVITY_NO_ANIMATION`; the request's own activity has no window
+  and goes without one either.
   Nothing is answered (a plain `startActivity`): what the player changes
   there is RetroDX's own, as ever, and the other app sees it in the next
   SETUP answer (HO-6). A RetroDX from before it has no such action: the
@@ -224,7 +232,7 @@ startActivity(play, ActivityOptions.makeBasic()
 // open RetroDX's own Settings (HO-11), where this RetroDX has it; else its library
 Intent settings = new Intent(PREFIX + ".action.SETTINGS").setPackage(RETRODX);
 Intent open = pm.resolveActivity(settings, 0) != null ? settings : pm.getLaunchIntentForPackage(RETRODX);
-open.addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION);
+open.addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION);   // no NEW_TASK: Settings opens in this task, on this display
 startActivity(open, ActivityOptions.makeCustomAnimation(this, 0, 0).toBundle());
 ```
 
