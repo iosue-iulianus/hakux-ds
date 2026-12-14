@@ -17,7 +17,16 @@ class DsPrefs(context: Context) {
     get() = sp.getBoolean(KEY_DRIVER_CHOSEN, false)
     set(value) = sp.edit { putBoolean(KEY_DRIVER_CHOSEN, value) }
 
+  /**
+   * Another app's setups applied on this install (#80, HandoffActivity): the first start, when it
+   * sees this change, looks at its steps again (ds/ui/FirstStart).
+   */
+  var handoffsApplied: Int
+    get() = sp.getInt(KEY_HANDOFFS, 0)
+    set(value) = sp.edit { putInt(KEY_HANDOFFS, value) }
+
   companion object {
     private const val KEY_DRIVER_CHOSEN = "ds_driver_chosen"
+    private const val KEY_HANDOFFS = "ds_handoffs_applied"
   }
 }

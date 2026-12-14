@@ -10,6 +10,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -32,10 +33,15 @@ import com.rfandango.haku_x.ui.common.OnboardingPage
  * BIOS, flash or disk image is asked for).
  */
 @Composable
-fun SetupScreen(onDone: () -> Unit) {
+fun SetupScreen(
+  onDone: () -> Unit,
+  /** RetroDX: changes when another app's setup has applied meanwhile: the folder read again (#80). */
+  refresh: Int = 0,
+) {
   val context = LocalContext.current
   val prefs = remember { AppPrefs(context) }
   var folder by remember { mutableStateOf(prefs.gamesFolderUri) }
+  LaunchedEffect(refresh) { folder = prefs.gamesFolderUri }
   val ready = remember(folder) { Storage.isFolderReady(context, folder) }
 
   val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->

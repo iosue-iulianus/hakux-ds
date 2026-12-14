@@ -112,6 +112,15 @@ its tests (`android/app/src/test/.../ds/handoff/`).
   `missing` lists `games_folder` whenever RetroDX has no readable games
   folder at all, asked for or not: a game can't start without one.
 
+  What a setup applied counts as done on RetroDX's own first start (#80):
+  a folder RetroDX can read, a driver chosen (`system` or a package
+  applied). A first start already open (the player opened RetroDX before
+  the other app sent its setup) moves past those steps as soon as the
+  setup applies, or when it next comes to the front; one opened after
+  starts past them. The answer comes back to the other app either way:
+  the setup's window is in the other app's task, never RetroDX's (checked
+  with `ds/tools/handoff-caller`, #80).
+
 - **HO-10** The render scale (#84, added in version 1: optional, so the
   version stays 1; a RetroDX from before it ignores the extra and its
   answer has no `render_scale`): `render_scale`, an **int** from 1 to 4,
