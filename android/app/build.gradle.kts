@@ -59,7 +59,7 @@ android {
     // reads DS_RELEASE (ds/DsUpdates.kt), another app (RetroDS) reads the
     // version code, 100 + N (#94, ds/docs/handoff.md HO-12): above every build
     // before (9), so a release installs over them. ds/ci/release.sh reads N here.
-    val dsRelease = 8
+    val dsRelease = 9
     versionCode = 100 + dsRelease
     versionName = "1.3.0-ds"
     buildConfigField("int", "DS_RELEASE", "$dsRelease")
