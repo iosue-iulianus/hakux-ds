@@ -15,6 +15,8 @@ import android.widget.TextView;
  * FLAG_ACTIVITY_NO_ANIMATION, no NEW_TASK) and shows its answer; and LAUNCH as RetroDS does
  * (RetrodxBridge.launch: FLAG_ACTIVITY_NO_ANIMATION, a 0, 0 animation, the main display). Started
  * with extras from adb (pkg, folder, driver, scale, send=true; rom, launch=true) it sends at once;
+ * with then_launch=true beside send=true, LAUNCH goes out as soon as SETUP's answer is applied, as
+ * RetroDS sends it (#128: 74 ms after the answer, on a fresh install);
  * each answer and each return to the front is logged at error level (the Duo drops lower ones)
  * under the tag handoff-caller.
  */
@@ -96,6 +98,10 @@ public class CallerActivity extends Activity {
                 + " driver=" + (data != null ? data.getStringExtra("driver") : null);
         Log.e(TAG, "answer: " + s);
         text.setText(s);
+        /* RetroDS's way: LAUNCH right after an applied setup */
+        if (getIntent().getBooleanExtra("then_launch", false) && data != null && "applied".equals(data.getStringExtra("status"))) {
+            launch(getIntent());
+        }
     }
 
     @Override protected void onResume() {

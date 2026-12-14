@@ -24,6 +24,10 @@ adb logcat -s handoff-caller hakuX-ds                         # its lines are at
 adb shell am start -n io.github.iosue_iulianus.handoffcaller/.CallerActivity \
   --es folder /storage/emulated/0/ROMs/xbox --ez send true
 # also: --es driver system, --ei scale 3, --es pkg io.github.iosue_iulianus.retrodx
+# RetroDS's first start: SETUP, then LAUNCH as soon as the answer is applied
+adb shell am start -n io.github.iosue_iulianus.handoffcaller/.CallerActivity \
+  --es folder /storage/emulated/0/ROMs/xbox --es driver system --ei scale 3 \
+  --es rom "/storage/emulated/0/ROMs/xbox/ESPN NFL 2K5 (USA).xiso.iso" --ez send true --ez then_launch true
 # LAUNCH a disc image by path
 adb shell am start -n io.github.iosue_iulianus.handoffcaller/.CallerActivity \
   --es rom "/storage/emulated/0/ROMs/xbox/ESPN NFL 2K5 (USA).xiso.iso" --ez launch true
