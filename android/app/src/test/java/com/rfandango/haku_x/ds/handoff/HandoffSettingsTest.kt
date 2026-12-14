@@ -42,6 +42,13 @@ class HandoffSettingsTest {
     assertTrue("exported", found.activityInfo.exported)
   }
 
+  /*
+   * The system's Back on Settings' first page closing through SettingsActivity.close (the asking
+   * app's task to the front) is checked on the Duo (adb's KEYCODE_BACK, the log's "settings:
+   * closed"), not here: SettingsActivity never goes idle under Robolectric (its setup's idle runs
+   * without end, host, Dec 14, 2026), so it can't be built in a test.
+   */
+
   /** Bringing the app that asked to the front again (SettingsWindow.returnTo) needs REORDER_TASKS. */
   @Test fun itMayReorderTasks() {
     val info = app.packageManager.getPackageInfo(app.packageName, PackageManager.GET_PERMISSIONS)
