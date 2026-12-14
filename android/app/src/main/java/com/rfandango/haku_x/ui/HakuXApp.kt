@@ -2,6 +2,7 @@ package com.rfandango.haku_x.ui
 
 import android.net.Uri
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -40,7 +41,7 @@ import com.rfandango.haku_x.ui.setup.SetupScreen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-private object Routes {
+internal object Routes {
   const val MIGRATE = "migrate"
   /** The migration again, from the settings: back there when done. */
   const val MIGRATE_AGAIN = "migrate_again"
@@ -70,6 +71,20 @@ private object Routes {
 }
 
 /**
+ * The first screen: the migration, the setup, the driver step or the library; Settings alone when
+ * another app asked for it (RetroDX, ds/docs/handoff.md HO-11), whatever else is still to do (that
+ * waits for RetroDX's own next start).
+ */
+internal fun startRoute(needsMigration: Boolean, needsSetup: Boolean, needsDriver: Boolean, openSettings: Boolean): String =
+  when {
+    openSettings -> Routes.SETTINGS
+    needsMigration -> Routes.MIGRATE
+    needsSetup -> Routes.SETUP
+    needsDriver -> Routes.DRIVER_SETUP
+    else -> Routes.LIBRARY
+  }
+
+/**
  * The app's screens: the first start after the update from the xemu-based release (its data brought
  * over), first-run setup, the game library, the settings, a game's settings.
  */
@@ -86,6 +101,14 @@ fun HakuXApp(
   onLaunchSetup: (Uri) -> Unit,
   /** Insignia's setup started a game that has closed: the setup opens again, over the library. */
   openInsignia: Boolean = false,
+  /**
+   * RetroDX: Settings alone, for another app (HO-11): the first screen, and leaving it (its back
+   * arrow, the system's Back) calls onLeaveSettings, which returns to that app.
+   */
+  openSettings: Boolean = false,
+  onLeaveSettings: () -> Unit = {},
+  /** RetroDX: a count of the SETTINGS requests that came to the open library (singleTop): each opens Settings. */
+  settingsRequests: Int = 0,
 ) {
   val nav = rememberNavController()
   // A newer release on GitHub, looked for once as the app's screens start: told in a toast, the
@@ -98,14 +121,12 @@ fun HakuXApp(
   }
   // RetroDX: the driver asked for once, on a phone that can load another (#77)
   val needsDriver = remember { !DsPrefs(context).driverChosen && GpuDriverHelper.supportsCustomDriverLoading() }
-  val start = when {
-    needsMigration -> Routes.MIGRATE
-    needsSetup -> Routes.SETUP
-    needsDriver -> Routes.DRIVER_SETUP
-    else -> Routes.LIBRARY
-  }
+  val start = remember { startRoute(needsMigration, needsSetup, needsDriver, openSettings) }
   LaunchedEffect(Unit) {
     if (openInsignia && start == Routes.LIBRARY) nav.navigate(Routes.INSIGNIA)
+  }
+  LaunchedEffect(settingsRequests) {
+    if (settingsRequests > 0) nav.navigate(Routes.SETTINGS) { launchSingleTop = true }
   }
   NavHost(nav, startDestination = start) {
     composable(Routes.MIGRATE) {
@@ -175,8 +196,11 @@ fun HakuXApp(
       )
     }
     composable(Routes.SETTINGS) {
+      /* opened alone for another app: nothing under Settings, the app that asked is (HO-11) */
+      val leave: () -> Unit = { if (nav.previousBackStackEntry != null) nav.popBackStack() else onLeaveSettings() }
+      BackHandler(enabled = start == Routes.SETTINGS) { leave() }
       SettingsScreen(
-        onBack = { nav.popBackStack() },
+        onBack = leave,
         onEditControls = { nav.navigate(Routes.CONTROLS) },
         onControllers = { nav.navigate(Routes.CONTROLLERS) },
         onHardDisk = { nav.navigate(Routes.HDD) },

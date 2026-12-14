@@ -4,6 +4,7 @@ import android.content.Intent
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.util.Log
 import android.view.KeyEvent
@@ -14,6 +15,7 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.mutableIntStateOf
 import com.rfandango.haku_x.data.AppPrefs
 import com.rfandango.haku_x.data.Game
 import com.rfandango.haku_x.data.PreviousVersion
@@ -33,12 +35,22 @@ import java.io.File
 /**
  * The app's one screen host (Compose: setup, library, settings), and the
  * entry for frontends that launch a game directly (a VIEW intent with the
- * image, or a rom_path extra): those go straight to the core.
+ * image, or a rom_path extra): those go straight to the core. RetroDX:
+ * also another app's way into its Settings alone (ds/docs/handoff.md HO-11).
  */
 class LauncherActivity : ComponentActivity() {
+  /** RetroDX: SETTINGS requests that came while the library was open (onNewIntent), for HakuXApp. */
+  private val settingsRequests = mutableIntStateOf(0)
+
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     val prefs = AppPrefs(this)
+    /* RetroDX: another app asked for Settings alone (HO-11): no library under it, no slide either way */
+    val openSettings = Handoff.opensSettings(intent)
+    if (openSettings) {
+      if (savedInstanceState == null) DsLog.i("handoff: settings from ${referrer ?: "?"}")
+      noTransitions()
+    }
 
     val usableFolders = prefs.gamesFolders.filter { Storage.hasReadPermission(this, it) }
     val folderReady = usableFolders.isNotEmpty()
@@ -52,12 +64,13 @@ class LauncherActivity : ComponentActivity() {
 
     /* a frontend's game: straight to the core when RetroDX can read it (RetroDX: a folder
      * set up is no longer needed for an image the frontend granted, ds/docs/handoff.md HO-7) */
-    if (launchExternal()) {
+    if (!openSettings && launchExternal()) {
       return
     }
 
     // Insignia's setup started the Setup Assistant or the dashboard, now closed: it opens again
-    val openInsignia = prefs.insigniaWizardResume.also { if (it) prefs.insigniaWizardResume = false }
+    // (RetroDX: at RetroDX's own start, not in Settings opened for another app)
+    val openInsignia = !openSettings && prefs.insigniaWizardResume.also { if (it) prefs.insigniaWizardResume = false }
 
     AppTheme.load(this)
     var windowDark = AppTheme.isDark(this)
@@ -103,6 +116,9 @@ class LauncherActivity : ComponentActivity() {
             finish()
           },
           openInsignia = openInsignia,
+          openSettings = openSettings,
+          onLeaveSettings = ::leaveSettings,
+          settingsRequests = settingsRequests.intValue,
         )
       }
     }
@@ -135,11 +151,42 @@ class LauncherActivity : ComponentActivity() {
     finish()
   }
 
-  /* A frontend's launch while the library is open (singleTop). */
+  /*
+   * A frontend's launch while the library is open (singleTop). RetroDX: a SETTINGS request there
+   * (only when RetroDX's own task was in front, as adb's am start can do) opens Settings over the
+   * library, which Back returns to; the intent isn't kept, so a recreation stays the library's.
+   */
   override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
+    if (Handoff.opensSettings(intent)) {
+      DsLog.i("handoff: settings from ${referrer ?: "?"}, over the library")
+      settingsRequests.intValue++
+      return
+    }
     setIntent(intent)
     launchExternal()
+  }
+
+  /**
+   * RetroDX (HO-11): Settings opened for another app comes and goes without Android's slide (the
+   * other app starts it with FLAG_ACTIVITY_NO_ANIMATION; adb's am start doesn't).
+   */
+  @Suppress("DEPRECATION")
+  private fun noTransitions() {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+      overrideActivityTransition(OVERRIDE_TRANSITION_OPEN, 0, 0)
+      overrideActivityTransition(OVERRIDE_TRANSITION_CLOSE, 0, 0)
+    } else {
+      overridePendingTransition(0, 0)
+    }
+  }
+
+  /** RetroDX (HO-11): Back from Settings opened for another app: that app again, nothing between. */
+  @Suppress("DEPRECATION")
+  private fun leaveSettings() {
+    DsLog.i("handoff: settings closed")
+    finish()
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) overridePendingTransition(0, 0)
   }
 
   /**

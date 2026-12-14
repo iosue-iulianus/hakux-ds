@@ -7,8 +7,9 @@ import com.rfandango.haku_x.GpuDriverHelper
 
 /**
  * The handoff (ds/docs/handoff.md): another app (RetroDS) gives RetroDX its games folder and
- * graphics driver (HandoffActivity) and starts a game in it (LauncherActivity). Its names, the
- * paths' mapping to the folder picker's documents, and the answer: no Android state here.
+ * graphics driver (HandoffActivity), starts a game in it and opens its Settings (LauncherActivity).
+ * Its names, the paths' mapping to the folder picker's documents, and the answer: no Android state
+ * here.
  */
 object Handoff {
   /** HO-2: the handoff's version; the manifest's meta-data META_VERSION says the same. */
@@ -17,6 +18,8 @@ object Handoff {
 
   const val ACTION_SETUP = "io.github.iosue_iulianus.retrodx.action.SETUP"
   const val ACTION_LAUNCH = "io.github.iosue_iulianus.retrodx.action.LAUNCH"
+  /** HO-11: RetroDX's own Settings, opened alone for another app (LauncherActivity); not answered. */
+  const val ACTION_SETTINGS = "io.github.iosue_iulianus.retrodx.action.SETTINGS"
 
   const val EXTRA_VERSION = "handoff_version"
   const val EXTRA_GAMES_FOLDER = "games_folder"
@@ -183,6 +186,9 @@ object Handoff {
     value !in RENDER_SCALE_MIN..RENDER_SCALE_MAX -> null to RENDER_SCALE_ERROR_OUT_OF_RANGE
     else -> value to null
   }
+
+  /** HO-11: the intent asks for RetroDX's Settings alone: no library under it, Back returns to the other app. */
+  fun opensSettings(intent: Intent?): Boolean = intent?.action == ACTION_SETTINGS
 
   /** A driver package's refusal, as the answer names it (HO-6). */
   fun driverError(error: GpuDriverHelper.AddError): String = error.name.lowercase()
