@@ -44,7 +44,7 @@ import com.rfandango.haku_x.ui.theme.appInDarkTheme
  * on Settings' first page closes it: to the library on the top screen when it was opened from
  * there, else to the app that asked.
  */
-class SettingsActivity : ComponentActivity() {
+open class SettingsActivity : ComponentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     noTransition(open = true)
@@ -162,3 +162,12 @@ private fun SettingsHost(onClose: () -> Unit, onLaunch: (String) -> Unit) {
     }
   }
 }
+
+/**
+ * Settings opened inside another app's task (the handoff's SETTINGS from RetroDS, #97,
+ * SettingsWindow.openForRequest): SettingsActivity itself, in the standard launch mode and the
+ * app's default affinity, as SettingsActivity's singleTask would put it in a task of its own
+ * whatever the flags. Over the other app on its screen, the pad with it; closed, the other app is
+ * under it again in the same task, without a slide.
+ */
+class SettingsInTaskActivity : SettingsActivity()

@@ -22,16 +22,28 @@ setup) open in it, on the same screen. Insignia's setup starting the
 dashboard or its Setup Assistant starts the core on the top screen and
 closes Settings.
 
-One way in, from the library's gear and from another app (RetroDS's
-Integrations page, the handoff's SETTINGS action, #88):
-`SettingsWindow.open(context, backToLibrary)`. Back on Settings' first page
-closes it: opened from the library (`backToLibrary` true), the library
-comes to the front again on the top screen (the pad goes to it, and it
-looks at the games folders afresh); opened from another app, that app's
-task comes to the front again, the one it asked from (`SettingsWindow.open`'s
-`returnTask`, #88), and the pad goes back to it on its screen: without it
-the pad stayed on the bottom screen, on Cocoon's window there (device, Dec
-14, 2026: the focused display 2 after Back). Back on Advanced or Controls is
+Two ways in. From the library's gear, `SettingsWindow.open(context,
+backToLibrary = true)`: the second screen, as above; Back on Settings'
+first page brings the library to the front again on the top screen (the
+pad goes to it, and it looks at the games folders afresh). From another
+app (RetroDS's Integrations page, the handoff's SETTINGS action, #88),
+`SettingsWindow.openForRequest(activity)`: **where the request was
+started** (#97, `ds/docs/handoff.md` HO-11), not the second screen. On the
+Duo, RetroDS's own second screen is a Presentation on the bottom screen,
+which sits above every app's windows: Settings opened there was under it,
+out of sight, the pad still with RetroDS on the top screen (device, Dec 14,
+2026, dev-8: `settings: on display 2`). So it opens on the request's
+display, and when the request came inside the other app's task (RetroDS
+starts it without NEW_TASK, `!isTaskRoot`) inside that task, over it, as
+`SettingsInTaskActivity` (Settings itself, in the standard launch mode: the
+`singleTask` `SettingsActivity` would go to a task of its own whatever the
+flags). Back there is a close inside the other app's task, with no slide
+(between two apps' tasks Android slid, #87). A request in a task of its own
+(adb's `am start`, other frontends with NEW_TASK) opens `SettingsActivity`
+on the request's display, and Back brings the task it was asked from to the
+front again (`returnTask`): without it the pad stayed on the bottom screen,
+on Cocoon's window there (device, Dec 14, 2026: the focused display 2 after
+Back). Back on Advanced or Controls is
 the first page again.
 
 Measured on the Duo (device, Dec 14, 2026): Settings opened on display 2
