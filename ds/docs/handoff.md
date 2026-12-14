@@ -148,25 +148,24 @@ its tests (`android/app/src/test/.../ds/handoff/`).
 - **HO-11** RetroDX's own Settings (#88, added in version 1: optional,
   so the version stays 1): action
   `io.github.iosue_iulianus.retrodx.action.SETTINGS`, package RetroDX's
-  (`setPackage`), no extras. It opens straight on Settings (the screen
-  behind the library's gear), never on the library and never on the
-  first start's setup, even when that is still to do (it waits for
-  RetroDX's own next start). Back from Settings (its arrow or the
-  system's Back, at the top of Settings; its own pages still go back to
-  it) returns to the app that opened it, with nothing of RetroDX's in
-  between: the activity runs in the other app's task and finishes. No
-  slide either way: the other app adds `FLAG_ACTIVITY_NO_ANIMATION`, and
-  RetroDX turns off its own opening and closing animations. Nothing is
-  answered (a plain `startActivity`): what the player changes there is
-  RetroDX's own, as ever, and the other app sees it in the next SETUP
-  answer (HO-6). A RetroDX from before it has no such action: the other
-  app checks that it resolves
+  (`setPackage`), no extras. It opens straight on Settings, never on the
+  library and never on the first start's setup, even when that is still
+  to do (it waits for RetroDX's own next start). Settings opens where it
+  always does (`ds/docs/settings.md`, #89): in a window of its own, on
+  the second screen where there is one (the Retroid Pocket Duo's bottom
+  screen), on the only screen otherwise; RetroDX picks the screen, the
+  other app passes none. Back on Settings' first page closes it and
+  returns to the app that asked, with nothing of RetroDX's in between
+  (opened from the library's gear, closing it brings the library back
+  instead). No slide: the other app adds `FLAG_ACTIVITY_NO_ANIMATION`;
+  the request's own activity has no window and goes without one either.
+  Nothing is answered (a plain `startActivity`): what the player changes
+  there is RetroDX's own, as ever, and the other app sees it in the next
+  SETUP answer (HO-6). A RetroDX from before it has no such action: the
+  other app checks that it resolves
   (`PackageManager.resolveActivity(intent, 0) != null`) before it offers
-  the row, and opens RetroDX's library
-  (`getLaunchIntentForPackage`) otherwise. Asked while RetroDX's library
-  is in front in its own task (only adb's `am start`, which adds
-  `FLAG_ACTIVITY_NEW_TASK`, does that), Settings opens over the library,
-  and Back returns to it.
+  the row, and opens RetroDX's library (`getLaunchIntentForPackage`)
+  otherwise.
 
 ## For the other app (RetroDS's side)
 
