@@ -37,4 +37,27 @@
   <string name="ds_about_app_desc">Original Xbox games with a second screen, on dual-screen handhelds. Handoff version %1$d (set up and started by RetroDS).</string>
   <string name="ds_about_based">Based on hakuX</string>
   <string name="ds_about_based_desc">RetroDX is a fork of hakuX, the emulator by rfandango, with a second screen added: %1$s</string>
+  <!-- RetroDX's Settings in RetroDS's look (#89, ds/docs/settings.md). -->
+  <string name="ds_settings_title">RetroDX Settings</string>
+  <string name="ds_settings_advanced">Advanced</string>
+  <string name="ds_settings_on">On</string>
+  <string name="ds_settings_off">Off</string>
+  <string name="ds_settings_resolution">Resolution</string>
+  <string name="ds_scale_option_short">%1$s (recommended)</string>
+  <string name="ds_settings_driver">Graphics driver</string>
+  <string name="ds_settings_driver_desc">The graphics driver RetroDX draws the game with: download the recommended one, choose a driver file, or use the system driver.</string>
+  <string name="ds_settings_show_fps">Show FPS</string>
+  <string name="ds_settings_controls_desc">Which controller plays as which player, each one\'s buttons, and the on-screen controls.</string>
+  <string name="ds_settings_games_folder">Games folder</string>
+  <string name="ds_settings_games_folder_desc">The folder your Xbox games are in. Choose it to change it; more folders under Advanced, Games folders.</string>
+  <string name="ds_settings_games_folders">Games folders</string>
+  <string name="ds_settings_folder_desc">Choose it to change it.</string>
+  <string name="ds_settings_folder_desc_remove">Choose it to change it; X or Remove takes it out of the library.</string>
+  <string name="ds_settings_remove">Remove</string>
+  <string name="ds_settings_not_set">Not set</string>
+  <string name="ds_settings_hard_disk">Hard disk backup</string>
+  <string name="ds_settings_aspect_auto">Auto</string>
+  <string name="ds_settings_av_hdtv">HDTV (component)</string>
+  <string name="ds_settings_av_standard">Standard AV (composite)</string>
+  <string name="ds_settings_av_svideo">S-Video</string>
 </resources>

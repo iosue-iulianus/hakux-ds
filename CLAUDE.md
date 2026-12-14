@@ -22,7 +22,9 @@ RetroDX's own pieces beside upstream's: the per-device table
 a fresh install's first start), the recommended graphics driver
 (`ds/drivers/RecommendedDriver.kt`: one release per device, pinned to its
 size and SHA-256, downloaded from its own page, never bundled), the first
-start's driver step (`ds/ui/DriverSetupScreen.kt`), upstream's strings
+start's driver step (`ds/ui/DriverSetupScreen.kt`), RetroDX's own Settings
+in RetroDS's look (`ds/settings/`, #89: `ds/docs/settings.md`; the same
+screen from the gear and from RetroDS), upstream's strings
 that name the app with RetroDX's name (`android/app/src/ds/res`, over
 upstream's untouched `strings.xml`), and the launcher icon
 (`ds/tools/retrodx_icon.py`, from the owner's RetroDX logo).
