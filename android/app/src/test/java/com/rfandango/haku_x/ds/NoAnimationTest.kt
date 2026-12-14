@@ -8,6 +8,7 @@ import com.rfandango.haku_x.NativeCoreActivity
 import com.rfandango.haku_x.ds.handoff.Handoff
 import com.rfandango.haku_x.ds.handoff.HandoffActivity
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -64,6 +65,13 @@ class NoAnimationTest {
     started.noAnimation()
     assertTrue(launcher.isFinishing)
     launcher.noTransition(Activity.OVERRIDE_TRANSITION_CLOSE)
+    /* the frontend's task (its LAUNCH came to the launcher there): the game's Exit goes back to it */
+    assertEquals(launcher.taskId, started.getIntExtra(NoAnimation.EXTRA_RETURN_TASK, NoAnimation.NO_TASK))
+  }
+
+  /** The library's own game knows no frontend's task: its Exit is Android's (to the library). */
+  @Test fun noTaskNoMove() {
+    assertFalse(NoAnimation.toTask(app, NoAnimation.NO_TASK))
   }
 
   /** The handoff's window (none of its own): no slide as it opens or as it answers. */
