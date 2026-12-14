@@ -67,7 +67,7 @@ class AppPrefs(context: Context) {
     set(value) = sp.edit { putBoolean(KEY_CONSOLE_TIMING, value) }
 
   var showFps: Boolean
-    get() = sp.getBoolean(KEY_SHOW_FPS, true)
+    get() = sp.getBoolean(KEY_SHOW_FPS, false) /* RetroDX: off by default (#87), as NativeCoreActivity reads it */
     set(value) = sp.edit { putBoolean(KEY_SHOW_FPS, value) }
 
   /** The library's note recommending a Turnip driver was shown (once: GpuDriverHelper.turnipRecommended). */
