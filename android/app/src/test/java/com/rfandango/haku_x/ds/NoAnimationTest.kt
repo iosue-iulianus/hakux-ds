@@ -53,17 +53,43 @@ class NoAnimationTest {
     closing.noTransition(Activity.OVERRIDE_TRANSITION_CLOSE)
   }
 
-  /** A frontend's game (RetroDS's LAUNCH): the game's window starts with no animation, the launcher goes with none. */
-  @Test fun aFrontendsGameOpensWithoutTheSlide() {
+  /** The game a frontend asks for, the launcher started at the root of its task or inside the frontend's. */
+  private fun launchGame(taskRoot: Boolean): Pair<LauncherActivity, Intent> {
     val disc = File.createTempFile("game", ".iso").apply { writeText("x"); deleteOnExit() }
     val launch = Intent(app, LauncherActivity::class.java).putExtra(Handoff.EXTRAS_ROM.last(), disc.path)
-    val launcher = Robolectric.buildActivity(LauncherActivity::class.java, launch).create().get()
+    val controller = Robolectric.buildActivity(LauncherActivity::class.java, launch)
+    shadowOf(controller.get()).setIsTaskRoot(taskRoot)
+    val launcher = controller.create().get()
     shadowOf(Looper.getMainLooper()).idle()
     val started = shadowOf(app).nextStartedActivity
     assertEquals(NativeCoreActivity::class.java.name, started.component?.className)
+    return launcher to started
+  }
+
+  private val newTask = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+
+  /** A frontend's game (RetroDS's LAUNCH): the game's window starts with no animation, the launcher goes with none. */
+  @Test fun aFrontendsGameOpensWithoutTheSlide() {
+    val (launcher, started) = launchGame(taskRoot = false)
     started.noAnimation()
     assertTrue(launcher.isFinishing)
     launcher.noTransition(Activity.OVERRIDE_TRANSITION_CLOSE)
+  }
+
+  /**
+   * Started inside the frontend's task (RetroDS: LAUNCH without NEW_TASK): the game stays in that
+   * task, so its Exit is a close inside it, with no animation, not a switch between tasks (#87).
+   */
+  @Test fun inTheFrontendsTaskTheGameStaysThere() {
+    val (_, started) = launchGame(taskRoot = false)
+    assertEquals(0, started.flags and newTask)
+  }
+
+  /** Started in RetroDX's own task (Cocoon, ES-DE, adb: NEW_TASK): the game alone in it, as upstream does. */
+  @Test fun inItsOwnTaskTheGameIsAloneThere() {
+    val (_, started) = launchGame(taskRoot = true)
+    assertEquals(newTask, started.flags and newTask)
+    started.noAnimation()
   }
 
   /** The handoff's window (none of its own): no slide as it opens or as it answers. */

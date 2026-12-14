@@ -135,12 +135,20 @@ class LauncherActivity : ComponentActivity() {
       putExtra(EXTRA_LAUNCHED_EXTERNALLY, launchedExternally)
       if (state != null) putExtra(NativeCoreActivity.EXTRA_LOADSTATE, state)
       /* a frontend's: the game alone in the app's task (a library left in it
-       * goes), so that what's under it when it closes is the frontend */
-      if (launchedExternally) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+       * goes), so that what's under it when it closes is the frontend. RetroDX:
+       * unless the frontend started this launcher inside its own task (RetroDS's
+       * LAUNCH, no NEW_TASK: this isn't its task's root); then the game stays
+       * there, over the frontend, and its Exit is a close inside that task, which
+       * has no animation (NoAnimation): back to another app's task, Android
+       * slid the switch whatever RetroDX asked (#87, the Duo) */
+      if (launchedExternally && !inCallersTask()) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
     })
     finish()
     NoAnimation.afterFinish(this)
   }
+
+  /** RetroDX: started by another app inside that app's task (its root is the app's own activity, #87). */
+  private fun inCallersTask(): Boolean = !isTaskRoot
 
   /* A frontend's launch while the library is open (singleTop). */
   override fun onNewIntent(intent: Intent) {
