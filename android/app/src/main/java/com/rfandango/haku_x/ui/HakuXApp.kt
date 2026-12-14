@@ -35,7 +35,6 @@ import com.rfandango.haku_x.ui.insignia.InsigniaWizard
 import com.rfandango.haku_x.ui.library.LibraryScreen
 import com.rfandango.haku_x.ui.mods.ModsScreen
 import com.rfandango.haku_x.ui.settings.GameSettingsScreen
-import com.rfandango.haku_x.ui.settings.SettingsScreen
 import com.rfandango.haku_x.ui.setup.MigrateScreen
 import com.rfandango.haku_x.ui.setup.SetupScreen
 import kotlinx.coroutines.Dispatchers
@@ -49,7 +48,6 @@ private object Routes {
   /** RetroDX: the first start's driver step, after the games folder (ds/ui/DriverSetupScreen). */
   const val DRIVER_SETUP = "driver_setup"
   const val LIBRARY = "library"
-  const val SETTINGS = "settings"
   const val CONTROLS = "controls"
   const val CONTROLLERS = "controllers"
   const val HDD = "hdd"
@@ -174,17 +172,6 @@ fun HakuXApp(
         gameKey = entry.arguments?.getString("key").orEmpty(),
         title = entry.arguments?.getString("title").orEmpty(),
         onBack = { nav.popBackStack() },
-      )
-    }
-    composable(Routes.SETTINGS) {
-      SettingsScreen(
-        onBack = { nav.popBackStack() },
-        onEditControls = { nav.navigate(Routes.CONTROLS) },
-        onControllers = { nav.navigate(Routes.CONTROLLERS) },
-        onHardDisk = { nav.navigate(Routes.HDD) },
-        onGpuDriver = { nav.navigate(Routes.GPU_DRIVER) },
-        onMigrate = { nav.navigate(Routes.MIGRATE_AGAIN) },
-        onInsignia = { nav.navigate(Routes.INSIGNIA) },
       )
     }
     composable(Routes.INSIGNIA) {

@@ -249,8 +249,12 @@ fun RetroDxSettings(
       else -> page = SettingsPage.FRONT
     }
   }
-  /* the system's Back as B: Advanced's rows to its groups, a page to the first page (on the first page, the app's own) */
-  BackHandler(enabled = page != SettingsPage.FRONT) { leavePage() }
+  /*
+   * the system's Back as B: Advanced's rows to its groups, a page to the first page, the first page
+   * closed through onBack (SettingsActivity.close: the library or the app that asked to the front
+   * again; Android's own Back only finished the window, #88)
+   */
+  BackHandler { leavePage() }
   val focus = remember { FocusRequester() }
   /* the pad's keys, handled by the page shown (each sets it as it's drawn) */
   val onKey = remember { mutableStateOf<(Int) -> Boolean>({ false }) }

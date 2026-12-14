@@ -12,6 +12,10 @@
   <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
   <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
   <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+  <!-- RetroDX: the app that asked for Settings (the handoff's SETTINGS, HO-11)
+       to the front again when Settings closes, the pad back to it on its
+       screen (ds/settings/SettingsWindow.returnTo). A normal permission. -->
+  <uses-permission android:name="android.permission.REORDER_TASKS" />
 
   <application
     android:name=".HakuXApplication"
@@ -98,6 +102,23 @@
         <category android:name="android.intent.category.DEFAULT" />
         <data android:scheme="content" />
         <data android:mimeType="*/*" />
+      </intent-filter>
+    </activity>
+
+    <!-- RetroDX: another app opens RetroDX's own Settings (ds/docs/handoff.md,
+         HO-11): it opens Settings where Settings always opens
+         (ds/settings/SettingsWindow) and is gone. No window at all
+         (NoDisplay: it finishes in onCreate): a translucent one animated on
+         the other app's screen as it came and went (the Duo, Dec 14, 2026). -->
+    <activity
+      android:name=".ds.handoff.SettingsRequestActivity"
+      android:theme="@android:style/Theme.NoDisplay"
+      android:noHistory="true"
+      android:excludeFromRecents="true"
+      android:exported="true">
+      <intent-filter>
+        <action android:name="io.github.iosue_iulianus.retrodx.action.SETTINGS" />
+        <category android:name="android.intent.category.DEFAULT" />
       </intent-filter>
     </activity>
 

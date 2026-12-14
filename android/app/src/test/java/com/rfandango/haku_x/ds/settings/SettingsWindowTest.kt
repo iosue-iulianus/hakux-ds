@@ -3,6 +3,7 @@ package com.rfandango.haku_x.ds.settings
 import android.app.Application
 import android.content.Intent
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -33,6 +34,22 @@ class SettingsWindowTest {
     assertTrue(started.flags and Intent.FLAG_ACTIVITY_NEW_TASK != 0)
     assertTrue(started.flags and Intent.FLAG_ACTIVITY_NO_ANIMATION != 0)
     assertTrue(started.getBooleanExtra(SettingsWindow.EXTRA_BACK_TO_LIBRARY, false))
+  }
+
+  /** The library's gear: no other app's task to return to; nothing is moved when Settings closes. */
+  @Test fun fromTheLibraryNoTaskToReturnTo() {
+    val app = RuntimeEnvironment.getApplication() as Application
+    SettingsWindow.open(app, backToLibrary = true)
+    val started: Intent = shadowOf(app).nextStartedActivity
+    assertEquals(SettingsWindow.NO_TASK, started.getIntExtra(SettingsWindow.EXTRA_RETURN_TASK, 0))
+    assertFalse(SettingsWindow.returnTo(app, SettingsWindow.NO_TASK))
+  }
+
+  @Test fun anotherAppsTaskGoesAlong() {
+    val app = RuntimeEnvironment.getApplication() as Application
+    SettingsWindow.open(app, backToLibrary = false, returnTask = 42)
+    val started: Intent = shadowOf(app).nextStartedActivity
+    assertEquals(42, started.getIntExtra(SettingsWindow.EXTRA_RETURN_TASK, SettingsWindow.NO_TASK))
   }
 
   @Test fun fromAnotherAppNotBackToTheLibrary() {

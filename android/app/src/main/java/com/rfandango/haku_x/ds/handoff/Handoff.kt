@@ -7,8 +7,9 @@ import com.rfandango.haku_x.GpuDriverHelper
 
 /**
  * The handoff (ds/docs/handoff.md): another app (RetroDS) gives RetroDX its games folder and
- * graphics driver (HandoffActivity) and starts a game in it (LauncherActivity). Its names, the
- * paths' mapping to the folder picker's documents, and the answer: no Android state here.
+ * graphics driver (HandoffActivity), starts a game in it (LauncherActivity) and opens its Settings
+ * (SettingsRequestActivity). Its names, the paths' mapping to the folder picker's documents, and
+ * the answer: no Android state here.
  */
 object Handoff {
   /** HO-2: the handoff's version; the manifest's meta-data META_VERSION says the same. */
@@ -17,6 +18,8 @@ object Handoff {
 
   const val ACTION_SETUP = "io.github.iosue_iulianus.retrodx.action.SETUP"
   const val ACTION_LAUNCH = "io.github.iosue_iulianus.retrodx.action.LAUNCH"
+  /** HO-11: RetroDX's own Settings, for another app (SettingsRequestActivity); not answered. */
+  const val ACTION_SETTINGS = "io.github.iosue_iulianus.retrodx.action.SETTINGS"
 
   const val EXTRA_VERSION = "handoff_version"
   const val EXTRA_GAMES_FOLDER = "games_folder"
