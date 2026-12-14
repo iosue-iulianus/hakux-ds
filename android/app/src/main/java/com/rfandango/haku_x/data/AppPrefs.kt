@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import androidx.core.content.edit
 import com.rfandango.haku_x.NativeCoreActivity
+import com.rfandango.haku_x.ds.devices.RecommendedSettings
 import java.util.Locale
 
 /**
@@ -87,7 +88,8 @@ class AppPrefs(context: Context) {
 
   /** The HLE GPU's render scale, 1-4x the title's resolution (read at game start). */
   var renderScale: Int
-    get() = sp.getInt(NativeCoreActivity.PREF_SCALE, NativeCoreActivity.DEFAULT_SCALE)
+    /* RetroDX: until the player chooses one, the device's recommended scale (#82) */
+    get() = sp.getInt(NativeCoreActivity.PREF_SCALE, RecommendedSettings.defaultRenderScale())
     set(value) = sp.edit { putInt(NativeCoreActivity.PREF_SCALE, value) }
 
   /** The picture's shape: auto, 4:3, 16:9 or stretch (read at game start). */

@@ -1,30 +1,26 @@
 package com.rfandango.haku_x.ds.devices
 
 import android.content.Context
+import android.os.Build
 import com.rfandango.haku_x.NativeCoreActivity
 import com.rfandango.haku_x.data.AppPrefs
-import com.rfandango.haku_x.ds.DsPrefs
 import com.rfandango.haku_x.ds.drivers.RecommendedDriver
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.shadows.ShadowBuild
+import org.robolectric.util.ReflectionHelpers
 
-/** The per-device table (#77, #84): which device gets which driver and render scale, and the first start's scale. */
+/** The per-device table (#77, #84): which device gets which driver and render scale, and the scale an install has until its player chooses one (#82). */
 @RunWith(RobolectricTestRunner::class)
 class RecommendedSettingsTest {
   private val app: Context get() = RuntimeEnvironment.getApplication()
-  /** The app's own start (HakuXApplication) already looked, on the host: no device in the table. */
-  @Before fun asBeforeTheFirstStart() {
-    assertTrue(DsPrefs(app).renderScaleRecommended)
-    DsPrefs(app).renderScaleRecommended = false
-  }
 
   private fun find(maker: String, model: String, soc: String = "") = RecommendedSettings.forDevice(maker, model, soc)
 
@@ -75,46 +71,56 @@ class RecommendedSettingsTest {
 
   private fun scaleSet() = app.getSharedPreferences(AppPrefs.NAME, Context.MODE_PRIVATE).contains(NativeCoreActivity.PREF_SCALE)
 
-  @Test fun aFreshInstallGetsTheDevicesScale() {
-    RecommendedSettings.applyAtFirstStart(app, recommended = 3)
+  private fun device(maker: String, model: String, soc: String = "") {
+    ShadowBuild.setManufacturer(maker)
+    ShadowBuild.setModel(model)
+    ReflectionHelpers.setStaticField(Build::class.java, "SOC_MODEL", soc)
+  }
+
+  /** #82: a Duo whose player never chose a scale has 3x, read, nothing written. */
+  @Test fun aDuoThatNeverChoseHas3x() {
+    device("Retroid", "Retroid Pocket Duo", "CQ7790S")
     assertEquals(3, AppPrefs(app).renderScale)
-    assertTrue(DsPrefs(app).renderScaleRecommended)
+    assertFalse(scaleSet())
   }
 
-  /** Once only: the player's own choice afterwards stays. */
-  @Test fun onceOnly() {
-    RecommendedSettings.applyAtFirstStart(app, recommended = 3)
-    AppPrefs(app).renderScale = 1
-    RecommendedSettings.applyAtFirstStart(app, recommended = 3)
-    assertEquals(1, AppPrefs(app).renderScale)
+  @Test fun aDuoOnAnotherFirmwareByItsChip() {
+    device("", "sun", "CQ7790S")
+    assertEquals(3, AppPrefs(app).renderScale)
   }
 
-  /** An install set up before this (an update) keeps its scale, the default included. */
-  @Test fun anInstallSetUpBeforeKeepsItsScale() {
+  @Test fun theThorHas3x() {
+    device("AYN", "Thor", "SM8550")
+    assertEquals(3, AppPrefs(app).renderScale)
+  }
+
+  /** An install set up before (an update from dev-7 or earlier) that never chose: the device's scale too. */
+  @Test fun anInstallSetUpBeforeHasItToo() {
+    device("Retroid", "Retroid Pocket Duo")
     AppPrefs(app).setupComplete = true
-    RecommendedSettings.applyAtFirstStart(app, recommended = 3)
-    assertFalse(scaleSet())
-    assertEquals(NativeCoreActivity.DEFAULT_SCALE, AppPrefs(app).renderScale)
-    assertTrue(DsPrefs(app).renderScaleRecommended)
+    assertEquals(3, AppPrefs(app).renderScale)
   }
 
-  /** A scale already chosen (brought over by the migration, say) is never replaced. */
+  /** A scale the player chose (Settings, or a handoff's HO-10) is kept, 1x included. */
   @Test fun aChosenScaleStays() {
-    AppPrefs(app).renderScale = 2
-    RecommendedSettings.applyAtFirstStart(app, recommended = 3)
-    assertEquals(2, AppPrefs(app).renderScale)
+    device("Retroid", "Retroid Pocket Duo")
+    for (chosen in listOf(1, 2, 4)) {
+      AppPrefs(app).renderScale = chosen
+      assertEquals(chosen, AppPrefs(app).renderScale)
+    }
   }
 
-  /** A device without a recommendation: upstream's default, nothing written. */
-  @Test fun noRecommendationNoChange() {
-    RecommendedSettings.applyAtFirstStart(app, recommended = null)
-    assertFalse(scaleSet())
+  /** Other devices keep upstream's 1x. */
+  @Test fun otherDevicesKeep1x() {
+    device("Google", "Pixel 9", "Tensor G4")
     assertEquals(NativeCoreActivity.DEFAULT_SCALE, AppPrefs(app).renderScale)
+    assertEquals(NativeCoreActivity.DEFAULT_SCALE, RecommendedSettings.defaultRenderScale(recommended = null))
+    assertEquals(3, RecommendedSettings.defaultRenderScale(recommended = 3))
   }
 
-  /** The host isn't a device in the table: the app's own start changed nothing. */
+  /** The host isn't a device in the table. */
   @Test fun theHostIsNoKnownDevice() {
     assertNull(RecommendedSettings.forThisDevice())
-    assertFalse(scaleSet())
+    assertEquals(NativeCoreActivity.DEFAULT_SCALE, AppPrefs(app).renderScale)
   }
 }

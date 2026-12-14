@@ -1,19 +1,15 @@
 package com.rfandango.haku_x.ds.devices
 
-import android.content.Context
 import android.os.Build
-import androidx.core.content.edit
 import com.rfandango.haku_x.NativeCoreActivity
-import com.rfandango.haku_x.data.AppPrefs
-import com.rfandango.haku_x.ds.DsLog
-import com.rfandango.haku_x.ds.DsPrefs
 import com.rfandango.haku_x.ds.drivers.RecommendedDriver
 
 /**
  * What RetroDX recommends for each device it knows (#77, #84): one table for the graphics driver and
  * the HLE GPU's render scale, so one place says what each device gets. A device not in it gets no
  * recommendation: the first start offers a driver file or the system driver, and the render scale
- * keeps upstream's default (NativeCoreActivity.DEFAULT_SCALE).
+ * keeps upstream's default (NativeCoreActivity.DEFAULT_SCALE). A known device's scale is the default
+ * until the player chooses one (defaultRenderScale, #82).
  *
  * Devices are found by their model as Android reports it (Build.MODEL), compared without case,
  * spaces or punctuation, and where a model name alone is too common, with the maker
@@ -31,7 +27,7 @@ object RecommendedSettings {
     val soc: String? = null,
     /** The graphics driver to download at the first start; null: none (a file or the system driver). */
     val driver: RecommendedDriver.Driver? = null,
-    /** The render scale (1 to 4) the first start sets; null: upstream's default. */
+    /** The render scale (1 to 4) until the player chooses one; null: upstream's default. */
     val renderScale: Int? = null,
   )
 
@@ -90,21 +86,11 @@ object RecommendedSettings {
   fun renderScaleForThisDevice(): Int? = forThisDevice()?.renderScale
 
   /**
-   * The first start's render scale (#84), once per install: on a fresh install (the first start's
-   * setup not done yet) whose render scale was never set, the device's recommended one. An install
-   * from before (set up already) keeps what it had; either way it is never looked at again, so the
-   * player's own choice in Settings stays. Called as the app's process starts, before any screen or
-   * a handoff's setup (which may set its own render_scale after).
+   * The render scale of an install whose player never chose one (#82): this device's recommended
+   * one, else upstream's default. Read, never written (AppPrefs.renderScale's default): an install
+   * from before the table, set up already, gets it too, and a scale the player chose in Settings
+   * (or a handoff set, HO-10) is stored, so it is kept.
    */
-  fun applyAtFirstStart(context: Context, recommended: Int? = renderScaleForThisDevice()) {
-    val ds = DsPrefs(context)
-    if (ds.renderScaleRecommended) return
-    ds.renderScaleRecommended = true
-    val prefs = AppPrefs(context)
-    if (prefs.setupComplete || recommended == null) return
-    val sp = context.getSharedPreferences(AppPrefs.NAME, Context.MODE_PRIVATE)
-    if (sp.contains(NativeCoreActivity.PREF_SCALE)) return
-    sp.edit { putInt(NativeCoreActivity.PREF_SCALE, recommended) }
-    DsLog.i("first start: render scale ${recommended}x, recommended for this device")
-  }
+  fun defaultRenderScale(recommended: Int? = renderScaleForThisDevice()): Int =
+    recommended ?: NativeCoreActivity.DEFAULT_SCALE
 }

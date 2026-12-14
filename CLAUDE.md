@@ -18,8 +18,8 @@ How another app (RetroDS) sets RetroDX up, starts a game in it and opens
 its Settings, the handoff's format and version: `ds/docs/handoff.md` (`ds/handoff/`).
 RetroDX's own pieces beside upstream's: the per-device table
 (`ds/devices/RecommendedSettings.kt`, #84: each known device by its
-`Build.MODEL`, its recommended driver and render scale, the scale set at
-a fresh install's first start), the recommended graphics driver
+`Build.MODEL`, its recommended driver and render scale, the scale an install
+has until the player chooses one, #82), the recommended graphics driver
 (`ds/drivers/RecommendedDriver.kt`: one release per device, pinned to its
 size and SHA-256, downloaded from its own page, never bundled), the first
 start's driver step (`ds/ui/DriverSetupScreen.kt`), RetroDX's own Settings

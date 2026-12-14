@@ -2,7 +2,6 @@ package com.rfandango.haku_x
 
 import android.app.Application
 import com.rfandango.haku_x.data.Logs
-import com.rfandango.haku_x.ds.devices.RecommendedSettings
 import java.io.File
 
 class HakuXApplication : Application() {
@@ -13,8 +12,6 @@ class HakuXApplication : Application() {
      * process (":native") starts its own log in NativeCoreActivity. */
     if (getProcessName() == packageName) {
       Logs.startApp(this)
-      /* RetroDX: the device's recommended render scale, on a fresh install (#84) */
-      RecommendedSettings.applyAtFirstStart(this)
       dropPerfMaps()
     }
   }

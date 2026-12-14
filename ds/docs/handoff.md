@@ -123,10 +123,11 @@ its tests (`android/app/src/test/.../ds/handoff/`).
   from a shell) is `not_an_int`, an int outside 1 to 4 `out_of_range`;
   the scale stays as it was, `missing` lists `render_scale` and
   `render_scale_error` says why. The rest of the request (the folder, the
-  driver) is applied all the same. Without the extra, RetroDX's own
-  first start has set the device's recommended scale (3x on the Retroid
+  driver) is applied all the same. Without the extra, a player who never
+  chose a scale has the device's recommended one (3x on the Retroid
   Pocket Duo and the AYN Thor, `ds/devices/RecommendedSettings.kt`, with
-  the recommended driver) on a fresh install; other devices keep 1x.
+  the recommended driver; #82: a fresh install or one from before alike);
+  other devices keep 1x.
 
 ## Starting a game
 
