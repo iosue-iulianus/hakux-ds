@@ -84,6 +84,16 @@
       android:configChanges="keyboard|keyboardHidden|navigation"
       android:exported="false" />
 
+    <!-- RetroDX: the same Settings, opened by another app's request inside
+         that app's task, on its screen (ds/docs/handoff.md HO-11, #97): the
+         standard launch mode, so it stays in the task it was started in (the
+         singleTask above would move to a task of its own). -->
+    <activity
+      android:name=".ds.settings.SettingsInTaskActivity"
+      android:windowSoftInputMode="adjustResize|stateHidden"
+      android:configChanges="keyboard|keyboardHidden|navigation"
+      android:exported="false" />
+
     <!-- RetroDX: another app's setup (ds/docs/handoff.md, HO-3): the games
          folder and the graphics driver, answered as a result. No window of
          its own (the folder picker, when needed). -->
@@ -106,8 +116,9 @@
     </activity>
 
     <!-- RetroDX: another app opens RetroDX's own Settings (ds/docs/handoff.md,
-         HO-11): it opens Settings where Settings always opens
-         (ds/settings/SettingsWindow) and is gone. No window at all
+         HO-11): it opens Settings where it was started, its display and the
+         other app's task (ds/settings/SettingsWindow.openForRequest, #97),
+         and is gone. No window at all
          (NoDisplay: it finishes in onCreate): a translucent one animated on
          the other app's screen as it came and went (the Duo, Dec 14, 2026). -->
     <activity
