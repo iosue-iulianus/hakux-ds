@@ -17,6 +17,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.rfandango.haku_x.GpuDriverHelper
 import com.rfandango.haku_x.ds.DsPrefs
+import com.rfandango.haku_x.ds.settings.SettingsWindow
 import com.rfandango.haku_x.ds.ui.DriverSetupScreen
 import com.rfandango.haku_x.R
 import com.rfandango.haku_x.data.AppPrefs
@@ -150,7 +151,8 @@ fun HakuXApp(
         onLaunch = onLaunchGame,
         onLoadState = onLaunchState,
         onDashboard = onLaunchDashboard,
-        onOpenSettings = { nav.navigate(Routes.SETTINGS) },
+        // RetroDX: Settings in its own window, on the second screen where there is one (#89)
+        onOpenSettings = { SettingsWindow.open(context, backToLibrary = true) },
         onGameSettings = { game, disc ->
           val key = GameOverrides.gameKey(disc?.titleId ?: 0L, disc?.version ?: 0L, game.relativePath)
           nav.navigate(Routes.game(key, game.title))
