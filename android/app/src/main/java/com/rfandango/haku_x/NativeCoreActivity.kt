@@ -47,6 +47,7 @@ import com.rfandango.haku_x.data.XboxDisc
 import com.rfandango.haku_x.data.hdd.Dashboard
 import com.rfandango.haku_x.ds.DualScreen
 import com.rfandango.haku_x.ds.GameTweaks
+import com.rfandango.haku_x.ds.NoAnimation
 import com.rfandango.haku_x.input.PadRouter
 import com.rfandango.haku_x.overlay.OverlayEditorBar
 import com.rfandango.haku_x.ui.theme.AppTheme
@@ -309,6 +310,8 @@ class NativeCoreActivity : SDLActivity(), InputManager.InputDeviceListener {
     if (AppTheme.isDark(this)) {
       setTheme(R.style.Theme_HakuX_Game_Dark)
     }
+    /* RetroDX: the game's window opens and closes with no slide or light edge (#87) */
+    NoAnimation.onCreate(this, open = true)
     discArg = openDisc()
     Logs.startGame(this, gameName(), when {
       intent.getBooleanExtra(EXTRA_RELAUNCH, false) -> "relaunched into another XBE"
@@ -439,7 +442,7 @@ class NativeCoreActivity : SDLActivity(), InputManager.InputDeviceListener {
     syncPause() /* where it stopped (onPause), unless the menu is open */
     hideSystemBars()
     val prefs = getSharedPreferences("x1box_prefs", Context.MODE_PRIVATE)
-    fpsOn = prefs.getBoolean("show_fps", true)
+    fpsOn = prefs.getBoolean("show_fps", false) /* RetroDX: off until the player turns it on (#87) */
     hitchesOn = BuildConfig.DEBUG && prefs.getBoolean(PREF_SHOW_HITCHES, true)
     fpsView?.visibility = if (fpsOn) View.VISIBLE else View.GONE
     if (!hitchesOn) hitchView?.visibility = View.GONE
@@ -870,10 +873,11 @@ class NativeCoreActivity : SDLActivity(), InputManager.InputDeviceListener {
     if (!launchedExternally) {
       startActivity(
         Intent(this, LauncherActivity::class.java)
-          .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+          .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
       )
     }
     finish()
+    NoAnimation.afterFinish(this) /* RetroDX (#87) */
     android.os.Process.killProcess(android.os.Process.myPid())
   }
 

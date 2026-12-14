@@ -18,8 +18,8 @@ How another app (RetroDS) sets RetroDX up, starts a game in it and opens
 its Settings, the handoff's format and version: `ds/docs/handoff.md` (`ds/handoff/`).
 RetroDX's own pieces beside upstream's: the per-device table
 (`ds/devices/RecommendedSettings.kt`, #84: each known device by its
-`Build.MODEL`, its recommended driver and render scale, the scale set at
-a fresh install's first start), the recommended graphics driver
+`Build.MODEL`, its recommended driver and render scale, the scale an install
+has until the player chooses one, #82), the recommended graphics driver
 (`ds/drivers/RecommendedDriver.kt`: one release per device, pinned to its
 size and SHA-256, downloaded from its own page, never bundled), the first
 start's driver step (`ds/ui/DriverSetupScreen.kt`), RetroDX's own Settings
@@ -196,7 +196,10 @@ and certificate, or it is refused.
 To cut a release (only when the owner asks):
 
 1. Raise `DS_RELEASE` to the new N in a pull request of its own (`ds:
-   release dev-N`), merged. Builds at or after its merge commit carry N,
+   release dev-N`), merged: `val dsRelease = N` in
+   `android/app/build.gradle.kts`, the one place that sets both
+   `DS_RELEASE` and the version code, 100 + N (#94: RetroDS reads it,
+   `ds/docs/handoff.md` HO-12). Builds at or after its merge commit carry N,
    so the release isn't offered to them.
 2. Optionally a dry run: Actions, Release, Run workflow (the tag `dev-N`,
    the commit `ds`): the checks and the notes, nothing published.

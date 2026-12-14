@@ -97,7 +97,7 @@ class SettingsActivity : ComponentActivity() {
       this,
       Intent(this, NativeCoreActivity::class.java)
         .putExtra(NativeCoreActivity.EXTRA_DVD_URI, uri)
-        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION),
       Display.DEFAULT_DISPLAY,
     )
     finish()

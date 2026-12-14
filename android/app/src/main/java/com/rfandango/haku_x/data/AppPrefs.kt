@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import androidx.core.content.edit
 import com.rfandango.haku_x.NativeCoreActivity
+import com.rfandango.haku_x.ds.devices.RecommendedSettings
 import java.util.Locale
 
 /**
@@ -67,7 +68,7 @@ class AppPrefs(context: Context) {
     set(value) = sp.edit { putBoolean(KEY_CONSOLE_TIMING, value) }
 
   var showFps: Boolean
-    get() = sp.getBoolean(KEY_SHOW_FPS, true)
+    get() = sp.getBoolean(KEY_SHOW_FPS, false) /* RetroDX: off by default (#87), as NativeCoreActivity reads it */
     set(value) = sp.edit { putBoolean(KEY_SHOW_FPS, value) }
 
   /** The library's note recommending a Turnip driver was shown (once: GpuDriverHelper.turnipRecommended). */
@@ -87,7 +88,8 @@ class AppPrefs(context: Context) {
 
   /** The HLE GPU's render scale, 1-4x the title's resolution (read at game start). */
   var renderScale: Int
-    get() = sp.getInt(NativeCoreActivity.PREF_SCALE, NativeCoreActivity.DEFAULT_SCALE)
+    /* RetroDX: until the player chooses one, the device's recommended scale (#82) */
+    get() = sp.getInt(NativeCoreActivity.PREF_SCALE, RecommendedSettings.defaultRenderScale())
     set(value) = sp.edit { putInt(NativeCoreActivity.PREF_SCALE, value) }
 
   /** The picture's shape: auto, 4:3, 16:9 or stretch (read at game start). */

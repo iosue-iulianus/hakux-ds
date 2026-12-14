@@ -4,12 +4,17 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -19,6 +24,7 @@ import com.rfandango.haku_x.GpuDriverHelper
 import com.rfandango.haku_x.ds.DsPrefs
 import com.rfandango.haku_x.ds.settings.SettingsWindow
 import com.rfandango.haku_x.ds.ui.DriverSetupScreen
+import com.rfandango.haku_x.ds.ui.FirstStart
 import com.rfandango.haku_x.R
 import com.rfandango.haku_x.data.AppPrefs
 import com.rfandango.haku_x.data.Game
@@ -106,6 +112,29 @@ fun HakuXApp(
   LaunchedEffect(Unit) {
     if (openInsignia && start == Routes.LIBRARY) nav.navigate(Routes.INSIGNIA)
   }
+  // RetroDX: when another app's setup (the handoff) has applied since the first start last looked, it
+  // moves past the steps now done; looked at as it comes back to the front, and at once when the
+  // handoff applies in this process (#80, ds/ui/FirstStart)
+  val appliedHere by FirstStart.appliedHere.collectAsState()
+  var resumes by remember { mutableIntStateOf(0) }
+  LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { resumes++ }
+  var handoffsSeen by rememberSaveable { mutableIntStateOf(FirstStart.handoffs(context)) }
+  LaunchedEffect(appliedHere, resumes) {
+    val now = FirstStart.handoffs(context)
+    val seen = handoffsSeen
+    handoffsSeen = now
+    val route = nav.currentDestination?.route
+    val on = when (route) {
+      Routes.SETUP -> FirstStart.Step.FOLDER
+      Routes.DRIVER_SETUP -> FirstStart.Step.DRIVER
+      else -> return@LaunchedEffect
+    }
+    val to = FirstStart.next(on, FirstStart.done(context), seen, now) ?: return@LaunchedEffect
+    if (on == FirstStart.Step.FOLDER) AppPrefs(context).setupComplete = true
+    nav.navigate(if (to == FirstStart.Step.DRIVER) Routes.DRIVER_SETUP else Routes.LIBRARY) {
+      popUpTo(route) { inclusive = true }
+    }
+  }
   NavHost(nav, startDestination = start) {
     composable(Routes.MIGRATE) {
       MigrateScreen(onDone = {
@@ -113,8 +142,10 @@ fun HakuXApp(
       })
     }
     composable(Routes.SETUP) {
-      SetupScreen(onDone = {
-        nav.navigate(if (needsDriver) Routes.DRIVER_SETUP else Routes.LIBRARY) { popUpTo(Routes.SETUP) { inclusive = true } }
+      SetupScreen(refresh = handoffsSeen, onDone = {
+        // RetroDX: the driver read again, a handoff may have chosen it meanwhile (#80)
+        val driverDone = FirstStart.done(context).driver
+        nav.navigate(if (!driverDone) Routes.DRIVER_SETUP else Routes.LIBRARY) { popUpTo(Routes.SETUP) { inclusive = true } }
       })
     }
     composable(Routes.DRIVER_SETUP) {

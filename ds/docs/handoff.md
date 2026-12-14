@@ -43,6 +43,16 @@ its tests (`android/app/src/test/.../ds/handoff/`).
   Every result (HO-6) carries it too. This document is version **1**.
   A version adds extras or answers; one that changes what an existing
   extra means is a new version, and RetroDX keeps answering the old ones.
+- **HO-12** Which RetroDX release is installed, readable without starting
+  it (#94): the package's version code is 100 + N for the release
+  `dev-N` (`dev-7`: 107; `PackageInfo.longVersionCode`), so the other app
+  compares it with the newest release on RetroDX's releases page (its tag's
+  N, its asset `retrodx-dev-N.apk`) and offers the update when that N is
+  higher. Every release is higher than the last and than every build
+  before the rule (version code 9, dev-6 and earlier), so Android installs
+  it over them with the player's data kept. The debug build (`.debug`)
+  carries the same code. A move from `dev-N` tags to version tags
+  (`vX.Y.Z`) gets its own rule here first, so the other app follows it.
 
 ## The setup
 
@@ -102,6 +112,15 @@ its tests (`android/app/src/test/.../ds/handoff/`).
   `missing` lists `games_folder` whenever RetroDX has no readable games
   folder at all, asked for or not: a game can't start without one.
 
+  What a setup applied counts as done on RetroDX's own first start (#80):
+  a folder RetroDX can read, a driver chosen (`system` or a package
+  applied). A first start already open (the player opened RetroDX before
+  the other app sent its setup) moves past those steps as soon as the
+  setup applies, or when it next comes to the front; one opened after
+  starts past them. The answer comes back to the other app either way:
+  the setup's window is in the other app's task, never RetroDX's (checked
+  with `ds/tools/handoff-caller`, #80).
+
 - **HO-10** The render scale (#84, added in version 1: optional, so the
   version stays 1; a RetroDX from before it ignores the extra and its
   answer has no `render_scale`): `render_scale`, an **int** from 1 to 4,
@@ -113,10 +132,11 @@ its tests (`android/app/src/test/.../ds/handoff/`).
   from a shell) is `not_an_int`, an int outside 1 to 4 `out_of_range`;
   the scale stays as it was, `missing` lists `render_scale` and
   `render_scale_error` says why. The rest of the request (the folder, the
-  driver) is applied all the same. Without the extra, RetroDX's own
-  first start has set the device's recommended scale (3x on the Retroid
+  driver) is applied all the same. Without the extra, a player who never
+  chose a scale has the device's recommended one (3x on the Retroid
   Pocket Duo and the AYN Thor, `ds/devices/RecommendedSettings.kt`, with
-  the recommended driver) on a fresh install; other devices keep 1x.
+  the recommended driver; #82: a fresh install or one from before alike);
+  other devices keep 1x.
 
 ## Starting a game
 

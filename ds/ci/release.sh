@@ -22,8 +22,12 @@ last_hakux_ds=4
 # N of dev-N, or nothing
 tag_number() { [[ $1 =~ ^dev-([0-9]+)$ ]] && echo "${BASH_REMATCH[1]}" || true; }
 
-# DS_RELEASE in a build file
-ds_release() { sed -n 's/.*buildConfigField("int", "DS_RELEASE", "\([0-9]*\)").*/\1/p' "$1" | head -n 1; }
+# DS_RELEASE in a build file: its one value (val dsRelease = N, #94, which
+# also sets the version code), or, before #94, the literal in buildConfigField
+ds_release() {
+  sed -n -e 's/^ *val dsRelease = \([0-9]*\) *$/\1/p' \
+    -e 's/.*buildConfigField("int", "DS_RELEASE", "\([0-9]*\)").*/\1/p' "$1" | head -n 1
+}
 
 # the highest dev-M below N among the tags given on stdin
 previous_tag() {
@@ -120,6 +124,8 @@ selftest() {
   check "dev-2b isn't dev-N" "$(tag_number dev-2b)" ""
   printf '    versionCode = 9\n    buildConfigField("int", "DS_RELEASE", "3")\n' > "$t/build.gradle.kts"
   check "DS_RELEASE read" "$(ds_release "$t/build.gradle.kts")" 3
+  printf '    val dsRelease = 8\n    versionCode = 100 + dsRelease\n    buildConfigField("int", "DS_RELEASE", "$dsRelease")\n' > "$t/one.gradle.kts"
+  check "DS_RELEASE read from its one value (#94)" "$(ds_release "$t/one.gradle.kts")" 8
   printf '    versionCode = 9\n' > "$t/none.gradle.kts"
   check "DS_RELEASE missing" "$(ds_release "$t/none.gradle.kts")" ""
   check "the tag before dev-3" "$(printf 'dev-1\nv1.3.0\ndev-2\ndev-10\n' | previous_tag 3)" dev-2
