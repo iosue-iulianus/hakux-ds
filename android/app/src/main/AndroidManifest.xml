@@ -65,13 +65,6 @@
         <data android:scheme="content" />
         <data android:mimeType="*/*" />
       </intent-filter>
-
-      <!-- RetroDX: another app opens RetroDX's own Settings alone
-           (ds/docs/handoff.md, HO-11); Back returns to that app. -->
-      <intent-filter>
-        <action android:name="io.github.iosue_iulianus.retrodx.action.SETTINGS" />
-        <category android:name="android.intent.category.DEFAULT" />
-      </intent-filter>
     </activity>
 
     <!-- RetroDX: another app's setup (ds/docs/handoff.md, HO-3): the games
