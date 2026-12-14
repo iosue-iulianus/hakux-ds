@@ -1,7 +1,7 @@
 # Set up and started by another app: the handoff (version 1)
 
 How another app (RetroDS, iosue-iulianus/retro-ds#128) gives RetroDX
-its setup and starts a game in it (#75). The other app never edits
+its setup, starts a game in it (#75) and opens its Settings (#88). The other app never edits
 RetroDX's files: it asks, RetroDX applies and answers. A change to the
 format starts here (the rules HO-n), then the code (`ds/handoff/`), then
 its tests (`android/app/src/test/.../ds/handoff/`).
@@ -143,6 +143,31 @@ its tests (`android/app/src/test/.../ds/handoff/`).
   app checks RetroDX's state with a SETUP request (HO-3) before its
   first launch.
 
+## Opening RetroDX's Settings
+
+- **HO-11** RetroDX's own Settings (#88, added in version 1: optional,
+  so the version stays 1): action
+  `io.github.iosue_iulianus.retrodx.action.SETTINGS`, package RetroDX's
+  (`setPackage`), no extras. It opens straight on Settings (the screen
+  behind the library's gear), never on the library and never on the
+  first start's setup, even when that is still to do (it waits for
+  RetroDX's own next start). Back from Settings (its arrow or the
+  system's Back, at the top of Settings; its own pages still go back to
+  it) returns to the app that opened it, with nothing of RetroDX's in
+  between: the activity runs in the other app's task and finishes. No
+  slide either way: the other app adds `FLAG_ACTIVITY_NO_ANIMATION`, and
+  RetroDX turns off its own opening and closing animations. Nothing is
+  answered (a plain `startActivity`): what the player changes there is
+  RetroDX's own, as ever, and the other app sees it in the next SETUP
+  answer (HO-6). A RetroDX from before it has no such action: the other
+  app checks that it resolves
+  (`PackageManager.resolveActivity(intent, 0) != null`) before it offers
+  the row, and opens RetroDX's library
+  (`getLaunchIntentForPackage`) otherwise. Asked while RetroDX's library
+  is in front in its own task (only adb's `am start`, which adds
+  `FLAG_ACTIVITY_NEW_TASK`, does that), Settings opens over the library,
+  and Back returns to it.
+
 ## For the other app (RetroDS's side)
 
 ```java
@@ -175,13 +200,19 @@ Intent play = new Intent(PREFIX + ".action.LAUNCH").setPackage(RETRODX)
         .putExtra("rom", "/storage/emulated/0/ROMs/xbox/ESPN NFL 2K5 (USA).xiso.iso");
 startActivity(play, ActivityOptions.makeBasic()
         .setLaunchDisplayId(Display.DEFAULT_DISPLAY).toBundle());
+
+// open RetroDX's own Settings (HO-11), where this RetroDX has it; else its library
+Intent settings = new Intent(PREFIX + ".action.SETTINGS").setPackage(RETRODX);
+Intent open = pm.resolveActivity(settings, 0) != null ? settings : pm.getLaunchIntentForPackage(RETRODX);
+open.addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION);
+startActivity(open, ActivityOptions.makeCustomAnimation(this, 0, 0).toBundle());
 ```
 
 ## Tried on the Duo with adb
 
 The same intents from a shell (`adb shell am start`): the setup with a
 folder and the system driver, the setup with a driver package, a render
-scale, and a launch by path. The shell can't grant another provider's URI (Dec 13,
+scale, a launch by path, and Settings. The shell can't grant another provider's URI (Dec 13,
 2026, device: `--grant-read-uri-permission` on a Download's document was
 refused), so the package is handed over from a folder RetroDX already
 reads, its own games folder's document (the same driver path; copy the
@@ -200,4 +231,5 @@ adb shell am start -a io.github.iosue_iulianus.retrodx.action.SETUP -p $PKG \
   -d "content://com.android.externalstorage.documents/tree/primary%3AROMs%2Fxbox/document/primary%3AROMs%2Fxbox%2FTurnip-Duo-v5.1.zip"
 adb shell am start -a io.github.iosue_iulianus.retrodx.action.LAUNCH -p $PKG \
   --es rom "/storage/emulated/0/ROMs/xbox/ESPN NFL 2K5 (USA).xiso.iso"
+adb shell am start -a io.github.iosue_iulianus.retrodx.action.SETTINGS -p $PKG
 ```
