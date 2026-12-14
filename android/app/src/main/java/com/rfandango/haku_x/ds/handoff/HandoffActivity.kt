@@ -13,6 +13,7 @@ import com.rfandango.haku_x.data.AppPrefs
 import com.rfandango.haku_x.data.Storage
 import com.rfandango.haku_x.ds.DsLog
 import com.rfandango.haku_x.ds.DsPrefs
+import com.rfandango.haku_x.ds.NoAnimation
 
 /**
  * Another app's setup request (ds/docs/handoff.md, HO-3 to HO-6): the games folder (through
@@ -35,6 +36,7 @@ class HandoffActivity : ComponentActivity() {
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
+    NoAnimation.onCreate(this, open = true) /* no window of its own: no slide either way (#87) */
     request = Handoff.request(intent)
     picking = savedInstanceState?.getBoolean(KEY_PICKING) == true
     if (picking) return /* the picker's answer comes to pickFolder */
@@ -130,6 +132,7 @@ class HandoffActivity : ComponentActivity() {
     DsLog.i("handoff: answer ${answer.describe()}")
     setResult(Activity.RESULT_OK, answer.toIntent())
     finish()
+    NoAnimation.afterFinish(this)
   }
 
   companion object {

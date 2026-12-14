@@ -22,6 +22,7 @@ import com.rfandango.haku_x.data.Storage
 import com.rfandango.haku_x.data.hdd.Dashboard
 import com.rfandango.haku_x.data.hdd.HddStore
 import com.rfandango.haku_x.ds.DsLog
+import com.rfandango.haku_x.ds.NoAnimation
 import com.rfandango.haku_x.ds.handoff.Handoff
 import com.rfandango.haku_x.input.InputCapture
 import com.rfandango.haku_x.ui.HakuXApp
@@ -38,6 +39,8 @@ import java.io.File
 class LauncherActivity : ComponentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
+    /* RetroDX: no slide as it goes into the game (#87); its own opening is the launcher's or the frontend's */
+    NoAnimation.onCreate(this, open = false)
     val prefs = AppPrefs(this)
 
     val usableFolders = prefs.gamesFolders.filter { Storage.hasReadPermission(this, it) }
@@ -91,16 +94,18 @@ class LauncherActivity : ComponentActivity() {
           onLaunchDashboard = {
             Log.i(TAG, "launch: the dashboard")
             /* not remembered as the last game: no disc */
-            startActivity(Intent(this, NativeCoreActivity::class.java)
-              .putExtra(NativeCoreActivity.EXTRA_DVD_URI, Dashboard.URI))
+            startActivity(NoAnimation.start(Intent(this, NativeCoreActivity::class.java)
+              .putExtra(NativeCoreActivity.EXTRA_DVD_URI, Dashboard.URI)))
             finish()
+            NoAnimation.afterFinish(this)
           },
           onLaunchSetup = { uri: Uri ->
             Log.i(TAG, "launch: $uri (Insignia's setup)")
             /* not a library game: not remembered as the last one */
-            startActivity(Intent(this, NativeCoreActivity::class.java)
-              .putExtra(NativeCoreActivity.EXTRA_DVD_URI, uri.toString()))
+            startActivity(NoAnimation.start(Intent(this, NativeCoreActivity::class.java)
+              .putExtra(NativeCoreActivity.EXTRA_DVD_URI, uri.toString())))
             finish()
+            NoAnimation.afterFinish(this)
           },
           openInsignia = openInsignia,
         )
@@ -124,7 +129,8 @@ class LauncherActivity : ComponentActivity() {
     state: String? = null,
   ) {
     AppPrefs(this).rememberLaunch(uri, relativePath, title)
-    startActivity(Intent(this, NativeCoreActivity::class.java).apply {
+    /* RetroDX: no slide or light edge as the game's window opens (#87), a frontend's game included */
+    startActivity(NoAnimation.start(Intent(this, NativeCoreActivity::class.java)).apply {
       putExtra(NativeCoreActivity.EXTRA_DVD_URI, uri.toString())
       putExtra(EXTRA_LAUNCHED_EXTERNALLY, launchedExternally)
       if (state != null) putExtra(NativeCoreActivity.EXTRA_LOADSTATE, state)
@@ -133,6 +139,7 @@ class LauncherActivity : ComponentActivity() {
       if (launchedExternally) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
     })
     finish()
+    NoAnimation.afterFinish(this)
   }
 
   /* A frontend's launch while the library is open (singleTop). */
