@@ -54,11 +54,15 @@ android {
     minSdk = 28
     targetSdk = 36
 
-    versionCode = 9
+    // RetroDX: the fork's release this source is (its tag dev-<N>), raised in the
+    // commit a new release is tagged at. The one place for both: the updater
+    // reads DS_RELEASE (ds/DsUpdates.kt), another app (RetroDS) reads the
+    // version code, 100 + N (#94, ds/docs/handoff.md HO-12): above every build
+    // before (9), so a release installs over them. ds/ci/release.sh reads N here.
+    val dsRelease = 7
+    versionCode = 100 + dsRelease
     versionName = "1.3.0-ds"
-    // RetroDX: the fork's release this source is (its tag dev-<N>), for the
-    // updater (ds/DsUpdates.kt): raised in the commit a new release is tagged at
-    buildConfigField("int", "DS_RELEASE", "7")
+    buildConfigField("int", "DS_RELEASE", "$dsRelease")
 
     ndk {
       abiFilters += listOf("arm64-v8a")

@@ -43,6 +43,16 @@ its tests (`android/app/src/test/.../ds/handoff/`).
   Every result (HO-6) carries it too. This document is version **1**.
   A version adds extras or answers; one that changes what an existing
   extra means is a new version, and RetroDX keeps answering the old ones.
+- **HO-12** Which RetroDX release is installed, readable without starting
+  it (#94): the package's version code is 100 + N for the release
+  `dev-N` (`dev-7`: 107; `PackageInfo.longVersionCode`), so the other app
+  compares it with the newest release on RetroDX's releases page (its tag's
+  N, its asset `retrodx-dev-N.apk`) and offers the update when that N is
+  higher. Every release is higher than the last and than every build
+  before the rule (version code 9, dev-6 and earlier), so Android installs
+  it over them with the player's data kept. The debug build (`.debug`)
+  carries the same code. A move from `dev-N` tags to version tags
+  (`vX.Y.Z`) gets its own rule here first, so the other app follows it.
 
 ## The setup
 

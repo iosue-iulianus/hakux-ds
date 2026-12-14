@@ -196,7 +196,10 @@ and certificate, or it is refused.
 To cut a release (only when the owner asks):
 
 1. Raise `DS_RELEASE` to the new N in a pull request of its own (`ds:
-   release dev-N`), merged. Builds at or after its merge commit carry N,
+   release dev-N`), merged: `val dsRelease = N` in
+   `android/app/build.gradle.kts`, the one place that sets both
+   `DS_RELEASE` and the version code, 100 + N (#94: RetroDS reads it,
+   `ds/docs/handoff.md` HO-12). Builds at or after its merge commit carry N,
    so the release isn't offered to them.
 2. Optionally a dry run: Actions, Release, Run workflow (the tag `dev-N`,
    the commit `ds`): the checks and the notes, nothing published.
