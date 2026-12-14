@@ -12,6 +12,10 @@
   <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
   <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
   <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+  <!-- RetroDX: the app that asked for Settings (the handoff's SETTINGS, HO-11)
+       to the front again when Settings closes, the pad back to it on its
+       screen (ds/settings/SettingsWindow.returnTo). A normal permission. -->
+  <uses-permission android:name="android.permission.REORDER_TASKS" />
 
   <application
     android:name=".HakuXApplication"

@@ -42,6 +42,12 @@ class HandoffSettingsTest {
     assertTrue("exported", found.activityInfo.exported)
   }
 
+  /** Bringing the app that asked to the front again (SettingsWindow.returnTo) needs REORDER_TASKS. */
+  @Test fun itMayReorderTasks() {
+    val info = app.packageManager.getPackageInfo(app.packageName, PackageManager.GET_PERMISSIONS)
+    assertTrue(info.requestedPermissions!!.toList().toString(), "android.permission.REORDER_TASKS" in info.requestedPermissions!!)
+  }
+
   /** Settings itself isn't another app's to start: only through the request. */
   @Test fun settingsItselfIsNotExported() {
     val info = app.packageManager.getActivityInfo(ComponentName(app, SettingsActivity::class.java), 0)
@@ -60,6 +66,8 @@ class HandoffSettingsTest {
     val started: Intent = shadowOf(app).nextStartedActivity
     assertEquals(SettingsActivity::class.java.name, started.component?.className)
     assertEquals(false, started.getBooleanExtra(SettingsWindow.EXTRA_BACK_TO_LIBRARY, true))
+    /* the task it was asked from (the other app's, which the request ran in): back to it on close */
+    assertEquals(activity.taskId, started.getIntExtra(SettingsWindow.EXTRA_RETURN_TASK, SettingsWindow.NO_TASK))
     assertTrue(started.flags and Intent.FLAG_ACTIVITY_NEW_TASK != 0)
     assertTrue(started.flags and Intent.FLAG_ACTIVITY_NO_ANIMATION != 0)
     assertNull("nothing else started", shadowOf(app).nextStartedActivity)

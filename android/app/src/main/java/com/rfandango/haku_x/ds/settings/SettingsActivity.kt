@@ -80,6 +80,9 @@ class SettingsActivity : ComponentActivity() {
           .addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_NO_ANIMATION),
         Display.DEFAULT_DISPLAY,
       )
+    } else {
+      // another app's request (#88, HO-11): its task to the front again, the pad back to it
+      SettingsWindow.returnTo(this, intent.getIntExtra(SettingsWindow.EXTRA_RETURN_TASK, SettingsWindow.NO_TASK))
     }
     finish()
     noTransition(open = false)
