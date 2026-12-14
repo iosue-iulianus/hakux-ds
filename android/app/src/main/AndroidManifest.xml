@@ -101,6 +101,21 @@
       </intent-filter>
     </activity>
 
+    <!-- RetroDX: another app opens RetroDX's own Settings (ds/docs/handoff.md,
+         HO-11): no window of its own; it opens Settings where Settings
+         always opens (ds/settings/SettingsWindow) and is gone. -->
+    <activity
+      android:name=".ds.handoff.SettingsRequestActivity"
+      android:theme="@android:style/Theme.Translucent.NoTitleBar"
+      android:noHistory="true"
+      android:excludeFromRecents="true"
+      android:exported="true">
+      <intent-filter>
+        <action android:name="io.github.iosue_iulianus.retrodx.action.SETTINGS" />
+        <category android:name="android.intent.category.DEFAULT" />
+      </intent-filter>
+    </activity>
+
     <!-- A title's quick reboot into another of its XBEs: the core starts
          again in a new process once the old one is gone, the game's last
          frame on screen meanwhile. -->
