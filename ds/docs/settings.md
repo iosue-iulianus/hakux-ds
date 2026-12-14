@@ -16,8 +16,11 @@ The same screen whether opened from the library's gear or from another app
 route `Routes.SETTINGS`, `SettingsScreen(onBack, ...)`. Its pages are
 inside it: Back on Advanced or Controls is the first page again, Back on
 the first page is the `onBack` it was given (the library, or the app that
-asked). Like every RetroDX screen it opens on the top screen: Android puts
-no activity on the Duo's bottom display (`canHostTasks false`, device).
+asked). It opens on the display its activity runs on: the top screen as
+RetroDX starts. The Duo's bottom screen can hold an activity too (started
+there with Android's launch display, the library and Settings drew there
+and the pad reached them, device, Dec 14, 2026), though its display
+reports `canHostTasks false`.
 
 ## The pages
 
