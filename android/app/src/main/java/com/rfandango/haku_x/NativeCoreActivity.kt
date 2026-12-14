@@ -214,7 +214,6 @@ class NativeCoreActivity : SDLActivity(), InputManager.InputDeviceListener {
           LauncherActivity.EXTRA_LAUNCHED_EXTERNALLY,
           intent.getBooleanExtra(LauncherActivity.EXTRA_LAUNCHED_EXTERNALLY, false),
         )
-        .putExtra(NoAnimation.EXTRA_RETURN_TASK, intent.getIntExtra(NoAnimation.EXTRA_RETURN_TASK, NoAnimation.NO_TASK))
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION),
       RelaunchActivity.noTransition(this).toBundle(),
     )
@@ -429,7 +428,6 @@ class NativeCoreActivity : SDLActivity(), InputManager.InputDeviceListener {
           LauncherActivity.EXTRA_LAUNCHED_EXTERNALLY,
           intent.getBooleanExtra(LauncherActivity.EXTRA_LAUNCHED_EXTERNALLY, false),
         )
-        .putExtra(NoAnimation.EXTRA_RETURN_TASK, intent.getIntExtra(NoAnimation.EXTRA_RETURN_TASK, NoAnimation.NO_TASK))
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION),
       RelaunchActivity.noTransition(this).toBundle(),
     )
@@ -872,8 +870,6 @@ class NativeCoreActivity : SDLActivity(), InputManager.InputDeviceListener {
    * goes with the game.
    */
   private fun exitGame() {
-    /* RetroDX: back to the frontend's task with no slide between tasks (#87); else Android's choice */
-    if (launchedExternally) NoAnimation.toTask(this, intent.getIntExtra(NoAnimation.EXTRA_RETURN_TASK, NoAnimation.NO_TASK))
     if (!launchedExternally) {
       startActivity(
         Intent(this, LauncherActivity::class.java)
@@ -936,7 +932,6 @@ class NativeCoreActivity : SDLActivity(), InputManager.InputDeviceListener {
           LauncherActivity.EXTRA_LAUNCHED_EXTERNALLY,
           intent.getBooleanExtra(LauncherActivity.EXTRA_LAUNCHED_EXTERNALLY, false),
         )
-        .putExtra(NoAnimation.EXTRA_RETURN_TASK, intent.getIntExtra(NoAnimation.EXTRA_RETURN_TASK, NoAnimation.NO_TASK))
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION),
       RelaunchActivity.noTransition(this).toBundle(),
     )

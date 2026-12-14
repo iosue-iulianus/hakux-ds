@@ -15,7 +15,6 @@ import android.util.Log
 import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.widget.ImageView
-import com.rfandango.haku_x.ds.NoAnimation
 import com.rfandango.haku_x.ui.theme.AppTheme
 import java.io.File
 
@@ -80,11 +79,6 @@ class RelaunchActivity : Activity() {
       .putExtra(
         LauncherActivity.EXTRA_LAUNCHED_EXTERNALLY,
         intent.getBooleanExtra(LauncherActivity.EXTRA_LAUNCHED_EXTERNALLY, false),
-      )
-      /* RetroDX: the frontend's task, for the game's Exit (#87) */
-      .putExtra(
-        NoAnimation.EXTRA_RETURN_TASK,
-        intent.getIntExtra(NoAnimation.EXTRA_RETURN_TASK, NoAnimation.NO_TASK),
       )
       .addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION)
     startActivity(core, noTransition(this).toBundle())

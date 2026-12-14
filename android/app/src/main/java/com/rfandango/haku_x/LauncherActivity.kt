@@ -137,9 +137,6 @@ class LauncherActivity : ComponentActivity() {
       /* a frontend's: the game alone in the app's task (a library left in it
        * goes), so that what's under it when it closes is the frontend */
       if (launchedExternally) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-      /* RetroDX: the frontend's task, this one's now (its LAUNCH came here): the game's Exit brings
-       * it back without Android's slide between tasks (#87) */
-      if (launchedExternally) putExtra(NoAnimation.EXTRA_RETURN_TASK, taskId)
     })
     finish()
     NoAnimation.afterFinish(this)

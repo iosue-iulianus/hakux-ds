@@ -1,12 +1,12 @@
 package com.rfandango.haku_x.ds.settings
 
+import android.app.ActivityManager
 import android.app.ActivityOptions
 import android.content.Context
 import android.content.Intent
 import android.hardware.display.DisplayManager
 import android.view.Display
 import com.rfandango.haku_x.ds.DsLog
-import com.rfandango.haku_x.ds.NoAnimation
 
 /**
  * Where RetroDX's Settings opens (#89, the owner's pick A, ds/docs/settings.md): its own window
@@ -56,8 +56,18 @@ object SettingsWindow {
    * normal permission): the pad goes back to it on its screen. False: none given, or gone (that app
    * closed meanwhile), and Android's own choice stands.
    */
-  fun returnTo(context: Context, task: Int): Boolean = NoAnimation.toTask(context, task)
-
+  fun returnTo(context: Context, task: Int): Boolean {
+    if (task == NO_TASK) return false
+    val am = context.getSystemService(ActivityManager::class.java) ?: return false
+    return try {
+      am.moveTaskToFront(task, 0, ActivityOptions.makeCustomAnimation(context, 0, 0).toBundle())
+      DsLog.i("settings: back to task $task")
+      true
+    } catch (e: RuntimeException) { /* (gone, or not ours to move) */
+      DsLog.i("settings: task $task not brought back ($e)")
+      false
+    }
+  }
 
   /** Starts an activity on the given display; where Android refuses it, on the default one. */
   fun start(context: Context, intent: Intent, display: Int) {
