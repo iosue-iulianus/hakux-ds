@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A stand-in for RetroDS on a device (ds/tools/handoff-caller/README.md):
+     launched the way RetroDS's RetroDsActivity is (singleTask, a task
+     affinity of its own), it sends RetroDX's SETUP with
+     startActivityForResult and shows the answer. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="io.github.iosue_iulianus.handoffcaller">
+  <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="36" />
+  <queries>
+    <package android:name="io.github.iosue_iulianus.retrodx" />
+    <package android:name="io.github.iosue_iulianus.retrodx.debug" />
+  </queries>
+  <application android:label="Handoff caller" android:theme="@android:style/Theme.DeviceDefault">
+    <activity
+        android:name=".CallerActivity"
+        android:launchMode="singleTask"
+        android:taskAffinity="io.github.iosue_iulianus.handoffcaller.game"
+        android:exported="true">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity>
+  </application>
+</manifest>
