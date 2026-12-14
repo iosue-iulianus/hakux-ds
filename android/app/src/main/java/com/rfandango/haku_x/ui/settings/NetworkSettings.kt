@@ -55,7 +55,7 @@ fun NetworkSettings(prefs: AppPrefs, onInsignia: () -> Unit) {
   ListItem(
     headlineContent = { Text(stringResource(R.string.settings_network_mode)) },
     supportingContent = {
-      Text(stringResource(modeLabel(mode)) + ". " + stringResource(R.string.settings_applies_next_start))
+      Text(stringResource(netModeLabel(mode)) + ". " + stringResource(R.string.settings_applies_next_start))
     },
     modifier = Modifier.clickable { modeDialog = true },
   )
@@ -93,7 +93,7 @@ fun NetworkSettings(prefs: AppPrefs, onInsignia: () -> Unit) {
   if (modeDialog) {
     ChoiceDialog(
       title = stringResource(R.string.settings_network_mode),
-      options = MODES.map { it to stringResource(modeLabel(it)) },
+      options = NET_MODES.map { it to stringResource(netModeLabel(it)) },
       current = mode,
       onPick = { mode = it; prefs.networkMode = it; modeDialog = false },
       onDismiss = { modeDialog = false },
@@ -128,9 +128,9 @@ fun NetworkSettings(prefs: AppPrefs, onInsignia: () -> Unit) {
   }
 }
 
-private val MODES = listOf(AppPrefs.NET_OFF, AppPrefs.NET_INSIGNIA, AppPrefs.NET_LAN, AppPrefs.NET_KAI)
+internal val NET_MODES = listOf(AppPrefs.NET_OFF, AppPrefs.NET_INSIGNIA, AppPrefs.NET_LAN, AppPrefs.NET_KAI)
 
-private fun modeLabel(value: String) = when (value) {
+internal fun netModeLabel(value: String) = when (value) {
   AppPrefs.NET_INSIGNIA -> R.string.settings_network_insignia
   AppPrefs.NET_LAN -> R.string.settings_network_lan
   AppPrefs.NET_KAI -> R.string.settings_network_kai_mode
@@ -139,7 +139,7 @@ private fun modeLabel(value: String) = when (value) {
 
 /** One line of text to edit (addresses). */
 @Composable
-private fun TextDialog(title: String, hint: String, value: String, onDone: (String) -> Unit, onDismiss: () -> Unit) {
+internal fun TextDialog(title: String, hint: String, value: String, onDone: (String) -> Unit, onDismiss: () -> Unit) {
   var text by remember { mutableStateOf(value) }
   AlertDialog(
     onDismissRequest = onDismiss,
