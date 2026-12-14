@@ -6,6 +6,10 @@
   <!-- A launch from another app whose disc image RetroDX can't read (HO-7). -->
   <string name="ds_handoff_unreadable_game">RetroDX can\'t read %1$s: it isn\'t in a games folder RetroDX can read. Set RetroDX up again from the app that started it.</string>
 
+  <!-- The render scale recommended for this device (#84, ds/devices/RecommendedSettings): Settings, Graphics. -->
+  <string name="ds_scale_recommended">Recommended for this device: %1$s.</string>
+  <string name="ds_scale_option_recommended">%1$s (recommended for this device)</string>
+
   <!-- The recommended graphics driver (#77, ds/drivers/RecommendedDriver): Settings, GPU driver and the first start. -->
   <string name="ds_driver_download">Download %1$s</string>
   <string name="ds_driver_download_desc">Recommended for the %1$s. Downloaded from its own release page (%2$s) and checked against its SHA-256 before it\'s used.</string>

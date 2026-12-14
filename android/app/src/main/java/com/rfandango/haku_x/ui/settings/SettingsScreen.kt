@@ -38,7 +38,9 @@ import com.rfandango.haku_x.R
 import com.rfandango.haku_x.data.AppPrefs
 import com.rfandango.haku_x.data.Logs
 import com.rfandango.haku_x.data.PreviousVersion
+import com.rfandango.haku_x.ds.devices.RecommendedSettings
 import com.rfandango.haku_x.ds.ui.AboutSection
+import com.rfandango.haku_x.ds.ui.RecommendedScale
 import com.rfandango.haku_x.data.Storage
 import com.rfandango.haku_x.data.Updates
 import com.rfandango.haku_x.ui.common.ActionItem
@@ -88,6 +90,8 @@ fun SettingsScreen(
   var showFps by remember { mutableStateOf(prefs.showFps) }
   var showHitches by remember { mutableStateOf(prefs.showHitches) }
   var scale by remember { mutableIntStateOf(prefs.renderScale) }
+  /* RetroDX: this device's recommended render scale, or null (#84) */
+  val recommendedScale = remember { RecommendedSettings.renderScaleForThisDevice() }
   var aspect by remember { mutableStateOf(prefs.aspectRatio) }
   var fxaa by remember { mutableStateOf(prefs.fxaa) }
   var upscale by remember { mutableStateOf(prefs.upscaleFilter) }
@@ -296,6 +300,7 @@ fun SettingsScreen(
         supportingContent = {
           Text(
             stringResource(R.string.settings_scale_value, scale) + ". " +
+              (RecommendedScale.note(context, recommendedScale) { if (it == 1) context.getString(R.string.settings_scale_native) else "${it}x" }?.let { "$it " } ?: "") +
               stringResource(R.string.settings_applies_next_start)
           )
         },
@@ -449,7 +454,7 @@ fun SettingsScreen(
   if (scaleDialog) {
     ChoiceDialog(
       title = stringResource(R.string.settings_scale),
-      options = SCALES.map { it to scaleLabel(it) },
+      options = SCALES.map { it to RecommendedScale.option(context, it, recommendedScale, scaleLabel(it)) },
       current = scale,
       onPick = { scale = it; prefs.renderScale = it; scaleDialog = false },
       onDismiss = { scaleDialog = false },
