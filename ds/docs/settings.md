@@ -9,18 +9,33 @@ deep, no pastel). The owner picked the layout from lettered mockups (Dec
 `RdxLook.kt` the look, `RetroDxSettings.kt` the screen); hakuX's
 `ui/settings/SettingsScreen.kt` opens it.
 
-## One screen, two ways in
+## Where it opens: the second screen
 
-The same screen whether opened from the library's gear or from another app
-(RetroDS's Integrations page, the handoff's SETTINGS action, #88): the
-route `Routes.SETTINGS`, `SettingsScreen(onBack, ...)`. Its pages are
-inside it: Back on Advanced or Controls is the first page again, Back on
-the first page is the `onBack` it was given (the library, or the app that
-asked). It opens on the display its activity runs on: the top screen as
-RetroDX starts. The Duo's bottom screen can hold an activity too (started
-there with Android's launch display, the library and Settings drew there
-and the pad reached them, device, Dec 14, 2026), though its display
-reports `canHostTasks false`.
+Settings is a window of its own (`SettingsActivity`, in a task of its own)
+that opens on the **second screen where there is one** (the owner, Dec 14,
+2026: the Duo's bottom screen), the library staying on the top screen; on
+a phone with one screen, on that screen. The display is the first
+presentation display other than the default one, as the game's second
+screen is chosen (`SettingsWindow.displayFor`). The screens its rows open
+(the driver, the hard disk, controllers, the on-screen controls, Insignia's
+setup) open in it, on the same screen. Insignia's setup starting the
+dashboard or its Setup Assistant starts the core on the top screen and
+closes Settings.
+
+One way in, from the library's gear and from another app (RetroDS's
+Integrations page, the handoff's SETTINGS action, #88):
+`SettingsWindow.open(context, backToLibrary)`. Back on Settings' first page
+closes it: opened from the library (`backToLibrary` true), the library
+comes to the front again on the top screen (the pad goes to it, and it
+looks at the games folders afresh); opened from another app, to that app.
+Back on Advanced or Controls is the first page again.
+
+Measured on the Duo (device, Dec 14, 2026): Settings opened on display 2
+(the bottom screen, 1280x960 at 320 dpi: 640x480 dp, where it fits) with
+the pad going to it, the driver screen opened from it there, and after
+Back the focused display was 0 again (the library's), with Cocoon's own
+window back on the bottom screen. Its display reports `canHostTasks
+false`, yet holds an activity started there.
 
 ## The pages
 
