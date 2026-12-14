@@ -102,11 +102,13 @@
     </activity>
 
     <!-- RetroDX: another app opens RetroDX's own Settings (ds/docs/handoff.md,
-         HO-11): no window of its own; it opens Settings where Settings
-         always opens (ds/settings/SettingsWindow) and is gone. -->
+         HO-11): it opens Settings where Settings always opens
+         (ds/settings/SettingsWindow) and is gone. No window at all
+         (NoDisplay: it finishes in onCreate): a translucent one animated on
+         the other app's screen as it came and went (the Duo, Dec 14, 2026). -->
     <activity
       android:name=".ds.handoff.SettingsRequestActivity"
-      android:theme="@android:style/Theme.Translucent.NoTitleBar"
+      android:theme="@android:style/Theme.NoDisplay"
       android:noHistory="true"
       android:excludeFromRecents="true"
       android:exported="true">
