@@ -27,8 +27,12 @@ Integrations page, the handoff's SETTINGS action, #88):
 `SettingsWindow.open(context, backToLibrary)`. Back on Settings' first page
 closes it: opened from the library (`backToLibrary` true), the library
 comes to the front again on the top screen (the pad goes to it, and it
-looks at the games folders afresh); opened from another app, to that app.
-Back on Advanced or Controls is the first page again.
+looks at the games folders afresh); opened from another app, that app's
+task comes to the front again, the one it asked from (`SettingsWindow.open`'s
+`returnTask`, #88), and the pad goes back to it on its screen: without it
+the pad stayed on the bottom screen, on Cocoon's window there (device, Dec
+14, 2026: the focused display 2 after Back). Back on Advanced or Controls is
+the first page again.
 
 Measured on the Duo (device, Dec 14, 2026): Settings opened on display 2
 (the bottom screen, 1280x960 at 320 dpi: 640x480 dp, where it fits) with

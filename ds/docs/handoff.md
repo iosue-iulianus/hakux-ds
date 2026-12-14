@@ -155,9 +155,10 @@ its tests (`android/app/src/test/.../ds/handoff/`).
   the second screen where there is one (the Retroid Pocket Duo's bottom
   screen), on the only screen otherwise; RetroDX picks the screen, the
   other app passes none. Back on Settings' first page closes it and
-  returns to the app that asked, with nothing of RetroDX's in between
-  (opened from the library's gear, closing it brings the library back
-  instead). No slide: the other app adds `FLAG_ACTIVITY_NO_ANIMATION`;
+  returns to the app that asked, with nothing of RetroDX's in between:
+  RetroDX brings the task it was asked from to the front again, without
+  an animation, so the pad goes back to that app on its screen (opened
+  from the library's gear, closing it brings the library back instead). No slide: the other app adds `FLAG_ACTIVITY_NO_ANIMATION`;
   the request's own activity has no window and goes without one either.
   Nothing is answered (a plain `startActivity`): what the player changes
   there is RetroDX's own, as ever, and the other app sees it in the next
