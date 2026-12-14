@@ -7,6 +7,7 @@ import android.os.Looper
 import android.provider.DocumentsContract
 import org.robolectric.RuntimeEnvironment
 import com.rfandango.haku_x.GpuDriverHelper
+import com.rfandango.haku_x.data.AppPrefs
 import com.rfandango.haku_x.ds.DsPrefs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -26,6 +27,7 @@ class HandoffActivityTest {
       for ((k, v) in extras) when (v) {
         is Int -> putExtra(k, v)
         is String -> putExtra(k, v)
+        is Long -> putExtra(k, v)
         else -> error("extra $k")
       }
       if (data != null) setData(data)
@@ -102,5 +104,34 @@ class HandoffActivityTest {
     val start = picker.getParcelableExtra<Uri>(DocumentsContract.EXTRA_INITIAL_URI)!!
     assertEquals("primary:ROMs/xbox", DocumentsContract.getDocumentId(start))
     assertTrue("waits for the picker", !activity.isFinishing)
+  }
+
+  /** HO-10: a render scale from 1 to 4 is put in use (the game reads it at its next start) and told back. */
+  @Test fun aRenderScale() {
+    val app = RuntimeEnvironment.getApplication()
+    val a = answer(setup(Handoff.EXTRA_VERSION to 1, Handoff.EXTRA_RENDER_SCALE to 3))
+    assertEquals(3, AppPrefs(app).renderScale)
+    assertEquals(3, a.getIntExtra(Handoff.EXTRA_RENDER_SCALE, 0))
+    assertTrue(Handoff.MISSING_RENDER_SCALE !in a.getStringArrayExtra(Handoff.EXTRA_MISSING)!!)
+  }
+
+  /** HO-10: anything else is refused with its reason, the scale kept, the rest of the request applied. */
+  @Test fun aRenderScaleRefused() {
+    val app = RuntimeEnvironment.getApplication()
+    AppPrefs(app).renderScale = 2
+    val out = answer(setup(Handoff.EXTRA_RENDER_SCALE to 5, Handoff.EXTRA_DRIVER to Handoff.DRIVER_SYSTEM))
+    assertEquals(Handoff.RENDER_SCALE_ERROR_OUT_OF_RANGE, out.getStringExtra(Handoff.EXTRA_RENDER_SCALE_ERROR))
+    assertTrue(Handoff.MISSING_RENDER_SCALE in out.getStringArrayExtra(Handoff.EXTRA_MISSING)!!)
+    assertEquals(Handoff.STATUS_INCOMPLETE, out.getStringExtra(Handoff.EXTRA_STATUS))
+    assertEquals(2, out.getIntExtra(Handoff.EXTRA_RENDER_SCALE, 0))
+    assertEquals(2, AppPrefs(app).renderScale)
+    /* the driver in the same request still applied */
+    assertTrue(DsPrefs(app).driverChosen)
+
+    val text = answer(setup(Handoff.EXTRA_RENDER_SCALE to "3"))
+    assertEquals(Handoff.RENDER_SCALE_ERROR_NOT_AN_INT, text.getStringExtra(Handoff.EXTRA_RENDER_SCALE_ERROR))
+    val long = answer(setup(Handoff.EXTRA_RENDER_SCALE to 3L))
+    assertEquals(Handoff.RENDER_SCALE_ERROR_NOT_AN_INT, long.getStringExtra(Handoff.EXTRA_RENDER_SCALE_ERROR))
+    assertEquals(2, AppPrefs(app).renderScale)
   }
 }

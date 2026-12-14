@@ -58,6 +58,7 @@ its tests (`android/app/src/test/.../ds/handoff/`).
   | `games_folder` | String | the Xbox games folder, an absolute path (`/storage/emulated/0/ROMs/xbox`, an SD card's `/storage/ABCD-1234/...`) |
   | `games_folder_uri` | Uri (Parcelable) | instead of the path: a folder tree URI (`content://com.android.externalstorage.documents/tree/...`) the other app holds a persistable grant for, passed with `FLAG_GRANT_READ_URI_PERMISSION`, `FLAG_GRANT_PERSISTABLE_URI_PERMISSION` and `FLAG_GRANT_PREFIX_URI_PERMISSION`. For an app that uses the folder picker itself; RetroDS reads paths, so it sends `games_folder` |
   | `driver` | String | `system`: the phone's own Vulkan driver; `package`: the driver package in the intent's data (HO-5) |
+  | `render_scale` | int | the HLE GPU's render scale, 1 to 4 (HO-10) |
 
   A request with neither the folder nor the driver changes nothing and
   answers with RetroDX's state as it is: the other app's way to ask
@@ -91,13 +92,31 @@ its tests (`android/app/src/test/.../ds/handoff/`).
   |---|---|---|
   | `handoff_version` | int | RetroDX's version (HO-2) |
   | `status` | String | `applied` (all asked for is in place), `incomplete` (see `missing`), `unsupported_version` (the request's version is newer than RetroDX's: nothing applied, offer the update) |
-  | `missing` | String[] | what isn't in place: `games_folder` (no folder RetroDX can read), `driver` (the package wasn't applied: `driver_error` says why) |
+  | `missing` | String[] | what isn't in place: `games_folder` (no folder RetroDX can read), `driver` (the package wasn't applied: `driver_error` says why), `render_scale` (refused: `render_scale_error` says why) |
   | `driver_error` | String | `unreadable`, `not_a_driver`, `no_library`, `api` (needs a newer Android), `unpack`, `unsupported_gpu`, `no_package` (`package` without data), `unknown_choice` (`driver` neither `system` nor `package`) |
+  | `render_scale_error` | String | `not_an_int` (`render_scale` given as another type: a String, a long), `out_of_range` (an int outside 1 to 4) |
   | `games_folder` | String | the folder asked for (or the one the player picked instead), now readable, as a path (absent when none) |
   | `driver` | String | the driver in use now: `system`, or the package's name (its `meta.json` name) |
+  | `render_scale` | int | the render scale in use now, 1 to 4 (absent with `unsupported_version`) |
 
   `missing` lists `games_folder` whenever RetroDX has no readable games
   folder at all, asked for or not: a game can't start without one.
+
+- **HO-10** The render scale (#84, added in version 1: optional, so the
+  version stays 1; a RetroDX from before it ignores the extra and its
+  answer has no `render_scale`): `render_scale`, an **int** from 1 to 4,
+  the HLE GPU's resolution scale (Settings, Graphics, Resolution scale:
+  1x the game's own resolution, up to 4x). Put in use at once; the game
+  reads it at its next start; the player can change it in Settings after,
+  as ever. Anything else is refused, never guessed at: another type (a
+  String `"3"`, a long: `putExtra("render_scale", 3)` with an int, `--ei`
+  from a shell) is `not_an_int`, an int outside 1 to 4 `out_of_range`;
+  the scale stays as it was, `missing` lists `render_scale` and
+  `render_scale_error` says why. The rest of the request (the folder, the
+  driver) is applied all the same. Without the extra, RetroDX's own
+  first start has set the device's recommended scale (3x on the Retroid
+  Pocket Duo and the AYN Thor, `ds/devices/RecommendedSettings.kt`, with
+  the recommended driver) on a fresh install; other devices keep 1x.
 
 ## Starting a game
 
@@ -143,10 +162,12 @@ Intent setup = new Intent(PREFIX + ".action.SETUP").setPackage(RETRODX)
         .putExtra("handoff_version", 1)
         .putExtra("games_folder", "/storage/emulated/0/ROMs/xbox")
         .putExtra("driver", "package")
+        .putExtra("render_scale", 3)          // optional (HO-10): an int, 1 to 4
         .setDataAndType(driverUri, "application/zip")
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
 startActivityForResult(setup, REQUEST_RETRODX_SETUP);
-// onActivityResult: data.getStringExtra("status"), getStringArrayExtra("missing")
+// onActivityResult: data.getStringExtra("status"), getStringArrayExtra("missing"),
+// getIntExtra("render_scale", 0) (the scale in use), getStringExtra("render_scale_error")
 
 // start a game
 Intent play = new Intent(PREFIX + ".action.LAUNCH").setPackage(RETRODX)
@@ -159,8 +180,8 @@ startActivity(play, ActivityOptions.makeBasic()
 ## Tried on the Duo with adb
 
 The same intents from a shell (`adb shell am start`): the setup with a
-folder and the system driver, the setup with a driver package, and a
-launch by path. The shell can't grant another provider's URI (Dec 13,
+folder and the system driver, the setup with a driver package, a render
+scale, and a launch by path. The shell can't grant another provider's URI (Dec 13,
 2026, device: `--grant-read-uri-permission` on a Download's document was
 refused), so the package is handed over from a folder RetroDX already
 reads, its own games folder's document (the same driver path; copy the
@@ -172,6 +193,8 @@ the line `handoff:`).
 PKG=io.github.iosue_iulianus.retrodx.debug
 adb shell am start -a io.github.iosue_iulianus.retrodx.action.SETUP -p $PKG \
   --ei handoff_version 1 --es games_folder /storage/emulated/0/ROMs/xbox --es driver system
+adb shell am start -a io.github.iosue_iulianus.retrodx.action.SETUP -p $PKG \
+  --ei handoff_version 1 --ei render_scale 3
 adb shell am start -a io.github.iosue_iulianus.retrodx.action.SETUP -p $PKG \
   --ei handoff_version 1 --es driver package -t application/zip \
   -d "content://com.android.externalstorage.documents/tree/primary%3AROMs%2Fxbox/document/primary%3AROMs%2Fxbox%2FTurnip-Duo-v5.1.zip"
