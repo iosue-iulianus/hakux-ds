@@ -28,6 +28,7 @@ class HandoffActivityTest {
         is Int -> putExtra(k, v)
         is String -> putExtra(k, v)
         is Long -> putExtra(k, v)
+        is Boolean -> putExtra(k, v)
         else -> error("extra $k")
       }
       if (data != null) setData(data)
@@ -133,5 +134,55 @@ class HandoffActivityTest {
     val long = answer(setup(Handoff.EXTRA_RENDER_SCALE to 3L))
     assertEquals(Handoff.RENDER_SCALE_ERROR_NOT_AN_INT, long.getStringExtra(Handoff.EXTRA_RENDER_SCALE_ERROR))
     assertEquals(2, AppPrefs(app).renderScale)
+  }
+
+  /** HO-13: Show FPS put in use at once (the game reads it at its next start) and told back, on and off. */
+  @Test fun showFps() {
+    val app = RuntimeEnvironment.getApplication()
+    assertEquals(false, AppPrefs(app).showFps) /* off on a fresh install (#87) */
+    val on = answer(setup(Handoff.EXTRA_VERSION to 1, Handoff.EXTRA_SHOW_FPS to true))
+    assertEquals(true, AppPrefs(app).showFps)
+    assertEquals(true, on.getBooleanExtra(Handoff.EXTRA_SHOW_FPS, false))
+    assertTrue(Handoff.MISSING_SHOW_FPS !in on.getStringArrayExtra(Handoff.EXTRA_MISSING)!!)
+
+    val off = answer(setup(Handoff.EXTRA_SHOW_FPS to false))
+    assertEquals(false, AppPrefs(app).showFps)
+    assertTrue(off.hasExtra(Handoff.EXTRA_SHOW_FPS))
+    assertEquals(false, off.getBooleanExtra(Handoff.EXTRA_SHOW_FPS, true))
+  }
+
+  /** HO-13: a request without show_fps leaves it as it is, and still tells it. */
+  @Test fun showFpsUnaskedIsKeptAndTold() {
+    val app = RuntimeEnvironment.getApplication()
+    AppPrefs(app).showFps = true
+    val a = answer(setup(Handoff.EXTRA_VERSION to 1))
+    assertEquals(true, AppPrefs(app).showFps)
+    assertEquals(true, a.getBooleanExtra(Handoff.EXTRA_SHOW_FPS, false))
+  }
+
+  /** HO-13: another type is refused with its reason, the setting kept, the rest of the request applied. */
+  @Test fun showFpsRefused() {
+    val app = RuntimeEnvironment.getApplication()
+    AppPrefs(app).showFps = true
+    AppPrefs(app).renderScale = 2
+    for (v in listOf<Any>("true", 1)) {
+      val a = answer(setup(Handoff.EXTRA_SHOW_FPS to v, Handoff.EXTRA_RENDER_SCALE to 4, Handoff.EXTRA_DRIVER to Handoff.DRIVER_SYSTEM))
+      assertEquals(Handoff.SHOW_FPS_ERROR_NOT_A_BOOLEAN, a.getStringExtra(Handoff.EXTRA_SHOW_FPS_ERROR))
+      assertTrue(Handoff.MISSING_SHOW_FPS in a.getStringArrayExtra(Handoff.EXTRA_MISSING)!!)
+      assertEquals(Handoff.STATUS_INCOMPLETE, a.getStringExtra(Handoff.EXTRA_STATUS))
+      assertEquals(true, a.getBooleanExtra(Handoff.EXTRA_SHOW_FPS, false))
+      assertEquals(true, AppPrefs(app).showFps)
+      /* the rest of the same request still applied */
+      assertEquals(4, AppPrefs(app).renderScale)
+      assertTrue(DsPrefs(app).driverChosen)
+    }
+  }
+
+  /** A newer version: nothing applied, Show FPS neither changed nor told. */
+  @Test fun showFpsOnANewerVersion() {
+    val app = RuntimeEnvironment.getApplication()
+    val a = answer(setup(Handoff.EXTRA_VERSION to Handoff.VERSION + 1, Handoff.EXTRA_SHOW_FPS to true))
+    assertEquals(false, AppPrefs(app).showFps)
+    assertTrue(!a.hasExtra(Handoff.EXTRA_SHOW_FPS))
   }
 }

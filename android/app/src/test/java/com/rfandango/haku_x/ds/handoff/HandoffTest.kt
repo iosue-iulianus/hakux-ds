@@ -183,4 +183,58 @@ class HandoffTest {
     assertEquals(1, j.getIntExtra(Handoff.EXTRA_RENDER_SCALE, 0))
     assertTrue(bad.describe().contains("render_scale_error=out_of_range"))
   }
+
+  /** HO-13: show_fps, a boolean; anything else refused as not_a_boolean, never read as one. */
+  @Test fun showFpsIsReadStrictly() {
+    fun req(i: Intent) = Handoff.request(i)
+    for (b in listOf(true, false)) {
+      val r = req(Intent().putExtra(Handoff.EXTRA_SHOW_FPS, b))
+      assertEquals(b, r.showFps)
+      assertNull(r.showFpsError)
+    }
+    val absent = req(Intent().putExtra(Handoff.EXTRA_RENDER_SCALE, 3))
+    assertNull(absent.showFps)
+    assertNull(absent.showFpsError)
+    for (i in listOf(
+      Intent().putExtra(Handoff.EXTRA_SHOW_FPS, "true"),
+      Intent().putExtra(Handoff.EXTRA_SHOW_FPS, 1),
+      Intent().putExtra(Handoff.EXTRA_SHOW_FPS, 0L),
+      Intent().putExtra(Handoff.EXTRA_SHOW_FPS, null as String?),
+    )) {
+      val r = req(i)
+      assertNull(r.showFps)
+      assertEquals(Handoff.SHOW_FPS_ERROR_NOT_A_BOOLEAN, r.showFpsError)
+    }
+    /* one refused, the other read: they are independent */
+    val mixed = req(Intent().putExtra(Handoff.EXTRA_SHOW_FPS, true).putExtra(Handoff.EXTRA_RENDER_SCALE, "3"))
+    assertEquals(true, mixed.showFps)
+    assertEquals(Handoff.RENDER_SCALE_ERROR_NOT_AN_INT, mixed.renderScaleError)
+  }
+
+  /** HO-13 in the answer: a refused show_fps is missing, with its reason; the setting in use always told. */
+  @Test fun showFpsInTheAnswer() {
+    val ok = Handoff.answer(false, null, true, null, "system", renderScaleInUse = 3, showFpsInUse = true)
+    assertEquals(Handoff.STATUS_APPLIED, ok.status)
+    val i = ok.toIntent()
+    assertTrue(i.hasExtra(Handoff.EXTRA_SHOW_FPS))
+    assertEquals(true, i.getBooleanExtra(Handoff.EXTRA_SHOW_FPS, false))
+    assertFalse(i.hasExtra(Handoff.EXTRA_SHOW_FPS_ERROR))
+    /* off is told too, as a boolean, not left out */
+    val off = Handoff.answer(false, null, true, null, "system", showFpsInUse = false).toIntent()
+    assertTrue(off.hasExtra(Handoff.EXTRA_SHOW_FPS))
+    assertEquals(false, off.getBooleanExtra(Handoff.EXTRA_SHOW_FPS, true))
+
+    val bad = Handoff.answer(false, null, true, null, "system", renderScaleInUse = 2,
+      showFpsError = Handoff.SHOW_FPS_ERROR_NOT_A_BOOLEAN, showFpsInUse = false)
+    assertEquals(Handoff.STATUS_INCOMPLETE, bad.status)
+    assertEquals(listOf(Handoff.MISSING_SHOW_FPS), bad.missing)
+    val j = bad.toIntent()
+    assertEquals("not_a_boolean", j.getStringExtra(Handoff.EXTRA_SHOW_FPS_ERROR))
+    assertEquals(false, j.getBooleanExtra(Handoff.EXTRA_SHOW_FPS, true))
+    assertTrue(bad.describe().contains("show_fps_error=not_a_boolean"))
+    assertTrue(bad.describe().endsWith("show_fps=false"))
+
+    /* a newer version's answer: the setting not known, so not told */
+    assertFalse(Handoff.unsupported().toIntent().hasExtra(Handoff.EXTRA_SHOW_FPS))
+  }
 }
