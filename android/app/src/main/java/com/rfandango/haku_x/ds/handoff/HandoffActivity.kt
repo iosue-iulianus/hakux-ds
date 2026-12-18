@@ -19,7 +19,8 @@ import com.rfandango.haku_x.ds.ui.FirstStart
 /**
  * Another app's setup request (ds/docs/handoff.md, HO-3 to HO-6): the games folder (through
  * Android's folder picker when RetroDX can't read it yet), the graphics driver (through
- * GpuDriverHelper, as Settings' GPU driver screen adds one), the render scale (HO-10), then the
+ * GpuDriverHelper, as Settings' GPU driver screen adds one), the render scale (HO-10), Show FPS
+ * (HO-13), then the
  * answer. No window of its
  * own: the picker is the only thing shown, and only when needed.
  */
@@ -115,6 +116,8 @@ class HandoffActivity : ComponentActivity() {
       /* HO-10: the render scale, when one was asked for and is 1 to 4 (#84) */
       val prefs = AppPrefs(this)
       request.renderScale?.let { prefs.renderScale = it }
+      /* HO-13: Show FPS, when asked for as a boolean (#96); the game reads it at its next start */
+      request.showFps?.let { prefs.showFps = it }
       /* a driver chosen by the other app: the first start doesn't ask again (#77) */
       if (request.driver != null && error == null) DsPrefs(this).driverChosen = true
       val active = GpuDriverHelper.getActiveDriver()
@@ -125,6 +128,7 @@ class HandoffActivity : ComponentActivity() {
       val answer = Handoff.answer(
         folderAsked, folderApplied, anyFolder, error, inUse,
         renderScaleError = request.renderScaleError, renderScaleInUse = prefs.renderScale,
+        showFpsError = request.showFpsError, showFpsInUse = prefs.showFps,
       )
       runOnUiThread { finishWith(answer) }
     }.start()
