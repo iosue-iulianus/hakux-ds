@@ -11,15 +11,15 @@ Currently, **ESPN NFL 2K5 (USA)** is the only game with second-screen support. O
 Built for and tested on the **Retroid Pocket Duo**. Other dual-screen Android handhelds should work but haven't been tried yet (see [Devices](#devices)).
 
 <p align="center">
-  <img src="https://github.com/iosue-iulianus/hakux-ds/releases/download/dev-1/defense-formation.jpg" width="32%" alt="Defense: the 4-3 formation drawn on the stadium's own turf, the offense's package under the title">
-  <img src="https://github.com/iosue-iulianus/hakux-ds/releases/download/dev-1/defense-plays.jpg" width="32%" alt="Defense: the game's play art for three coverages, the offense's package under the title">
-  <img src="https://github.com/iosue-iulianus/hakux-ds/releases/download/dev-1/defense-adjustments.jpg" width="32%" alt="Defense at the line: the called play and the line, linebacker and secondary shifts">
+  <img src="https://github.com/iosue-iulianus/retrodx/releases/download/dev-1/defense-formation.jpg" width="32%" alt="Defense: the 4-3 formation drawn on the stadium's own turf, the offense's package under the title">
+  <img src="https://github.com/iosue-iulianus/retrodx/releases/download/dev-1/defense-plays.jpg" width="32%" alt="Defense: the game's play art for three coverages, the offense's package under the title">
+  <img src="https://github.com/iosue-iulianus/retrodx/releases/download/dev-1/defense-adjustments.jpg" width="32%" alt="Defense at the line: the called play and the line, linebacker and secondary shifts">
   <br><sub>Defense: formation, plays, adjustments at the line</sub>
 </p>
 <p align="center">
-  <img src="https://github.com/iosue-iulianus/hakux-ds/releases/download/dev-1/offense-formation.jpg" width="32%" alt="Offense: the Triple formation on the stadium's turf, on the ball's hash">
-  <img src="https://github.com/iosue-iulianus/hakux-ds/releases/download/dev-1/offense-plays.jpg" width="32%" alt="Offense: the game's play art for three plays, each with its key player">
-  <img src="https://github.com/iosue-iulianus/hakux-ds/releases/download/dev-1/offense-hot-routes.jpg" width="32%" alt="Offense at the line: a hot route drawn in yellow on the called play's art">
+  <img src="https://github.com/iosue-iulianus/retrodx/releases/download/dev-1/offense-formation.jpg" width="32%" alt="Offense: the Triple formation on the stadium's turf, on the ball's hash">
+  <img src="https://github.com/iosue-iulianus/retrodx/releases/download/dev-1/offense-plays.jpg" width="32%" alt="Offense: the game's play art for three plays, each with its key player">
+  <img src="https://github.com/iosue-iulianus/retrodx/releases/download/dev-1/offense-hot-routes.jpg" width="32%" alt="Offense at the line: a hot route drawn in yellow on the called play's art">
   <br><sub>Offense: formation, plays, a hot route at the line</sub>
 </p>
 
@@ -47,13 +47,13 @@ No game assets are included in the app: all play art, fonts, button sprites, and
 
 The game runs on the main display and the second screen opens automatically on the secondary display. On single-screen devices, RetroDX behaves like standard hakuX.
 
-On a device other than the Duo? Please share how it goes, good or bad, in an [issue](https://github.com/iosue-iulianus/hakux-ds/issues); AYN Thor reports go in [#11](https://github.com/iosue-iulianus/hakux-ds/issues/11).
+On a device other than the Duo? Please share how it goes, good or bad, in an [issue](https://github.com/iosue-iulianus/retrodx/issues); AYN Thor reports go in [#11](https://github.com/iosue-iulianus/retrodx/issues/11).
 
 ## Getting it
 
-Download the APK from the [latest dev release](https://github.com/iosue-iulianus/hakux-ds/releases). Dev releases are test builds: expect rough edges. Found a bug, or have an idea? Please [open an issue](https://github.com/iosue-iulianus/hakux-ds/issues) (screenshots of both screens help).
+Download the APK from the [latest dev release](https://github.com/iosue-iulianus/retrodx/releases). Dev releases are test builds: expect rough edges. Found a bug, or have an idea? Please [open an issue](https://github.com/iosue-iulianus/retrodx/issues) (screenshots of both screens help).
 
-Newer builds between releases come from GitHub Actions on every push to the `ds` branch: open the [latest successful run](https://github.com/iosue-iulianus/hakux-ds/actions/workflows/ds-android.yml?query=branch%3Ads+is%3Asuccess) and download the APK under **Artifacts** (GitHub requires a login to download Actions artifacts, and each run's APK is kept for 14 days). The `-release-apk` artifact is the same app as the dev releases; the `-debug-apk` one is "RetroDX Debug", a separate app for testing.
+Newer builds between releases come from GitHub Actions on every push to the `ds` branch: open the [latest successful run](https://github.com/iosue-iulianus/retrodx/actions/workflows/ds-android.yml?query=branch%3Ads+is%3Asuccess) and download the APK under **Artifacts** (GitHub requires a login to download Actions artifacts, and each run's APK is kept for 14 days). The `-release-apk` artifact is the same app as the dev releases; the `-debug-apk` one is "RetroDX Debug", a separate app for testing.
 
 It installs **beside** the release version of hakuX as a separate app ("RetroDX"), with its own settings and saves, so your existing hakuX install is untouched. Its first start asks for your games folder, then the graphics driver: on the Retroid Pocket Duo it offers to download the Turnip driver made for it (from [its own release page](https://github.com/sherft2607/turnip-adreno722-duo/releases/tag/5.1), checked against the release's SHA-256; RetroDX doesn't include it), or you can choose a driver file or keep the system driver. Settings, GPU driver changes it later.
 

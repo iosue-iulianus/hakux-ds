@@ -11,7 +11,7 @@
 #     --dry-run   print what the issue would say, change nothing
 #     --base REF  compare from REF instead of ds (a tag, to try it: v1.2.0)
 set -euo pipefail
-repo=${GITHUB_REPOSITORY:-iosue-iulianus/hakux-ds}
+repo=${GITHUB_REPOSITORY:-iosue-iulianus/retrodx}
 upstream=rfandango/hakuX
 base=ds
 dry=0

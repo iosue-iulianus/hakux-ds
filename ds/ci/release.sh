@@ -12,7 +12,7 @@
 #   ds/ci/release.sh TAG COMMIT [--dry-run]   (in a checkout of COMMIT; GH_TOKEN)
 #   ds/ci/release.sh test                     its self-test (no network)
 set -euo pipefail
-repo=${GITHUB_REPOSITORY:-iosue-iulianus/hakux-ds}
+repo=${GITHUB_REPOSITORY:-iosue-iulianus/retrodx}
 key_sha256=38ca1a23c8c1a6aced6f2df78cfcb2d5f75cc4e6367a6c0f12a6a32dd9f651fa
 package=io.github.iosue_iulianus.retrodx
 # the last release of hakuX DS, the app before RetroDX (#77): a new package, so
