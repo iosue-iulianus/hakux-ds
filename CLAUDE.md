@@ -1,10 +1,10 @@
 # RetroDX: notes for Claude sessions
 
-RetroDX (hakuX DS until #77, Dec 2026; the repository keeps the name
-hakux-ds) is a fork of the hakuX Xbox emulator for Android that gives
-original Xbox games a second screen on dual-screen handhelds. It is built
-for the **Retroid Pocket Duo** (Android 16): top screen 1920x1080 (16:9),
-bottom screen 1280x960 (4:3, touch), both at 120 Hz. The first game is
+RetroDX (hakuX DS until #77, Dec 2026; its repository hakux-ds until #95,
+the old name redirecting) is a fork of the hakuX Xbox emulator for Android
+that gives original Xbox games a second screen on dual-screen handhelds. It
+is built for the **Retroid Pocket Duo** (Android 16): top screen 1920x1080
+(16:9), bottom screen 1280x960 (4:3, touch), both at 120 Hz. The first game is
 **NFL 2K5 (USA)**: the game stays on the top screen and its play calling
 moves to the bottom one.
 
@@ -30,7 +30,7 @@ upstream's untouched `strings.xml`), and the launcher icon
 (`ds/tools/retrodx_icon.py`, from the owner's RetroDX logo).
 
 **Open work is the fork's GitHub issues** (`gh issue list -R
-iosue-iulianus/hakux-ds`); the `next` label marks the owner's current
+iosue-iulianus/retrodx`); the `next` label marks the owner's current
 pick. A machine may also hold local-only notes beside the repository (a
 parent `CLAUDE.md` with the owner's decisions, `FINDINGS.md` with the
 evidence): where present their rules hold too. Nothing keeps the state
@@ -144,9 +144,9 @@ no game data in the pull request). A pull request's run is found with `gh
 pr checks N`.
 
 ```sh
-gh run list -R iosue-iulianus/hakux-ds -b ds --json databaseId,headSha
-gh run watch ID --exit-status -R iosue-iulianus/hakux-ds
-gh run download ID -R iosue-iulianus/hakux-ds -D apk/<sha>
+gh run list -R iosue-iulianus/retrodx -b ds --json databaseId,headSha
+gh run watch ID --exit-status -R iosue-iulianus/retrodx
+gh run download ID -R iosue-iulianus/retrodx -D apk/<sha>
 adb connect <duo-ip>:5555           # wireless adb
 adb install -r apk/<sha>/*.apk      # io.github.iosue_iulianus.retrodx.debug
 ```
