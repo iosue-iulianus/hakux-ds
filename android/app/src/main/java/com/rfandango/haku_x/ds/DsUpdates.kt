@@ -3,7 +3,7 @@ package com.rfandango.haku_x.ds
 import org.json.JSONArray
 
 /**
- * RetroDX's own releases (iosue-iulianus/hakux-ds, the repository's name from when it was hakuX DS), for hakuX's updater (data/Updates.kt): the
+ * RetroDX's own releases (iosue-iulianus/retrodx, hakux-ds until #95: GitHub redirects the old name), for hakuX's updater (data/Updates.kt): the
  * fork's packages read these, never hakuX's (an APK from there would replace the player's hakuX).
  *
  * Releases are tagged `dev-<N>`, all pre-releases for now (GitHub's releases/latest skips those, so
@@ -12,7 +12,7 @@ import org.json.JSONArray
  * with the tags ("1.3.0-ds" against "dev-1").
  */
 object DsUpdates {
-  const val REPO = "iosue-iulianus/hakux-ds"
+  const val REPO = "iosue-iulianus/retrodx"
   /** The releases read: the newest first, as GitHub lists them; more than the fork will have unshipped. */
   const val LIST_URL = "https://api.github.com/repos/$REPO/releases?per_page=30"
   /** The fork's application id (RetroDX's, #77); the debug build's adds ".debug". */

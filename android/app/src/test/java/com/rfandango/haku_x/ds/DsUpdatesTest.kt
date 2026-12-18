@@ -40,6 +40,12 @@ class DsUpdatesTest {
     assertFalse(DsUpdates.isFork("io.github.iosue_iulianus.hakux.ds.debug"))
   }
 
+  @Test fun releasesReadFromTheRepositorysNameNow() {
+    /* the repository renamed from hakux-ds (#95): GitHub redirects the old name, but builds name the new one */
+    assertEquals("iosue-iulianus/retrodx", DsUpdates.REPO)
+    assertEquals("https://api.github.com/repos/iosue-iulianus/retrodx/releases?per_page=30", DsUpdates.LIST_URL)
+  }
+
   @Test fun releaseNumbersComeFromDevTags() {
     assertEquals(1, DsUpdates.releaseNumber("dev-1"))
     assertEquals(12, DsUpdates.releaseNumber("dev-12"))
