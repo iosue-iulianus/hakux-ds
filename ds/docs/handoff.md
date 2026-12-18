@@ -69,6 +69,7 @@ its tests (`android/app/src/test/.../ds/handoff/`).
   | `games_folder_uri` | Uri (Parcelable) | instead of the path: a folder tree URI (`content://com.android.externalstorage.documents/tree/...`) the other app holds a persistable grant for, passed with `FLAG_GRANT_READ_URI_PERMISSION`, `FLAG_GRANT_PERSISTABLE_URI_PERMISSION` and `FLAG_GRANT_PREFIX_URI_PERMISSION`. For an app that uses the folder picker itself; RetroDS reads paths, so it sends `games_folder` |
   | `driver` | String | `system`: the phone's own Vulkan driver; `package`: the driver package in the intent's data (HO-5) |
   | `render_scale` | int | the HLE GPU's render scale, 1 to 4 (HO-10) |
+  | `show_fps` | boolean | Show FPS, the frame counter over the game (HO-13) |
 
   A request with neither the folder nor the driver changes nothing and
   answers with RetroDX's state as it is: the other app's way to ask
@@ -102,12 +103,14 @@ its tests (`android/app/src/test/.../ds/handoff/`).
   |---|---|---|
   | `handoff_version` | int | RetroDX's version (HO-2) |
   | `status` | String | `applied` (all asked for is in place), `incomplete` (see `missing`), `unsupported_version` (the request's version is newer than RetroDX's: nothing applied, offer the update) |
-  | `missing` | String[] | what isn't in place: `games_folder` (no folder RetroDX can read), `driver` (the package wasn't applied: `driver_error` says why), `render_scale` (refused: `render_scale_error` says why) |
+  | `missing` | String[] | what isn't in place: `games_folder` (no folder RetroDX can read), `driver` (the package wasn't applied: `driver_error` says why), `render_scale` (refused: `render_scale_error` says why), `show_fps` (refused: `show_fps_error` says why) |
   | `driver_error` | String | `unreadable`, `not_a_driver`, `no_library`, `api` (needs a newer Android), `unpack`, `unsupported_gpu`, `no_package` (`package` without data), `unknown_choice` (`driver` neither `system` nor `package`) |
   | `render_scale_error` | String | `not_an_int` (`render_scale` given as another type: a String, a long), `out_of_range` (an int outside 1 to 4) |
+  | `show_fps_error` | String | `not_a_boolean` (`show_fps` given as another type: a String `"true"`, an int) |
   | `games_folder` | String | the folder asked for (or the one the player picked instead), now readable, as a path (absent when none) |
   | `driver` | String | the driver in use now: `system`, or the package's name (its `meta.json` name) |
   | `render_scale` | int | the render scale in use now, 1 to 4 (absent with `unsupported_version`) |
+  | `show_fps` | boolean | Show FPS as it is now (absent with `unsupported_version`) |
 
   `missing` lists `games_folder` whenever RetroDX has no readable games
   folder at all, asked for or not: a game can't start without one.
@@ -137,6 +140,22 @@ its tests (`android/app/src/test/.../ds/handoff/`).
   Pocket Duo and the AYN Thor, `ds/devices/RecommendedSettings.kt`, with
   the recommended driver; #82: a fresh install or one from before alike);
   other devices keep 1x.
+
+- **HO-13** Show FPS (#96, added in version 1: optional, so the version
+  stays 1; a RetroDX from before it ignores the extra and its answer has
+  no `show_fps`, which the other app shows as unknown): `show_fps`, a
+  **boolean**, RetroDX's Show FPS (Settings, the frame counter at the top
+  left of the game). Put in use at once; the game reads it at its next
+  start; the player can change it in Settings after, as ever. Anything
+  else is refused, never guessed at: another type (a String `"true"`, an
+  int `1`: `--es` or `--ei` from a shell, where `--ez` is the boolean) is
+  `not_a_boolean`; the setting stays as it was, `missing` lists
+  `show_fps` and `show_fps_error` says why. The rest of the request (the
+  folder, the driver, the render scale) is applied all the same. Every
+  answer but `unsupported_version` says the setting in use (`show_fps`),
+  asked for or not. Without the extra it stays as it is (off on a fresh
+  install, #87); with it, the player's own choice, on or off, whatever
+  that default.
 
 ## Starting a game
 
@@ -216,11 +235,13 @@ Intent setup = new Intent(PREFIX + ".action.SETUP").setPackage(RETRODX)
         .putExtra("games_folder", "/storage/emulated/0/ROMs/xbox")
         .putExtra("driver", "package")
         .putExtra("render_scale", 3)          // optional (HO-10): an int, 1 to 4
+        .putExtra("show_fps", true)           // optional (HO-13): a boolean
         .setDataAndType(driverUri, "application/zip")
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
 startActivityForResult(setup, REQUEST_RETRODX_SETUP);
 // onActivityResult: data.getStringExtra("status"), getStringArrayExtra("missing"),
-// getIntExtra("render_scale", 0) (the scale in use), getStringExtra("render_scale_error")
+// getIntExtra("render_scale", 0) (the scale in use), getStringExtra("render_scale_error"),
+// hasExtra("show_fps") ? getBooleanExtra("show_fps", false) : unknown, getStringExtra("show_fps_error")
 
 // start a game
 Intent play = new Intent(PREFIX + ".action.LAUNCH").setPackage(RETRODX)
@@ -240,7 +261,7 @@ startActivity(open, ActivityOptions.makeCustomAnimation(this, 0, 0).toBundle());
 
 The same intents from a shell (`adb shell am start`): the setup with a
 folder and the system driver, the setup with a driver package, a render
-scale, a launch by path, and Settings. The shell can't grant another provider's URI (Dec 13,
+scale, Show FPS, a launch by path, and Settings. The shell can't grant another provider's URI (Dec 13,
 2026, device: `--grant-read-uri-permission` on a Download's document was
 refused), so the package is handed over from a folder RetroDX already
 reads, its own games folder's document (the same driver path; copy the
@@ -254,6 +275,8 @@ adb shell am start -a io.github.iosue_iulianus.retrodx.action.SETUP -p $PKG \
   --ei handoff_version 1 --es games_folder /storage/emulated/0/ROMs/xbox --es driver system
 adb shell am start -a io.github.iosue_iulianus.retrodx.action.SETUP -p $PKG \
   --ei handoff_version 1 --ei render_scale 3
+adb shell am start -a io.github.iosue_iulianus.retrodx.action.SETUP -p $PKG \
+  --ei handoff_version 1 --ez show_fps true
 adb shell am start -a io.github.iosue_iulianus.retrodx.action.SETUP -p $PKG \
   --ei handoff_version 1 --es driver package -t application/zip \
   -d "content://com.android.externalstorage.documents/tree/primary%3AROMs%2Fxbox/document/primary%3AROMs%2Fxbox%2FTurnip-Duo-v5.1.zip"
